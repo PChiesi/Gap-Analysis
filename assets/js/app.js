@@ -344,7 +344,7 @@
   function ProjectView(id) {
     const p = Store.getProject(id);
     if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
-    const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', q: '', sel: new Set() };
+    const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', q: '', sel: new Set(), view: 'list', showGap: true, collapsed: new Set() };
     if (!Store.state.requirements.length) st.tab = 'all';
 
     const html = `
@@ -361,7 +361,15 @@
         </div>
       </div>
       <div id="pj-summary"></div>
-      <div class="card mt-6">
+      <div class="view-bar mt-6">
+        <div class="segmented" role="tablist" aria-label="Modo de visualização">
+          <button data-view="list" class="${st.view === 'list' ? 'active' : ''}" role="tab">${icon('list')}Lista</button>
+          <button data-view="tree" class="${st.view === 'tree' ? 'active' : ''}" role="tab">${icon('tree')}Ramos</button>
+        </div>
+        <span class="subtle small" id="pj-view-hint"></span>
+      </div>
+      <div id="pj-tree" class="mt-4"></div>
+      <div class="card mt-4" id="pj-listcard">
         <div class="tabs" id="pj-tabs" role="tablist" style="padding:0 var(--sp-4)"></div>
         <div class="toolbar toolbar-in">
           ${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}
@@ -462,7 +470,137 @@
         <button class="btn btn-sm btn-ghost" data-bulk="clear">Limpar seleção</button></div>` : '';
     }
 
-    const refresh = root => { paintSummary(root); paintTabs(root); paintList(root); };
+    /* ----- Visão em ramos: projeto → seções → requisitos ----- */
+    function paintTree(root) {
+      const box = $('#pj-tree', root);
+      const reqs = Store.state.requirements;
+      if (!reqs.length) {
+        box.innerHTML = `<div class="card">${emptyState({ iconName: 'tree', title: 'A biblioteca está vazia', text: 'Cadastre requisitos para vê-los distribuídos pelas seções deste projeto.', actions: `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Novo requisito</a>` })}</div>`;
+        return;
+      }
+      const c = Store.coverage(p);
+      const secs = S.filter(s => !st.section || s.id === st.section);
+      const q = st.q;
+      const allocIn = (r, sid) => { const a = Store.allocOf(p, r.id); return !!a && a.sections.includes(sid); };
+
+      const reqBox = (r, sid, on) => {
+        const a = Store.allocOf(p, r.id);
+        const others = (a ? a.sections : []).filter(x => x !== sid);
+        return `<div class="tn-req ${on ? 'on' : 'gap'} ${q && !matches(r, q) ? 'dim' : ''} ${q && matches(r, q) ? 'match' : ''}" data-trid="${r.id}" data-tsid="${sid}" tabindex="0" title="${esc(r.name)}">
+          <div class="tr-top"><span class="mono">${esc(r.code)}</span>
+            ${on ? '' : '<span class="tr-gap">gap</span>'}
+            <button class="tr-act" data-tact="${on ? 'rm' : 'add'}" aria-label="${on ? 'Remover desta seção' : 'Alocar nesta seção'}" data-tip="${on ? 'Remover desta seção' : 'Alocar nesta seção'}">${icon(on ? 'x' : 'plus')}</button></div>
+          <div class="tr-name">${esc(r.name)}</div>
+          ${others.length ? `<div class="tr-also">${others.map(o => `<span class="tr-dot" style="--c:${Store.SECTION_MAP[o].color}" title="${esc(Store.SECTION_MAP[o].name)}"></span>`).join('')}<span>também em ${UI.plural(others.length, 'seção', 'seções')}</span></div>` : ''}
+        </div>`;
+      };
+
+      box.innerHTML = `
+        <div class="card tree-card">
+          <div class="tree-toolbar">
+            ${searchBox('pj-tq', st.q, 'Destacar requisito…')}
+            <div class="row gap-2 row-wrap">
+              ${st.section ? `<button class="btn btn-sm" data-tall-sec>${icon('x')}Mostrar todas as seções</button>` : ''}
+              <label class="toggle"><input type="checkbox" id="pj-showgap" ${st.showGap ? 'checked' : ''}><span class="toggle-ui"></span>Mostrar gap</label>
+              <button class="btn btn-sm btn-ghost" data-tcollapse="all">Recolher tudo</button>
+              <button class="btn btn-sm btn-ghost" data-tcollapse="none">Expandir tudo</button>
+            </div>
+          </div>
+          <div class="tree-legend">
+            <span><i class="lg-box on"></i>Alocado</span>
+            ${st.showGap ? '<span><i class="lg-box gap"></i>Gap (na biblioteca, fora do projeto)</span>' : ''}
+            <span class="subtle">Passe o mouse sobre um requisito para ver onde mais ele aparece</span>
+          </div>
+          <div class="tree-scroll">
+            <div class="tree" id="pj-treeview">
+              <svg class="tree-lines" aria-hidden="true"></svg>
+              <div class="tn-root">
+                ${UI.ring(c.pct, { size: 64, stroke: 6 })}
+                <div style="min-width:0"><div class="tn-root-name">${esc(p.name)}</div>
+                  <div class="small muted">${c.allocated} de ${c.total} requisitos</div>
+                  ${c.missing ? `<span class="badge badge-warning mt-2">${c.missing} em gap</span>` : '<span class="badge badge-success mt-2">Sem gap</span>'}</div>
+              </div>
+              <div class="tree-branches">
+                ${secs.map(s => {
+                  const lib = reqs.filter(r => r.sections.includes(s.id));
+                  const inS = lib.filter(r => allocIn(r, s.id)), gap = lib.filter(r => !allocIn(r, s.id));
+                  const items = [...inS.map(r => [r, true]), ...(st.showGap ? gap.map(r => [r, false]) : [])];
+                  const col = st.collapsed.has(s.id);
+                  const pctS = lib.length ? inS.length / lib.length : 0;
+                  return `<div class="tb ${!lib.length ? 'empty' : ''}" style="--c:${s.color}" data-tb="${s.id}">
+                    <button class="tn-sec ${col ? 'collapsed' : ''}" data-tsec="${s.id}" aria-expanded="${!col}" ${!lib.length ? 'disabled' : ''}>
+                      <div class="row" style="justify-content:space-between;gap:8px"><span class="tn-sec-name"><span class="dot"></span>${esc(s.name)}</span>${lib.length ? icon('chevronDown', 'tn-chev') : ''}</div>
+                      <div class="tn-sec-count"><b>${inS.length}</b> de ${lib.length} alocados${gap.length ? ` · <span class="gap-txt">${gap.length} gap</span>` : ''}</div>
+                      <div class="progress"><span style="width:${pctS * 100}%"></span></div>
+                    </button>
+                    <div class="tn-group ${col ? 'collapsed' : ''}">
+                      ${!lib.length ? '<div class="tg-empty">Nenhum requisito desta seção na biblioteca</div>'
+                        : col ? `<button class="tg-more" data-tsec="${s.id}">${UI.plural(items.length, 'requisito oculto', 'requisitos ocultos')} — expandir</button>`
+                          : items.length ? items.map(([r, on]) => reqBox(r, s.id, on)).join('')
+                            : `<div class="tg-empty">Nenhum requisito alocado nesta seção${gap.length ? ` — ative “Mostrar gap” para ver os ${gap.length} disponíveis` : ''}</div>`}
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      const tq = $('#pj-tq', box);
+      tq.addEventListener('input', UI.debounce(() => {
+        st.q = tq.value;
+        $$('.tn-req', box).forEach(el => { const r = Store.getReq(el.dataset.trid); const m = matches(r, st.q); el.classList.toggle('dim', !!st.q && !m); el.classList.toggle('match', !!st.q && m); });
+        const lq = $('#pj-q', root); if (lq) lq.value = st.q;
+      }, 100));
+      $('#pj-showgap', box).addEventListener('change', e => { st.showGap = e.target.checked; paintTree(root); });
+
+      const tree = $('#pj-treeview', box);
+      requestAnimationFrame(() => drawTree(tree));
+      if (window.ResizeObserver) new ResizeObserver(() => drawTree(tree)).observe(tree);
+    }
+    // A raiz acompanha a rolagem (sticky): redesenha os ramos ao rolar
+    let treeRaf = 0;
+    const onTreeScroll = () => {
+      const tree = document.getElementById('pj-treeview');
+      if (!tree) { window.removeEventListener('scroll', onTreeScroll); return; }
+      cancelAnimationFrame(treeRaf); treeRaf = requestAnimationFrame(() => drawTree(tree));
+    };
+    window.addEventListener('scroll', onTreeScroll, { passive: true });
+
+    function drawTree(tree) {
+      if (!tree || !tree.isConnected) return;
+      const svg = $('.tree-lines', tree);
+      if (getComputedStyle(svg).display === 'none') return;
+      const T = tree.getBoundingClientRect();
+      const rel = el => { const r = el.getBoundingClientRect(); return { l: r.left - T.left, r: r.right - T.left, t: r.top - T.top, b: r.bottom - T.top, cy: (r.top + r.bottom) / 2 - T.top }; };
+      const root = rel($('.tn-root', tree));
+      const x0 = root.r, y0 = root.cy;
+      svg.setAttribute('width', tree.scrollWidth); svg.setAttribute('height', tree.scrollHeight);
+      svg.setAttribute('viewBox', `0 0 ${tree.scrollWidth} ${tree.scrollHeight}`);
+      let out = '';
+      $$('.tb', tree).forEach(b => {
+        const col = b.style.getPropertyValue('--c');
+        const s = rel($('.tn-sec', b)), g = rel($('.tn-group', b));
+        const mx = x0 + (s.l - x0) * .55;
+        const faded = b.classList.contains('empty') ? ' faded' : '';
+        out += `<path class="tl-a${faded}" d="M${x0},${y0} C${mx},${y0} ${mx},${s.cy} ${s.l},${s.cy}" style="stroke:${col}"/>`;
+        out += `<path class="tl-b${faded}" d="M${s.r},${s.cy} L${g.l},${s.cy}" style="stroke:${col}"/>`;
+        out += `<circle class="${faded.trim()}" cx="${g.l}" cy="${s.cy}" r="4" style="fill:${col}"/>`;
+      });
+      out += `<circle cx="${x0}" cy="${y0}" r="5" class="tl-root-dot"/>`;
+      svg.innerHTML = out;
+    }
+
+    function paintViewMode(root) {
+      const tree = st.view === 'tree';
+      $('#pj-listcard', root).classList.toggle('hidden', tree);
+      $('#pj-tree', root).classList.toggle('hidden', !tree);
+      $$('[data-view]', root).forEach(b => b.classList.toggle('active', b.dataset.view === st.view));
+      $('#pj-view-hint', root).textContent = tree ? 'Projeto → seções → requisitos. Clique numa caixa para abrir o requisito.' : '';
+      if (tree) paintTree(root);
+    }
+
+    const refresh = root => { paintSummary(root); paintTabs(root); paintList(root); paintViewMode(root); };
 
     return {
       title: p.name,
@@ -473,6 +611,36 @@
         const q = $('#pj-q', root), sec = $('#pj-sec', root);
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; paintTabs(root); paintList(root); }, 120));
         sec.addEventListener('change', () => { st.section = sec.value; refresh(root); });
+
+        // Visão em ramos: alternância, recolher/expandir, alocar pela caixa, destaque do mesmo requisito
+        root.addEventListener('click', e => {
+          const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tact],[data-tall-sec],.tn-req');
+          if (!t) return;
+          if (t.dataset.view) { st.view = t.dataset.view; if (st.view === 'list') { paintTabs(root); paintList(root); $('#pj-q', root).value = st.q; } paintViewMode(root); return; }
+          if ('tallSec' in t.dataset) { st.section = ''; sec.value = ''; refresh(root); return; }
+          if (t.dataset.tsec) { const sid = t.dataset.tsec; st.collapsed.has(sid) ? st.collapsed.delete(sid) : st.collapsed.add(sid); paintTree(root); return; }
+          if (t.dataset.tcollapse) { st.collapsed = new Set(t.dataset.tcollapse === 'all' ? S.map(s => s.id) : []); paintTree(root); return; }
+          if (t.dataset.tact) {
+            e.stopPropagation();
+            const el = t.closest('.tn-req'), rid = el.dataset.trid, sid = el.dataset.tsid, r = Store.getReq(rid);
+            const cur = (Store.allocOf(p, rid)?.sections || []).slice();
+            const next = t.dataset.tact === 'add' ? [...cur, sid] : cur.filter(x => x !== sid);
+            Store.setAllocation(p.id, rid, next);
+            UI.toast(`${r.code} ${t.dataset.tact === 'add' ? 'alocado em' : 'removido de'} ${Store.SECTION_MAP[sid].name}`, 'success', { action: 'Desfazer', onAction: () => { Store.setAllocation(p.id, rid, cur); refresh(root); } });
+            refresh(root);
+            return;
+          }
+          if (t.classList.contains('tn-req')) go('#/requisito/' + t.dataset.trid);
+        });
+        root.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('.tn-req'); if (t && e.key === 'Enter' && e.target === t) go('#/requisito/' + t.dataset.trid); });
+        root.addEventListener('mouseover', e => {
+          const t = e.target.closest('.tn-req'); const tree = $('#pj-treeview', root);
+          if (!tree) return;
+          $$('.tn-req.hl', tree).forEach(x => x.classList.remove('hl'));
+          tree.classList.toggle('hovering', !!t);
+          if (t) $$(`.tn-req[data-trid="${t.dataset.trid}"]`, tree).forEach(x => x.classList.add('hl'));
+        });
+        root.addEventListener('mouseleave', () => { const tree = $('#pj-treeview', root); if (tree) { tree.classList.remove('hovering'); $$('.tn-req.hl', tree).forEach(x => x.classList.remove('hl')); } });
 
         root.addEventListener('change', e => {
           if (e.target.matches('[data-all]')) {
