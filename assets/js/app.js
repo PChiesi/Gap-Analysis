@@ -1078,7 +1078,7 @@
       }).join('');
       if (h.type === 'alloc' && h.sections && h.sections.length) body = `<div class="mt-2">${UI.sectionBadges(h.sections)}</div>`;
       return `<div class="tl-item"><div class="tl-dot ${h.type}">${icon(ic)}</div>
-        <div style="min-width:0"><div class="tl-head">${esc(h.summary)}</div><div class="tl-time" title="${UI.fmtDateTime(h.at)}">${UI.fmtDateTime(h.at)} · ${UI.relative(h.at)}</div>${body}</div></div>`;
+        <div style="min-width:0"><div class="tl-head">${esc(h.summary)}</div><div class="tl-time" title="${UI.fmtDateTime(h.at)}">${UI.fmtDateTime(h.at)} · ${UI.relative(h.at)}${h.by ? ` · <span class="tl-by">${esc(h.by)}</span>` : ''}</div>${body}</div></div>`;
     }
 
     const view = {
@@ -1360,7 +1360,9 @@
     const f = fileIn.files[0]; fileIn.value = '';
     if (!f) return;
     const text = await f.text();
-    const ok = await UI.confirm({ title: 'Importar backup?', message: 'Os dados atuais (projetos e requisitos) serão substituídos pelos do arquivo. Recomendamos exportar um backup antes.', confirmText: 'Substituir dados', danger: true });
+    const ok = await UI.confirm(Team.connected
+      ? { title: 'Importar backup para a equipe?', message: '<b>Você está conectado ao arquivo da equipe.</b> Os requisitos e projetos de todos serão substituídos pelos do backup, para toda a equipe. Recomendamos exportar um backup antes.', confirmText: 'Substituir para a equipe', danger: true }
+      : { title: 'Importar backup?', message: 'Os dados atuais (projetos e requisitos) serão substituídos pelos do arquivo. Recomendamos exportar um backup antes.', confirmText: 'Substituir dados', danger: true });
     if (!ok) return;
     try { Store.importData(text); UI.toast('Backup importado'); go('#/'); render(); }
     catch (e) { UI.toast('Arquivo inválido: ' + e.message, 'error'); }
@@ -1412,6 +1414,120 @@
     else if (e.key === '?') shortcuts();
   });
 
+  /* ----- Arquivo da equipe (SharePoint/OneDrive) ----- */
+  const PEOPLE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5M16 5.2a3 3 0 0 1 0 5.6M18 14c1.8.6 3 2.3 3.3 5"/></svg>';
+
+  function renderTeam() {
+    const box = $('#team-box'), note = $('#team-note');
+    const s = Team.status;
+    if (!Team.connected) {
+      box.innerHTML = `<button type="button" class="team-btn" data-team="connect">${PEOPLE}Conectar arquivo da equipe</button>`;
+      note.textContent = 'Tudo fica salvo neste computador. Para trabalhar junto, conecte um arquivo numa pasta do SharePoint.';
+      return;
+    }
+    const cls = !s.ok ? 'off' : s.err ? 'err' : '';
+    const msg = !s.ok ? (s.hasHandle ? 'Sem permissão. Clique para permitir.' : 'Desconectado. Clique para reconectar.')
+      : s.busy ? 'Sincronizando…' : s.err ? `Erro: ${s.err}. Clique para tentar de novo.` : s.at ? `Sincronizado às ${s.at}` : 'Conectando…';
+    box.innerHTML = `<button type="button" class="team ${cls} ${s.busy ? 'busy' : ''}" data-team="sync" title="Sincronizar agora">
+        <span class="team-dot"></span><span class="team-txt"><b>${esc(s.name)}</b><small>${esc(msg)}</small></span></button>
+      <div class="team-actions">
+        <button type="button" class="team-mini" data-team="author" title="Nome que aparece no histórico">${Store.author ? esc(Store.author) : 'Definir meu nome'}</button>
+        <button type="button" class="team-mini" data-team="off">Desconectar</button>
+      </div>`;
+    note.textContent = 'Requisitos e projetos ficam no arquivo da equipe, sincronizado pelo OneDrive da empresa.';
+  }
+
+  function authorField(value) {
+    return `<div class="field"><label class="label" for="tm-author">Seu nome <span class="subtle xs" style="font-weight:500">— aparece no histórico das alterações</span></label>
+      <input class="input" id="tm-author" maxlength="60" placeholder="Ex.: Ana Ribeiro" value="${esc(value || '')}"></div>`;
+  }
+
+  function teamDialog() {
+    if (!Team.supported()) {
+      UI.modal({
+        title: 'Navegador sem suporte', subtitle: 'O arquivo da equipe usa um recurso do <b>Microsoft Edge</b> e do <b>Google Chrome</b> (no computador) para ler e gravar no arquivo do SharePoint. Abra o Gap Analysis num deles.',
+        foot: '<button class="btn btn-primary" data-close>Entendi</button>',
+      });
+      return;
+    }
+    const hasData = Store.state.requirements.length + Store.state.projects.length > 0;
+    UI.modal({
+      title: 'Arquivo da equipe',
+      subtitle: 'Todos usam o mesmo arquivo <b>.json</b>, guardado numa pasta do SharePoint e sincronizada no computador de cada um pelo OneDrive. O app grava nesse arquivo a cada alteração e busca o que os colegas mudaram.',
+      body: `<ol class="team-steps">
+          <li>No SharePoint, abra a pasta da equipe e clique em <b>Sincronizar</b> (ou <b>Adicionar atalho a Meus arquivos</b>), para ela aparecer no Explorador de Arquivos.</li>
+          <li>Se a equipe ainda não tem o arquivo, <b>crie um novo</b> dentro dessa pasta. Se já tem, <b>abra o que está lá</b>.</li>
+          <li>Na primeira vez o navegador pede permissão para editar o arquivo: escolha <b>Permitir</b> (ou <b>Editar arquivo</b>).</li>
+        </ol>
+        ${authorField(Store.author)}
+        ${hasData ? `<label class="checkbox mt-4" id="tm-copy-wrap"><input type="checkbox" id="tm-copy" checked> Ao criar um arquivo novo, levar os ${Store.state.requirements.length} requisitos e ${Store.state.projects.length} projetos deste computador</label>` : ''}
+        <p class="hint mt-4">Seus dados pessoais ficam guardados neste computador e voltam se você desconectar.</p>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn" data-tm="novo">${icon('plus')}Criar arquivo novo</button><button class="btn btn-primary" data-tm="abrir">${icon('upload')}Abrir arquivo existente</button>`,
+      onMount(m) {
+        $$('[data-tm]', m.el).forEach(b => b.addEventListener('click', async () => {
+          Store.setAuthor($('#tm-author', m.el).value);
+          const novo = b.dataset.tm === 'novo';
+          const copy = novo && !!($('#tm-copy', m.el) && $('#tm-copy', m.el).checked);
+          m.close();
+          try {
+            const ok = await Team.connect(novo, copy);
+            if (ok === null) return; // fechou a janela de arquivos
+            UI.toast(ok ? 'Conectado ao arquivo da equipe' : 'Arquivo aberto. Clique nele na barra lateral para permitir a gravação.', ok ? 'success' : 'info', { timeout: 5000 });
+            go('#/'); render();
+          } catch (e) {
+            UI.toast('Não consegui usar esse arquivo: ' + (e instanceof SyntaxError ? 'ele não é um arquivo do Gap Analysis' : e.message), 'error', { timeout: 6000 });
+          }
+        }));
+      },
+    });
+  }
+
+  function authorDialog() {
+    UI.modal({
+      title: 'Seu nome no histórico', body: authorField(Store.author),
+      foot: '<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Salvar</button>',
+      onMount(m) {
+        const save = () => { Store.setAuthor($('#tm-author', m.el).value); m.close(); renderTeam(); UI.toast('Nome salvo'); };
+        $('[data-ok]', m.el).onclick = save;
+        $('#tm-author', m.el).addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+      },
+    });
+  }
+
+  $('#team-box').addEventListener('click', async e => {
+    const a = e.target.closest('[data-team]'); if (!a) return;
+    const act = a.dataset.team;
+    if (act === 'connect') teamDialog();
+    else if (act === 'author') authorDialog();
+    else if (act === 'sync') {
+      const r = await Team.reconnect();
+      if (r === 'pick') teamDialog();
+      else if (r === 'denied') UI.toast('Sem permissão para gravar no arquivo. Clique de novo e escolha Permitir.', 'error');
+    } else if (act === 'off') {
+      const ok = await UI.confirm({ title: 'Desconectar do arquivo da equipe?', message: 'Você volta aos requisitos e projetos salvos só neste computador. O arquivo continua na pasta do SharePoint e dá para conectar de novo quando quiser.', confirmText: 'Desconectar' });
+      if (!ok) return;
+      await Team.disconnect();
+      UI.toast('Desconectado. Você está nos seus dados pessoais.', 'info');
+      go('#/'); render();
+    }
+  });
+
+  // Mudanças dos colegas: atualiza a tela, sem atropelar quem está digitando ou com uma janela aberta
+  let pendingPull = false;
+  const applyPull = () => {
+    if ((current && current.isDirty && current.isDirty()) || UI.hasModal()) { pendingPull = true; return; }
+    pendingPull = false;
+    rerender();
+  };
+  setInterval(() => { if (pendingPull) applyPull(); }, 2000);
+  Team.on((type, detail) => {
+    if (type === 'status') renderTeam();
+    else if (type === 'pulled') { updateCounts(); applyPull(); }
+    else if (type === 'conflict') UI.toast(`Outra pessoa mudou ao mesmo tempo: ${detail.join(', ')}. Ficou a sua versão (o histórico das duas foi mantido).`, 'info', { timeout: 8000 });
+    else if (type === 'renamed') UI.toast(`Código ajustado para não repetir o de um colega: ${detail.join(', ')}`, 'info', { timeout: 8000 });
+  });
+
   updateCounts();
   render();
+  Team.init();
 })();

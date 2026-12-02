@@ -4,7 +4,15 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'gap-analysis:v1';
+  // Dados pessoais e dados da equipe ficam em chaves separadas: ao desconectar do
+  // arquivo da equipe, a pessoa volta exatamente para o que tinha neste computador.
+  const PERSONAL_KEY = 'gap-analysis:v1';
+  const TEAM_CACHE_KEY = 'gap-analysis:team-cache';
+  const TEAM_NAME_KEY = 'gap-analysis:team-name';
+  const AUTHOR_KEY = 'gap-analysis:author';
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  let STORAGE_KEY = lsGet(TEAM_NAME_KEY) ? TEAM_CACHE_KEY : PERSONAL_KEY;
+  let author = lsGet(AUTHOR_KEY) || '';
 
   const SECTIONS = [
     { id: 'cotacao',   name: 'Cotação',   color: '#0B6FB0' },
@@ -48,10 +56,26 @@
     return s;
   }
 
-  function persist() {
+  /** source: 'local' (alteração feita aqui), 'remote' (veio do arquivo da equipe) ou 'switch' (troca de modo). */
+  function persist(source = 'local') {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch (e) { console.error(e); window.UI && UI.toast('Não foi possível salvar no navegador (armazenamento cheio?)', 'error'); }
-    listeners.forEach(fn => fn());
+    listeners.forEach(fn => fn(source));
+  }
+
+  /** Substitui os dados (usado pela sincronização da equipe). Não dispara nova gravação no arquivo. */
+  function replaceData(data, source = 'remote') { state = normalize(data); persist(source); }
+
+  /** Troca entre dados pessoais e dados da equipe. */
+  function useTeamStorage(on, data) {
+    STORAGE_KEY = on ? TEAM_CACHE_KEY : PERSONAL_KEY;
+    state = data ? normalize(data) : load();
+    persist('switch');
+  }
+
+  function setAuthor(name) {
+    author = String(name || '').trim().slice(0, 60);
+    try { author ? localStorage.setItem(AUTHOR_KEY, author) : localStorage.removeItem(AUTHOR_KEY); } catch (e) { /* ignora */ }
   }
 
   /* ----- Consultas ----- */
@@ -111,7 +135,7 @@
 
   /* ----- Histórico ----- */
   function pushHistory(req, entry) {
-    req.history.unshift(Object.assign({ id: uid(), at: now() }, entry));
+    req.history.unshift(Object.assign({ id: uid(), at: now() }, author ? { by: author } : {}, entry));
   }
 
   /* ----- Regra de nome único por tipo -----
@@ -346,5 +370,9 @@
     createProject, updateProject, duplicateProject, deleteProject,
     setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
     exportData, importData, resetAll, seed,
+    replaceData, useTeamStorage, setAuthor,
+    get author() { return author; },
+    get isTeamStorage() { return STORAGE_KEY === TEAM_CACHE_KEY; },
+    TEAM_NAME_KEY,
   };
 })();

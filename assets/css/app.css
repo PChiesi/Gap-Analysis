@@ -423,3 +423,38 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .tr-top { flex-wrap: nowrap; }
 .tree:not(.single) .tr-gap { padding: 0 5px; font-size: 9.5px; }
 @media (max-width: 1500px) { .form-foot .hide-sm { display: none; } }
+
+/* ==========================================================================
+   Arquivo da equipe (barra lateral)
+   ========================================================================== */
+.team-box { display: flex; flex-direction: column; gap: 6px; }
+.team-btn, .team {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); color: #E3EEE7;
+  padding: 9px 11px; border-radius: 9px; font-size: 13px; font-weight: 600;
+  transition: transform .2s var(--spring), background var(--t-fast), border-color var(--t-fast);
+}
+.team-btn svg { color: var(--green-l); flex: none; }
+.team-btn:hover, .team:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.28); transform: translateY(-1px); }
+.team-btn:active, .team:active { transform: scale(.96); }
+.team-txt { min-width: 0; display: block; }
+.team-txt b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-txt small { display: block; color: #8FB59C; font-size: 11.5px; font-weight: 500; }
+.team-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--green-l); box-shadow: 0 0 0 3px rgba(101,165,24,.25); }
+.team.off .team-dot { background: var(--amber); box-shadow: 0 0 0 3px rgba(232,163,23,.25); }
+.team.err .team-dot { background: var(--red); box-shadow: 0 0 0 3px rgba(230,0,24,.3); }
+.team.busy .team-dot { animation: pulse .9s ease-in-out infinite; }
+.team-actions { display: flex; gap: 6px; }
+.team-mini {
+  flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); color: #E3EEE7;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.team-mini:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.28); }
+:root[data-theme="dark"] .team-btn, :root[data-theme="dark"] .team, :root[data-theme="dark"] .team-mini { border-color: var(--border); color: var(--text-2); }
+.side-note { font-size: 12px; color: #7FA58C; margin: 2px 4px 6px; line-height: 1.45; }
+:root[data-theme="dark"] .side-note { color: var(--text-3); }
+.team-steps { margin: 0 0 var(--sp-5); padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: 13.5px; }
+.tl-by { color: var(--primary-text); font-weight: 600; }
+.ds-sidebar-foot .team-box .team-mini { padding: 6px 8px; font-size: 12px; font-weight: 500; justify-content: center; display: block; text-align: center; }
+.ds-sidebar-foot .team-box .team-btn, .ds-sidebar-foot .team-box .team { font-weight: 600; }

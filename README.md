@@ -13,6 +13,26 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 | **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. |
 | **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, seções divergentes, filtro por seção, alocação rápida e exportação CSV. |
 
+## Trabalho em equipe (SharePoint)
+
+Igual ao Roadmap de projetos: todos usam o mesmo arquivo `.json`, guardado numa pasta do SharePoint
+e sincronizada no computador de cada um pelo OneDrive.
+
+1. No SharePoint, abra a pasta da equipe e clique em **Sincronizar** (ou **Adicionar atalho a Meus arquivos**).
+2. No Gap Analysis, barra lateral › **Conectar arquivo da equipe**. Informe seu nome (vai para o histórico).
+3. A primeira pessoa escolhe **Criar arquivo novo** dentro da pasta (pode levar os dados que já tem);
+   as demais escolhem **Abrir arquivo existente**.
+4. Quando o navegador pedir, escolha **Permitir** para editar o arquivo.
+
+Funciona no **Edge** ou no **Chrome** do computador. O app grava no arquivo ~1 s após cada alteração e busca
+o que os colegas mudaram a cada 15 s e ao voltar para a aba. A mescla é por item (cada requisito e cada projeto):
+
+- quem mudou desde a última sincronização prevalece; se duas pessoas mudaram o mesmo item, fica a versão
+  de quem sincronizou por último, com aviso, e o histórico das duas é mantido;
+- se duas pessoas criam requisitos ao mesmo tempo, os códigos `REQ-###` são ajustados para não repetir;
+- um arquivo vazio (OneDrive ainda baixando) ou inválido nunca é gravado por cima — nada se perde;
+- ao **desconectar**, você volta aos dados pessoais deste computador; o arquivo continua na pasta.
+
 ## Versão em arquivo único
 
 `dist/gap-analysis.html` é o app inteiro num só arquivo (CSS, JS e fontes embutidos), para mandar por
@@ -58,5 +78,6 @@ assets/fonts/                  # Bricolage Grotesque e Instrument Sans (OFL)
 assets/css/app.css             # estilos específicos da aplicação
 assets/js/store.js             # dados, regras de domínio, histórico, persistência
 assets/js/ui.js                # ícones, toasts, modais, menus, diff
+assets/js/team.js              # arquivo da equipe (SharePoint/OneDrive): sincronização e mescla
 assets/js/app.js               # roteamento e telas
 ```
