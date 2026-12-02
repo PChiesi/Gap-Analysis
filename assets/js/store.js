@@ -137,7 +137,7 @@
       if (sectionId) return a.sections.includes(sectionId) ? a : null;
       return a;
     };
-    const lib = state.requirements.filter(r => (!sectionId || r.sections.includes(sectionId)) && (!ramoId || appliesTo(r, [ramoId])));
+    const lib = state.requirements.filter(r => (!sectionId || r.sections.includes(sectionId)) && (!ramoId || (ramoId === '__geral' ? !r.ramos.length : r.ramos.includes(ramoId))));
     const res = { both: [], onlyA: [], onlyB: [], none: [], lib: lib.length };
     lib.forEach(r => {
       const a = inProj(projA, r), b = inProj(projB, r);

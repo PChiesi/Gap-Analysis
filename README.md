@@ -67,7 +67,15 @@ formatação e **tela cheia**.
 - **Projeto**: um ou mais ramos. O gap, a cobertura, a árvore e a edição em lote consideram os requisitos desses
   ramos **e os gerais**. Requisitos já alocados que são de outro ramo aparecem marcados como "Outro ramo" e não
   entram na cobertura. Sem ramo no projeto, vale a biblioteca toda.
-- **Filtros**: a biblioteca e a comparação filtram por ramo ("Auto (+ gerais)" ou "Só gerais").
+- **Filtros**: a biblioteca e a comparação filtram por ramo. O filtro traz **só aquele ramo**; para ver os
+  requisitos sem ramo, use "Só gerais". (O escopo do projeto continua incluindo os gerais.)
+
+## Filtros
+
+Biblioteca, lista do projeto, árvore e comparação usam a mesma barra de filtros: rótulo (Seção, Ramo), chips
+clicáveis com a contagem de quantos requisitos ficam ao escolher cada opção, o filtro ativo em destaque com
+"×" para remover (clicar de novo também remove), e um resumo "filtrando por…" com **Limpar filtros**.
+No resumo do projeto, os cartões de seção também filtram a lista.
 - Renomear um ramo atualiza tudo; excluir tira o ramo dos requisitos e projetos (o histórico registra).
 
 ## Regra de nome

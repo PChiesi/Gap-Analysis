@@ -139,14 +139,28 @@
       <div class="hint">${hint}</div>
     </div>`;
   const ramoNames = ids => (ids || []).map(id => Store.getRamo(id)?.name).filter(Boolean).join(', ');
-  const ramoFilterOk = (r, f) => !f || (f === '__geral' ? !r.ramos.length : Store.appliesTo(r, [f]));
-  const ramoSelect = (id, value) => !Store.state.ramos.length ? '' : `
-    <div class="row gap-2 ramo-filter"><label class="label subtle" for="${id}" style="font-weight:500">${icon('tag')}Ramo</label>
-      <select class="select select-sm" id="${id}">
-        <option value="">Todos os ramos</option>
-        ${Store.state.ramos.map(x => `<option value="${x.id}" ${value === x.id ? 'selected' : ''}>${esc(x.name)} (+ gerais)</option>`).join('')}
-        <option value="__geral" ${value === '__geral' ? 'selected' : ''}>Só gerais (sem ramo)</option>
-      </select></div>`;
+  // Filtro de ramo: só aquele ramo; '__geral' = requisitos sem ramo
+  const ramoFilterOk = (r, f) => !f || (f === '__geral' ? !r.ramos.length : r.ramos.includes(f));
+
+  /* ----- Barra de filtro: rótulo + chips (escolha única; clicar no ativo desmarca) -----
+     options: [{ id, name, count, color, cls }]. count = quantos ficam se escolher a opção. */
+  function filterBar({ key, label, iconName = 'filter', all = 'Todas', total, options, value, hint }) {
+    const chip = (v, name, count, color, cls = '') => {
+      const on = (value || '') === v;
+      return `<button type="button" class="fchip ${cls} ${on ? 'on' : ''} ${count === 0 && !on ? 'zero' : ''}" ${color ? `style="--c:${color}"` : ''}
+          data-f="${key}" data-v="${v}" role="radio" aria-checked="${on}" title="${on && v ? 'Clique para remover este filtro' : 'Filtrar por ' + esc(name)}">
+        ${cls.includes('is-ramo') ? icon('tag', 'fic') : color ? '<span class="fdot"></span>' : ''}<span>${esc(name)}</span>${count !== undefined ? `<span class="fcount">${count}</span>` : ''}${on && v ? `<span class="fx">${icon('x')}</span>` : ''}</button>`;
+    };
+    return `<div class="fbar ${value ? 'active' : ''}" role="radiogroup" aria-label="Filtrar por ${esc(label)}">
+      <span class="fbar-label">${icon(iconName)}${esc(label)}${hint ? `<span class="fbar-hint">${hint}</span>` : ''}</span>
+      <div class="fbar-chips">${chip('', all, total)}${options.map(o => chip(o.id, o.name, o.count, o.color, o.cls)).join('')}</div>
+    </div>`;
+  }
+  const sectionOptions = countFn => S.map(x => ({ id: x.id, name: x.name, color: x.color, count: countFn ? countFn(x.id) : undefined }));
+  const ramoOptions = countFn => Store.state.ramos.map(x => ({ id: x.id, name: x.name, color: x.color, cls: 'is-ramo', count: countFn ? countFn(x.id) : undefined }))
+    .concat([{ id: '__geral', name: 'Só gerais (sem ramo)', cls: 'is-ramo is-geral', count: countFn ? countFn('__geral') : undefined }]);
+  /** Lê o clique num chip de filtro: devolve o novo valor (clicar no ativo limpa) ou null se não foi chip. */
+  const fchipValue = (t, current) => t.dataset.v === (current || '') ? '' : t.dataset.v;
 
   function csv(rows) {
     const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -558,10 +572,9 @@
       <div id="pj-tree" class="mt-4"></div>
       <div class="card mt-4" id="pj-listcard">
         <div class="tabs" id="pj-tabs" role="tablist" style="padding:0 var(--sp-4)"></div>
-        <div class="toolbar toolbar-in">
-          ${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}
-          <div class="row gap-2"><label class="label subtle" for="pj-sec" style="font-weight:500">Seção</label>
-            <select class="select select-sm" id="pj-sec"><option value="">Todas as seções</option>${S.map(s => `<option value="${s.id}" ${st.section === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+        <div class="filters">
+          <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}</div>
+          <div id="pj-fsec"></div>
         </div>
         <div id="pj-bulk"></div>
         <div id="pj-list"></div>
@@ -598,17 +611,28 @@
             </div>
           </div>
           <div class="ps-sections">
+            <div class="ps-hint">${icon('filter')}${st.section ? `Filtrando por <b>${esc(Store.SECTION_MAP[st.section].name)}</b> — clique de novo para ver todas` : 'Clique numa seção para filtrar a lista'}</div>
             ${c.bySection.map(s => `
-              <button class="ps-sec ${st.section === s.section.id ? 'active' : ''}" data-sec="${s.section.id}" style="--c:${s.section.color}" ${!s.total ? 'disabled' : ''}>
+              <button class="ps-sec ${st.section === s.section.id ? 'active' : ''}" data-sec="${s.section.id}" style="--c:${s.section.color}" ${!s.total ? 'disabled' : ''}
+                title="${st.section === s.section.id ? 'Remover filtro' : 'Filtrar a lista por ' + esc(s.section.name)}" aria-pressed="${st.section === s.section.id}">
                 <div class="row" style="justify-content:space-between"><span class="ps-name"><span class="dot"></span>${esc(s.section.name)}</span>
-                <span class="ps-count">${s.done}<span>/${s.total}</span></span></div>
+                <span class="ps-count">${s.done}<span>/${s.total}</span>${icon(st.section === s.section.id ? 'x' : 'filter', 'ps-fic')}</span></div>
                 <div class="progress"><span style="width:${s.pct * 100}%"></span></div>
               </button>`).join('')}
           </div>
         </div>`;
     }
 
+    // Barra de seção da lista: contagem por seção dentro da aba atual
+    function paintSecBar(root) {
+      const box = $('#pj-fsec', root); if (!box) return;
+      const keep = st.section;
+      const count = sid => { st.section = sid; const n = rowsFor(st.tab).length; st.section = keep; return n; };
+      box.innerHTML = filterBar({ key: 'psec', label: 'Seção', total: count(''), options: sectionOptions(count), value: st.section, hint: 'ou clique numa seção no resumo acima' });
+    }
+
     function paintTabs(root) {
+      paintSecBar(root);
       const n = t => rowsFor(t).length;
       $('#pj-tabs', root).innerHTML = [['gap', 'Gap · não alocados', 'gap'], ['alloc', 'Alocados', 'check'], ['all', 'Todos', 'list']]
         .map(([k, l, ic]) => `<button class="tab ${st.tab === k ? 'active' : ''}" data-tab="${k}" role="tab">${icon(ic)}${l}<span class="count">${n(k)}</span></button>`).join('');
@@ -696,12 +720,12 @@
           <div class="tree-toolbar">
             ${searchBox('pj-tq', st.q, 'Destacar requisito…')}
             <div class="row gap-2 row-wrap">
-              ${st.section ? `<button class="btn btn-sm" data-tall-sec>${icon('x')}Mostrar todas as seções</button>` : ''}
               <label class="toggle"><input type="checkbox" id="pj-showgap" ${st.showGap ? 'checked' : ''}><span class="toggle-ui"></span>Mostrar gap</label>
               <button class="btn btn-sm btn-ghost" data-tcollapse="all">Recolher tudo</button>
               <button class="btn btn-sm btn-ghost" data-tcollapse="none">Expandir tudo</button>
             </div>
           </div>
+          <div class="tree-filter">${filterBar({ key: 'tsec', label: 'Seção', total: undefined, options: sectionOptions(), value: st.section, all: 'Todas as seções', hint: 'mostra só o ramo da árvore escolhido' })}</div>
           <div class="tree-legend">
             <span><i class="lg-box on"></i>Alocado</span>
             ${st.showGap ? '<span><i class="lg-box gap"></i>Gap (na biblioteca, fora do projeto)</span>' : ''}
@@ -799,12 +823,14 @@
       mount(root) {
         mountedRoot = root;
         refresh(root);
-        const q = $('#pj-q', root), sec = $('#pj-sec', root);
+        const q = $('#pj-q', root);
+        const sec = { set value(v) { /* a barra de seção é redesenhada pelo refresh */ } };
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; paintTabs(root); paintList(root); }, 120));
-        sec.addEventListener('change', () => { st.section = sec.value; refresh(root); });
 
         // Visão em ramos: alternância, recolher/expandir, alocar pela caixa, destaque do mesmo requisito
         root.addEventListener('click', e => {
+          const fc = e.target.closest('[data-f="psec"],[data-f="tsec"]');
+          if (fc) { st.section = fchipValue(fc, st.section); refresh(root); return; }
           const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tact],[data-tall-sec],.tn-req');
           if (!t) return;
           if (t.dataset.view) { st.view = t.dataset.view; if (st.view === 'list') { paintTabs(root); paintList(root); $('#pj-q', root).value = st.q; } paintViewMode(root); return; }
@@ -905,7 +931,6 @@
     if (query.has('ramo')) st.ramo = query.get('ramo');
     if (st.ramo && st.ramo !== '__geral' && !Store.getRamo(st.ramo)) st.ramo = '';
     const reqs = Store.state.requirements;
-    const counts = Object.fromEntries(S.map(s => [s.id, reqs.filter(r => r.sections.includes(s.id)).length]));
 
     const html = `
       <div class="ds-page-head">
@@ -913,16 +938,17 @@
         <button class="btn btn-primary" data-act="new">${icon('plus')}Novo requisito</button>
       </div>
       <div class="card">
-        <div class="tabs" role="tablist" style="padding:0 var(--sp-4)">
-          <button class="tab ${!st.section ? 'active' : ''}" data-section="">Todas<span class="count">${reqs.length}</span></button>
-          ${S.map(s => `<button class="tab ${st.section === s.id ? 'active' : ''}" data-section="${s.id}" style="--c:${s.color}"><span class="dot"></span>${esc(s.name)}<span class="count">${counts[s.id]}</span></button>`).join('')}
-        </div>
-        <div class="toolbar toolbar-in">
-          ${searchBox('l-q', st.q, 'Buscar por código, nome ou descrição…')}
-          ${ramoSelect('l-ramo', st.ramo)}
-          <div class="segmented" aria-label="Filtrar por uso">
-            ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
+        <div class="filters">
+          <div class="filters-top">
+            ${searchBox('l-q', st.q, 'Buscar por código, nome ou descrição…')}
+            <div class="row gap-2"><span class="fbar-label">${icon('folder')}Uso</span>
+              <div class="segmented" aria-label="Filtrar por uso">
+                ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
+              </div></div>
           </div>
+          <div id="l-fsec"></div>
+          <div id="l-framo"></div>
+          <div class="filters-foot" id="l-ffoot"></div>
         </div>
         <div id="l-list"></div>
       </div>`;
@@ -937,10 +963,20 @@
         });
         return;
       }
-      let rows = reqs.filter(r => (!st.section || r.sections.includes(st.section)) && ramoFilterOk(r, st.ramo) && matches(r, st.q))
-        .map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
-      if (st.usage === 'used') rows = rows.filter(x => x.projs.length);
-      if (st.usage === 'sem') rows = rows.filter(x => !x.projs.length);
+      // Filtros com contagem "facetada": cada chip mostra quantos ficariam se ele fosse escolhido
+      const used = new Set(Store.state.projects.flatMap(p => p.allocations.map(a => a.reqId)));
+      const pass = (r, skip) => (skip === 'sec' || !st.section || r.sections.includes(st.section))
+        && (skip === 'ramo' || ramoFilterOk(r, st.ramo))
+        && (st.usage === 'all' || (st.usage === 'used' ? used.has(r.id) : !used.has(r.id)))
+        && matches(r, st.q);
+      const base = reqs.filter(r => pass(r, 'sec'));
+      $('#l-fsec', root).innerHTML = filterBar({ key: 'sec', label: 'Seção', total: base.length, options: sectionOptions(id => base.filter(r => r.sections.includes(id)).length), value: st.section });
+      const baseR = reqs.filter(r => pass(r, 'ramo'));
+      $('#l-framo', root).innerHTML = Store.state.ramos.length ? filterBar({ key: 'ramo', label: 'Ramo', iconName: 'tag', all: 'Todos', total: baseR.length, options: ramoOptions(id => baseR.filter(r => ramoFilterOk(r, id)).length), value: st.ramo }) : '';
+      let rows = reqs.filter(r => pass(r)).map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
+      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.q && `“${st.q}”`].filter(Boolean);
+      $('#l-ffoot', root).innerHTML = `<span class="subtle small"><b>${UI.plural(rows.length, 'requisito', 'requisitos')}</b>${rows.length !== reqs.length ? ` de ${reqs.length}` : ''}${active.length ? ` · filtrando por ${active.map(esc).join(', ')}` : ''}</span>
+        ${active.length ? `<button class="btn btn-sm btn-ghost" data-act="clear">${icon('x')}Limpar filtros</button>` : ''}`;
       const key = st.sortKey, dir = st.sortDir;
       const val = x => key === 'name' ? x.r.name.toLowerCase() : key === 'projects' ? x.projs.length : key === 'updated' ? x.r.updatedAt : x.r.code;
       rows.sort((a, b) => { const va = val(a), vb = val(b); return (va < vb ? -1 : va > vb ? 1 : 0) * dir; });
@@ -960,8 +996,7 @@
             <td>${projs.length ? `<span class="badge badge-outline" data-tip="${esc(projs.map(x => x.project.name).join(' · '))}">${icon('folder')}${projs.length}</span>` : '<span class="badge badge-warning">Sem projeto</span>'}</td>
             <td class="nowrap"><span data-tip="${UI.fmtDateTime(r.updatedAt)}">${UI.relative(r.updatedAt)}</span></td>
             <td style="text-align:right"><button class="btn btn-ghost btn-icon btn-sm" data-menu="${r.id}" aria-label="Ações">${icon('more')}</button></td>
-          </tr>`).join('')}</tbody></table></div>
-        <div class="table-foot subtle small">${UI.plural(rows.length, 'requisito', 'requisitos')}${rows.length !== reqs.length ? ` de ${reqs.length}` : ''}</div>`;
+          </tr>`).join('')}</tbody></table></div>`;
     }
 
     return {
@@ -971,15 +1006,14 @@
         list(root);
         const q = $('#l-q', root);
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; list(root); }, 120));
-        const lr = $('#l-ramo', root);
-        if (lr) lr.addEventListener('change', () => { st.ramo = lr.value; list(root); });
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-section],[data-usage],[data-sort],[data-menu],[data-act],tr[data-id]');
+          const t = e.target.closest('[data-f],[data-usage],[data-sort],[data-menu],[data-act],tr[data-id]');
           if (!t) return;
-          if (t.dataset.section !== undefined && t.classList.contains('tab')) {
-            st.section = t.dataset.section; $$('.tab', root).forEach(b => b.classList.toggle('active', b === t)); list(root);
+          if (t.dataset.f === 'sec') {
+            st.section = fchipValue(t, st.section); list(root);
             history.replaceState(null, '', '#/requisitos' + (st.section ? '?secao=' + st.section : '')); lastHash = location.hash;
           }
+          else if (t.dataset.f === 'ramo') { st.ramo = fchipValue(t, st.ramo); list(root); }
           else if (t.dataset.usage) { st.usage = t.dataset.usage; $$('[data-usage]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); }
           else if (t.dataset.sort) { st.sortDir = st.sortKey === t.dataset.sort ? -st.sortDir : (t.dataset.sort === 'updated' ? -1 : 1); st.sortKey = t.dataset.sort; list(root); }
           else if (t.dataset.menu) {
@@ -995,7 +1029,7 @@
           }
           else if (t.dataset.act === 'new') go('#/requisito/novo' + (st.section ? '?secao=' + st.section : ''));
           else if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
-          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.section = ''; st.ramo = ''; history.replaceState(null, '', '#/requisitos'); rerender(); }
+          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.section = ''; st.ramo = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
           else if (t.dataset.id) go('#/requisito/' + t.dataset.id);
         });
       },
@@ -1253,7 +1287,7 @@
     if (query.get('b')) st.b = query.get('b');
     if (!Store.getProject(st.a)) st.a = projects[0]?.id || '';
     if (!Store.getProject(st.b) || st.b === st.a) st.b = (projects.find(p => p.id !== st.a) || {}).id || '';
-    if (st.ramo && !Store.getRamo(st.ramo)) st.ramo = '';
+    if (st.ramo && st.ramo !== '__geral' && !Store.getRamo(st.ramo)) st.ramo = '';
 
     const head = `<div class="ds-page-head"><div><h1>Comparar projetos</h1><p>Veja o que dois projetos têm em comum, o que é exclusivo de cada um e o que da biblioteca ficou de fora.</p></div></div>`;
     if (projects.length < 2) {
@@ -1270,14 +1304,21 @@
         <div class="field"><label class="label" for="c-a"><span class="pill-a">A</span>Projeto A</label><select class="select" id="c-a">${opts(st.a)}</select></div>
         <button class="btn btn-icon cmp-swap" data-act="swap" aria-label="Inverter projetos" data-tip="Inverter A e B">${icon('refresh')}</button>
         <div class="field"><label class="label" for="c-b"><span class="pill-b">B</span>Projeto B</label><select class="select" id="c-b">${opts(st.b)}</select></div>
-        ${Store.state.ramos.length ? `<div class="field"><label class="label" for="c-r">${icon('tag')}Ramo</label>
-          <select class="select" id="c-r"><option value="">Todos os ramos</option>${Store.state.ramos.map(x => `<option value="${x.id}" ${st.ramo === x.id ? 'selected' : ''}>${esc(x.name)} (+ gerais)</option>`).join('')}</select></div>` : ''}
-        <div class="field"><label class="label" for="c-s">${icon('filter')}Seção</label>
-          <select class="select" id="c-s"><option value="">Todas as seções</option>${S.map(s => `<option value="${s.id}" ${st.section === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
       </div>
+      <div class="card filters mt-4" id="c-filters"></div>
       <div id="c-out"></div>`;
 
+    function paintFilters(root) {
+      const A = Store.getProject(st.a), B = Store.getProject(st.b);
+      const libOf = (sec, ramo) => (A && B ? Store.compare(A, B, sec, ramo).lib : 0);
+      $('#c-filters', root).innerHTML = `
+        <div class="filters-title">${icon('filter')}Filtrar a comparação</div>
+        ${filterBar({ key: 'csec', label: 'Seção', total: libOf('', st.ramo), options: sectionOptions(id => libOf(id, st.ramo)), value: st.section })}
+        ${Store.state.ramos.length ? filterBar({ key: 'cramo', label: 'Ramo', iconName: 'tag', all: 'Todos', total: libOf(st.section, ''), options: ramoOptions(id => libOf(st.section, id)), value: st.ramo }) : ''}`;
+    }
+
     function out(root) {
+      paintFilters(root);
       const A = Store.getProject(st.a), B = Store.getProject(st.b);
       const box = $('#c-out', root);
       if (st.a === st.b) { box.innerHTML = `<div class="card mt-6">${emptyState({ iconName: 'alert', title: 'Selecione projetos diferentes', text: 'Escolha dois projetos distintos para comparar.' })}</div>`; return; }
@@ -1368,15 +1409,13 @@
       html,
       mount(root) {
         if (query.get('secao') !== null) st.section = query.get('secao') || '';
-        $('#c-s', root).value = st.section;
         out(root); syncUrl();
-        const a = $('#c-a', root), b = $('#c-b', root), s = $('#c-s', root);
+        const a = $('#c-a', root), b = $('#c-b', root);
         a.addEventListener('change', () => { st.a = a.value; syncUrl(); out(root); });
         b.addEventListener('change', () => { st.b = b.value; syncUrl(); out(root); });
-        s.addEventListener('change', () => { st.section = s.value; syncUrl(); out(root); });
-        const cr = $('#c-r', root);
-        if (cr) cr.addEventListener('change', () => { st.ramo = cr.value; out(root); });
         root.addEventListener('click', e => {
+          const fc = e.target.closest('[data-f="csec"],[data-f="cramo"]');
+          if (fc) { if (fc.dataset.f === 'csec') st.section = fchipValue(fc, st.section); else st.ramo = fchipValue(fc, st.ramo); syncUrl(); out(root); return; }
           const t = e.target.closest('[data-act],[data-group-k],[data-to]');
           if (!t) return;
           if (t.dataset.act === 'swap') { [st.a, st.b] = [st.b, st.a]; a.value = st.a; b.value = st.b; if (st.group === 'onlyA') st.group = 'onlyB'; else if (st.group === 'onlyB') st.group = 'onlyA'; syncUrl(); out(root); }
