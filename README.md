@@ -8,10 +8,16 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 | Tela | Rota | O que faz |
 |---|---|---|
 | **Projetos** | `#/` | Lista todos os projetos com cobertura (%), gap e cobertura por seção. Criar, editar, duplicar e excluir. |
-| **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais seções cada um se aplica. Abas *Gap*, *Alocados* e *Todos*, filtro por seção, ações em lote e “desfazer”. |
+| **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais seções cada um se aplica. Visão **Lista** (abas *Gap*, *Alocados*, *Todos*) ou **Ramos** (projeto no topo, uma coluna por seção, requisitos descendo em caixas; gap tracejado). **Editar em lote** (tecla `E`): matriz requisito × seção para marcar o que entra e o que sai, com prévia das mudanças e “desfazer”. |
 | **Biblioteca de requisitos** | `#/requisitos` | Todos os requisitos, organizados por seção (Cotação, Proposta, Apólice, Endosso, Renovação, Impressão, Outros). Busca, filtro “sem projeto” e ordenação. |
-| **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). |
+| **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. |
 | **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, seções divergentes, filtro por seção, alocação rápida e exportação CSV. |
+
+## Regra de nome
+
+Não é possível salvar dois requisitos com o **mesmo nome no mesmo tipo** (quando compartilham ao menos uma seção).
+É preciso ao menos uma letra de diferença — maiúsculas/minúsculas, acentos e espaços extras não contam como diferença.
+O mesmo nome em tipos diferentes é permitido (o sistema apenas avisa).
 
 ## Dados
 
@@ -32,7 +38,7 @@ projetos para manter a mesma identidade. As fontes ficam no próprio projeto, en
 
 ## Atalhos
 
-`N` novo · `/` buscar · `Ctrl+S` salvar · `G P` / `G R` / `G C` navegar · `?` ajuda
+`N` novo · `E` editar em lote · `/` buscar · `Ctrl+S` salvar · `G P` / `G R` / `G C` navegar · `?` ajuda
 
 ## Estrutura
 

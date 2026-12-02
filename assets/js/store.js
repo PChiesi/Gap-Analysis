@@ -114,8 +114,26 @@
     req.history.unshift(Object.assign({ id: uid(), at: now() }, entry));
   }
 
+  /* ----- Regra de nome único por tipo -----
+     Dois requisitos não podem ter o mesmo nome se compartilham alguma seção (tipo).
+     A comparação ignora maiúsculas/minúsculas, acentos e espaços extras: precisa
+     haver ao menos uma letra (ou número/símbolo) de diferença. */
+  const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  function findNameConflict(name, sections, excludeId) {
+    const key = nameKey(name);
+    if (!key) return null;
+    for (const r of state.requirements) {
+      if (r.id === excludeId || nameKey(r.name) !== key) continue;
+      const shared = r.sections.filter(s => sections.includes(s));
+      if (shared.length) return { req: r, shared };
+    }
+    return null;
+  }
+  const sameNameOtherTypes = (name, excludeId) => state.requirements.filter(r => r.id !== excludeId && nameKey(r.name) === nameKey(name));
+
   /* ----- Requisitos ----- */
   function createRequirement({ name, sections, description }) {
+    if (findNameConflict(name, sections)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
     state.seq += 1;
     const r = {
       id: uid(),
@@ -138,6 +156,7 @@
     if (!r) return null;
     const changes = [];
     const nextSections = sectionOrder(sections);
+    if (findNameConflict(name, nextSections, id)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
     if (name.trim() !== r.name) changes.push({ field: 'name', label: 'Nome', from: r.name, to: name.trim() });
     if (nextSections.join() !== r.sections.join()) changes.push({ field: 'sections', label: 'Tipo / Seções', from: r.sections.slice(), to: nextSections });
     if ((description || '') !== (r.description || '')) changes.push({ field: 'description', label: 'Descrição', from: r.description || '', to: description || '' });
@@ -253,6 +272,12 @@
     persist();
   }
 
+  /** Aplica várias alocações de uma vez: { reqId: [seções] } (lista vazia = sai do projeto). */
+  function applyAllocations(projectId, map) {
+    Object.entries(map).forEach(([rid, secs]) => setAllocation(projectId, rid, secs, { silent: true }));
+    persist();
+  }
+
   function bulkUnallocate(projectId, reqIds) {
     reqIds.forEach(id => setAllocation(projectId, id, [], { silent: true }));
     persist();
@@ -317,9 +342,9 @@
     get state() { return state; },
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
     getReq, getProject, projectsOfReq, allocOf, coverage, compare,
-    createRequirement, updateRequirement, deleteRequirement, duplicateRequirement,
+    createRequirement, updateRequirement, deleteRequirement, duplicateRequirement, findNameConflict, sameNameOtherTypes,
     createProject, updateProject, duplicateProject, deleteProject,
-    setAllocation, bulkAllocate, bulkUnallocate,
+    setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
     exportData, importData, resetAll, seed,
   };
 })();
