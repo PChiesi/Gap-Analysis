@@ -13,6 +13,15 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 | **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. |
 | **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, seções divergentes, filtro por seção, alocação rápida e exportação CSV. |
 
+## Versão em arquivo único
+
+`dist/gap-analysis.html` é o app inteiro num só arquivo (CSS, JS e fontes embutidos), para mandar por
+e-mail ou abrir sem os demais arquivos. Depois de alterar o código, gere de novo com:
+
+```
+python3 tools/build-single.py
+```
+
 ## Regra de nome
 
 Não é possível salvar dois requisitos com o **mesmo nome no mesmo tipo** (quando compartilham ao menos uma seção).
