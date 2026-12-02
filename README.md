@@ -10,7 +10,7 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 | **Projetos** | `#/` | Lista todos os projetos com cobertura (%), gap e cobertura por seção. Criar, editar, duplicar e excluir. |
 | **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais seções cada um se aplica. Visão **Lista** (abas *Gap*, *Alocados*, *Todos*) ou **Ramos** (projeto no topo, uma coluna por seção, requisitos descendo em caixas; gap tracejado). **Editar em lote** (tecla `E`): matriz requisito × seção para marcar o que entra e o que sai, com prévia das mudanças e “desfazer”. |
 | **Biblioteca de requisitos** | `#/requisitos` | Todos os requisitos, organizados por seção (Cotação, Proposta, Apólice, Endosso, Renovação, Impressão, Outros). Busca, filtro “sem projeto” e ordenação. |
-| **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. |
+| **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. A descrição tem **editor com formatação** (veja abaixo). |
 | **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, seções divergentes, filtro por seção, alocação rápida e exportação CSV. |
 
 ## Trabalho em equipe (SharePoint)
@@ -41,6 +41,22 @@ e-mail ou abrir sem os demais arquivos. Depois de alterar o código, gere de nov
 ```
 python3 tools/build-single.py
 ```
+
+## Descrição com formatação
+
+Barra de ferramentas: desfazer/refazer, estilo do parágrafo (texto, título, subtítulo, bloco de código),
+**negrito**, *itálico*, sublinhado, tachado, `código`, cor do texto, marca-texto, listas com marcadores e
+numeradas, recuo, citação, link, tabela (com adicionar/remover linha e coluna), linha divisória, limpar
+formatação e **tela cheia**.
+
+- Atalhos: `Ctrl+B` `Ctrl+I` `Ctrl+U` `Ctrl+Shift+X` (tachado) `Ctrl+E` (código) `Ctrl+K` (link)
+  `Ctrl+Shift+H` (marca-texto) `Ctrl+Shift+8`/`7` (listas). `Tab` recua na lista e anda entre células da tabela.
+- Ao digitar no começo da linha: `- ` lista, `1. ` numerada, `# ` título, `## ` subtítulo, `> ` citação.
+- Colar do Word, Google Docs ou de páginas da web mantém negrito, itálico, listas, tabelas e links
+  e descarta o resto (estilos, imagens, scripts).
+- O conteúdo é guardado como HTML limpo (lista fechada de tags). Descrições antigas em texto simples são
+  convertidas na hora, sem contar como alteração. Busca, resumos e o diff do histórico usam o texto;
+  mudanças só de formatação aparecem no histórico como "somente a formatação foi alterada".
 
 ## Regra de nome
 
@@ -78,6 +94,7 @@ assets/fonts/                  # Bricolage Grotesque e Instrument Sans (OFL)
 assets/css/app.css             # estilos específicos da aplicação
 assets/js/store.js             # dados, regras de domínio, histórico, persistência
 assets/js/ui.js                # ícones, toasts, modais, menus, diff
+assets/js/editor.js            # editor de texto formatado e limpeza (sanitize) do HTML
 assets/js/team.js              # arquivo da equipe (SharePoint/OneDrive): sincronização e mescla
 assets/js/app.js               # roteamento e telas
 ```

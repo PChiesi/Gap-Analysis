@@ -93,12 +93,13 @@
   const searchBox = (id, value, placeholder) =>
     `<div class="input-group search-box">${icon('search')}<input class="input" id="${id}" type="search" placeholder="${esc(placeholder)}" value="${esc(value)}" autocomplete="off"><kbd>/</kbd></div>`;
 
-  const snippet = (text, n = 140) => { const t = String(text || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+  // A descrição pode ter formatação (HTML): resumos e busca usam só o texto
+  const snippet = (text, n = 140) => { const t = RichText.toText(text).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
 
   function matches(req, q) {
     if (!q) return true;
     const n = UI.normalizeText(q);
-    return UI.normalizeText(req.code + ' ' + req.name + ' ' + req.description).includes(n);
+    return UI.normalizeText(req.code + ' ' + req.name + ' ' + RichText.toText(req.description)).includes(n);
   }
 
   function sectionChips(selected, { name = 'sections', allowed = null, counts = null } = {}) {
@@ -1001,8 +1002,8 @@
               <div class="field-error hidden" id="rq-sec-err">Selecione ao menos uma seção.</div>
             </div>
             <div class="field">
-              <div class="row" style="justify-content:space-between"><label class="label" for="rq-desc">Descrição do requisito</label><span class="subtle xs" id="rq-count"></span></div>
-              <textarea class="textarea desc-area" id="rq-desc" rows="16" placeholder="Descreva o requisito em detalhes: regras de negócio, validações, comportamento esperado, exceções, exemplos…">${esc(prefill.description)}</textarea>
+              <div class="row" style="justify-content:space-between"><label class="label" id="rq-desc-label">Descrição do requisito</label><span class="subtle xs" id="rq-count"></span></div>
+              <div id="rq-desc" aria-labelledby="rq-desc-label"></div>
             </div>
           </div>
           <div class="form-foot">
@@ -1069,7 +1070,9 @@
             ${rem.map(s => `<span class="badge badge-danger"><s>${esc(Store.SECTION_MAP[s]?.name)}</s></span>`).join('')}</div></div>`;
         }
         if (c.field === 'description') {
-          const d = UI.lineDiff(c.from, c.to);
+          const tFrom = RichText.toText(c.from), tTo = RichText.toText(c.to);
+          if (tFrom === tTo) return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div class="subtle">Somente a formatação foi alterada (negrito, listas, cores…).</div></div>`;
+          const d = UI.lineDiff(tFrom, tTo);
           const a = d.filter(x => x.k === 'add').length, rm = d.filter(x => x.k === 'del').length;
           return `<details class="chg"><summary><span class="chg-label" style="display:inline">${esc(c.label)}</span> <span class="diff-stat"><span class="plus">+${a}</span> <span class="minus">−${rm}</span> linhas</span> · ver diferenças</summary>
             <pre class="diff">${d.map(x => `<span class="dl ${x.k}">${x.k === 'add' ? '+' : x.k === 'del' ? '−' : ' '} ${esc(x.t) || ' '}</span>`).join('')}</pre></details>`;
@@ -1088,15 +1091,25 @@
       isDirty: () => dirty,
       mount(root) {
         side(root);
-        const name = $('#rq-name', root), desc = $('#rq-desc', root), form = $('#rq-form', root);
+        const name = $('#rq-name', root), form = $('#rq-form', root);
+        // Editor com formatação. A base de comparação é a descrição salva já normalizada,
+        // para que abrir um texto antigo (sem formatação) não conte como alteração.
+        const initialDesc = RichText.sanitize(RichText.toHtml(initial.description));
+        const editor = RichText.mount($('#rq-desc', root), {
+          value: prefill.description,
+          placeholder: 'Descreva o requisito em detalhes: regras de negócio, validações, comportamento esperado, exceções, exemplos…',
+          onChange: () => { counter(); check(); },
+        });
+        const desc = { get value() { return editor.getHTML(); } };
         const flag = $('#rq-dirty', root), count = $('#rq-count', root), dupHint = $('#rq-dup', root);
 
-        const grow = () => { desc.style.height = 'auto'; desc.style.height = Math.max(desc.scrollHeight + 2, 320) + 'px'; };
-        const counter = () => { const v = desc.value; count.textContent = `${v ? v.split('\n').length : 0} linhas · ${v.length} caracteres`; };
-        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), description: desc.value });
-        const check = () => {
+        function counter() { const t = editor.getText(); const words = t.trim() ? t.trim().split(/\s+/).length : 0; count.textContent = `${UI.plural(words, 'palavra', 'palavras')} · ${t.length} caracteres`; }
+        // Se a descrição não mudou, mantém exatamente o que estava salvo (não converte texto antigo à toa)
+        const descValue = () => { const h = desc.value; return h === initialDesc ? initial.description : h; };
+        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), description: descValue() });
+        function check() {
           const v = values();
-          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.description !== initial.description;
+          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || desc.value !== initialDesc;
           flag.classList.toggle('hidden', !dirty);
         };
         // Mesmo nome + mesma seção = bloqueado. Mesmo nome em outra seção = só um aviso.
@@ -1112,15 +1125,10 @@
           if (others.length) dupHint.innerHTML = `${icon('info')} Há um requisito com esse nome em outro tipo: ${others.map(o => `<a href="#/requisito/${o.id}">${esc(o.code)}</a> (${esc(secNames(o.sections))})`).join(', ')}. Pode salvar.`;
           return conflict;
         };
-        grow(); counter();
+        counter();
         if (src) { flag.classList.remove('hidden'); dupCheck(); setTimeout(() => { name.focus(); name.select(); }, 40); }
-        requestAnimationFrame(grow);
 
         name.addEventListener('input', () => { $('#rq-name-err', root).classList.add('hidden'); name.classList.remove('is-invalid'); check(); dupCheck(); });
-        desc.addEventListener('input', () => { grow(); counter(); check(); });
-        desc.addEventListener('keydown', e => {
-          if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); const s = desc.selectionStart; desc.setRangeText('  ', s, desc.selectionEnd, 'end'); desc.dispatchEvent(new Event('input')); }
-        });
         bindChips(root, 'rq', v => { if (v.length) $('#rq-sec-err', root).classList.add('hidden'); check(); dupCheck(); });
 
         const save = (andNew = false) => {
