@@ -1,0 +1,211 @@
+/* ==========================================================================
+   UI — utilitários de interface reutilizáveis (ícones, toasts, modais, etc.)
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* Ícones (traço 2px, 24x24) */
+  const P = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
+    compare: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+    arrowLeft: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+    arrowRight: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+    chevronRight: '<path d="m9 18 6-6-6-6"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    unlink: '<path d="M18.8 13.2 21 11a5 5 0 0 0-7-7l-2.2 2.2M5.2 10.8 3 13a5 5 0 0 0 7 7l2.2-2.2M8 2v3M2 8h3M16 22v-3M22 16h-3"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+    sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+    filter: '<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>',
+    gap: '<path d="M3 3h7v7H3zM14 14h7v7h-7z"/><path d="M14 3h7v7h-7z" stroke-dasharray="3 3"/><path d="M3 14h7v7H3z" stroke-dasharray="3 3"/>',
+    save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+    keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+    refresh: '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
+  };
+  const icon = (name, cls = '') => `<svg class="${cls}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+
+  /* Datas */
+  const dtf = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const df = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  const fmtDateTime = iso => iso ? dtf.format(new Date(iso)) : '—';
+  const fmtDate = iso => iso ? df.format(new Date(iso)) : '—';
+  function relative(iso) {
+    if (!iso) return '—';
+    const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (diff < 45) return 'agora mesmo';
+    if (diff < 3600) return `há ${Math.round(diff / 60)} min`;
+    if (diff < 86400) return `há ${Math.round(diff / 3600)} h`;
+    if (diff < 86400 * 7) { const d = Math.round(diff / 86400); return d === 1 ? 'ontem' : `há ${d} dias`; }
+    return fmtDate(iso);
+  }
+  const pct = v => Math.round(v * 100) + '%';
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  /* Seções */
+  const sectionBadge = id => {
+    const s = Store.SECTION_MAP[id];
+    return s ? `<span class="badge badge-tone" style="--c:${s.color}"><span class="dot"></span>${esc(s.name)}</span>` : '';
+  };
+  const sectionBadges = ids => `<span class="row row-wrap gap-1">${ids.map(sectionBadge).join('')}</span>`;
+
+  /* Anel de progresso */
+  function ring(value, { size = 64, stroke = 7, color } = {}) {
+    const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+    const v = Math.max(0, Math.min(1, value));
+    const col = color || (v >= .8 ? 'var(--success-500)' : v >= .5 ? 'var(--primary)' : v > 0 ? 'var(--warning-500)' : 'var(--ink-300)');
+    return `<div class="ring" style="--size:${size}px;--stroke:${stroke}px;--c:${col}">
+      <svg viewBox="0 0 ${size} ${size}"><circle class="track" cx="${size / 2}" cy="${size / 2}" r="${r}"/>
+      <circle class="bar" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v)}"/></svg>
+      <div class="val" style="font-size:${Math.max(11, size / 4.4)}px">${pct(v)}</div></div>`;
+  }
+
+  /* Toasts */
+  function toast(msg, type = 'success', { action, onAction, timeout = 3800 } = {}) {
+    let stack = document.querySelector('.toast-stack');
+    if (!stack) { stack = document.createElement('div'); stack.className = 'toast-stack'; stack.setAttribute('role', 'status'); document.body.appendChild(stack); }
+    const t = document.createElement('div');
+    t.className = 'toast ' + type;
+    t.innerHTML = `${icon(type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check')}<span>${esc(msg)}</span>${action ? `<button>${esc(action)}</button>` : ''}`;
+    stack.appendChild(t);
+    const close = () => { t.classList.add('leaving'); setTimeout(() => t.remove(), 220); };
+    if (action) t.querySelector('button').onclick = () => { onAction && onAction(); close(); };
+    setTimeout(close, timeout);
+  }
+
+  /* Modais */
+  let modalStack = [];
+  function modal({ title, subtitle, body, foot, size = '', iconHtml = '', onMount, onClose, dismissible = true }) {
+    const back = document.createElement('div');
+    back.className = 'modal-backdrop';
+    back.innerHTML = `<div class="modal ${size}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="modal-head">${iconHtml}<div class="grow"><h2>${esc(title)}</h2>${subtitle ? `<p>${subtitle}</p>` : ''}</div>
+        <button class="btn btn-ghost btn-icon btn-sm" data-close aria-label="Fechar">${icon('x')}</button></div>
+      <div class="modal-body">${body || ''}</div>
+      ${foot ? `<div class="modal-foot">${foot}</div>` : ''}</div>`;
+    const prevFocus = document.activeElement;
+    document.body.appendChild(back);
+    const api = {
+      el: back.querySelector('.modal'),
+      close(result) {
+        back.remove();
+        modalStack = modalStack.filter(m => m !== api);
+        onClose && onClose(result);
+        prevFocus && prevFocus.focus && prevFocus.focus();
+      },
+      dismissible,
+    };
+    modalStack.push(api);
+    back.addEventListener('mousedown', e => { if (e.target === back && api.dismissible) api.close(); });
+    back.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => api.close()));
+    onMount && onMount(api);
+    const first = api.el.querySelector('[autofocus], input, textarea, select, .modal-foot .btn-primary, .modal-foot .btn-danger');
+    first && setTimeout(() => first.focus(), 30);
+    return api;
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && modalStack.length) {
+      const top = modalStack[modalStack.length - 1];
+      if (top.dismissible) { e.preventDefault(); top.close(); }
+    }
+  });
+  const hasModal = () => modalStack.length > 0;
+
+  function confirm({ title, message, confirmText = 'Confirmar', danger = false }) {
+    return new Promise(resolve => {
+      let done = false;
+      modal({
+        title, subtitle: message,
+        iconHtml: danger ? `<div class="modal-icon danger">${icon('alert')}</div>` : '',
+        foot: `<button class="btn" data-close>Cancelar</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-ok>${esc(confirmText)}</button>`,
+        onMount(m) { m.el.querySelector('[data-ok]').onclick = () => { done = true; m.close(); resolve(true); }; },
+        onClose() { if (!done) resolve(false); },
+      });
+    });
+  }
+
+  /* Menu suspenso (ações "...") */
+  function openMenu(anchor, items) {
+    closeMenus();
+    const wrap = document.createElement('div');
+    wrap.className = 'menu-list';
+    wrap.innerHTML = items.map((it, i) => it === '-' ? '<hr>' :
+      `<button data-i="${i}" class="${it.danger ? 'danger' : ''}">${icon(it.icon)}${esc(it.label)}</button>`).join('');
+    const rect = anchor.getBoundingClientRect();
+    wrap.style.position = 'fixed';
+    wrap.style.top = (rect.bottom + 6) + 'px';
+    wrap.style.right = (window.innerWidth - rect.right) + 'px';
+    wrap.style.left = 'auto';
+    document.body.appendChild(wrap);
+    // Reposiciona se sair da tela
+    const mr = wrap.getBoundingClientRect();
+    if (mr.bottom > window.innerHeight - 8) wrap.style.top = (rect.top - mr.height - 6) + 'px';
+    wrap.addEventListener('click', e => {
+      const b = e.target.closest('button[data-i]');
+      if (!b) return;
+      closeMenus();
+      items[+b.dataset.i].onClick();
+    });
+    setTimeout(() => document.addEventListener('mousedown', outside), 0);
+    function outside(e) { if (!wrap.contains(e.target)) closeMenus(); }
+    wrap._off = () => document.removeEventListener('mousedown', outside);
+  }
+  function closeMenus() { document.querySelectorAll('.menu-list').forEach(m => { m._off && m._off(); m.remove(); }); }
+  window.addEventListener('scroll', closeMenus, true);
+  window.addEventListener('resize', closeMenus);
+
+  /* Diff por linha (LCS) — usado no histórico da descrição */
+  function lineDiff(a, b) {
+    const A = String(a).split('\n'), B = String(b).split('\n');
+    const n = A.length, m = B.length;
+    if (n * m > 400000) return [...A.map(t => ({ t, k: 'del' })), ...B.map(t => ({ t, k: 'add' }))];
+    const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+      dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const out = []; let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (A[i] === B[j]) { out.push({ t: A[i], k: 'eq' }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) out.push({ t: A[i++], k: 'del' });
+      else out.push({ t: B[j++], k: 'add' });
+    }
+    while (i < n) out.push({ t: A[i++], k: 'del' });
+    while (j < m) out.push({ t: B[j++], k: 'add' });
+    return out;
+  }
+
+  function debounce(fn, ms = 150) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+  function download(filename, content, type = 'application/json') {
+    const blob = new Blob([content], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  const normalizeText = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  window.UI = { esc, icon, fmtDateTime, fmtDate, relative, pct, plural, sectionBadge, sectionBadges, ring, toast, modal, confirm, hasModal, openMenu, closeMenus, lineDiff, debounce, download, normalizeText };
+})();

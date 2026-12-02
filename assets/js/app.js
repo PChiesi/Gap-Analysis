@@ -1,0 +1,1080 @@
+/* ==========================================================================
+   App — roteamento e telas
+   Telas: Projetos (#/) · Projeto (#/projeto/:id) · Biblioteca (#/requisitos)
+          Requisito (#/requisito/:id | novo) · Comparar (#/comparar)
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const { esc, icon } = UI;
+  const S = Store.SECTIONS;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const go = hash => { location.hash = hash; };
+
+  /* Estado de interface (filtros, abas) mantido entre navegações */
+  const vs = {
+    projects: { q: '', sort: 'recent' },
+    lib: { section: '', q: '', usage: 'all', sortKey: 'code', sortDir: 1 },
+    proj: {},   // por id de projeto: { tab, section, q, sel:Set }
+    cmp: { a: '', b: '', section: '', group: 'both', q: '' },
+    hist: 'all',
+  };
+
+  const content = $('#view');
+  const crumbsEl = $('#crumbs');
+  let current = null;
+  let lastHash = location.hash;
+
+  /* ------------------------------------------------------------------ */
+  /* Roteador                                                            */
+  /* ------------------------------------------------------------------ */
+  const routes = [
+    [/^\/?$/, () => ProjectsView(), 'projects'],
+    [/^\/projeto\/([^/]+)$/, m => ProjectView(m[1]), 'projects'],
+    [/^\/requisitos$/, (m, q) => LibraryView(q), 'library'],
+    [/^\/requisito\/novo$/, (m, q) => ReqView(null, q), 'library'],
+    [/^\/requisito\/([^/]+)$/, (m, q) => ReqView(m[1], q), 'library'],
+    [/^\/comparar$/, (m, q) => CompareView(q), 'compare'],
+  ];
+
+  function parseHash() {
+    const raw = location.hash.replace(/^#/, '') || '/';
+    const [path, qs] = raw.split('?');
+    return { path, query: new URLSearchParams(qs || '') };
+  }
+
+  function render({ keepScroll = false } = {}) {
+    const { path, query } = parseHash();
+    let view = null, nav = '';
+    for (const [re, fn, n] of routes) {
+      const m = path.match(re);
+      if (m) { view = fn(m, query); nav = n; break; }
+    }
+    if (!view) view = NotFound();
+    UI.closeMenus();
+    const y = window.scrollY;
+    current = view;
+    content.innerHTML = `<div class="rise">${view.html}</div>`;
+    crumbsEl.innerHTML = (view.crumbs || []).map((c, i, a) =>
+      i === a.length - 1 ? `<span class="current">${esc(c.label)}</span>` : `<a href="${c.href}">${esc(c.label)}</a>${icon('chevronRight')}`).join('');
+    document.title = (view.title ? view.title + ' · ' : '') + 'Gap Analysis';
+    $$('.ds-nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === nav));
+    view.mount && view.mount(content.firstElementChild);
+    window.scrollTo(0, keepScroll ? y : 0);
+    lastHash = location.hash;
+    $('.ds-shell').classList.remove('nav-open');
+  }
+  const rerender = () => render({ keepScroll: true });
+
+  window.addEventListener('hashchange', async () => {
+    if (current && current.isDirty && current.isDirty()) {
+      const target = location.hash;
+      history.replaceState(null, '', lastHash || '#/');
+      const ok = await UI.confirm({ title: 'Descartar alterações?', message: 'Você tem alterações não salvas neste requisito. Se sair agora, elas serão perdidas.', confirmText: 'Descartar e sair', danger: true });
+      if (!ok) return;
+      current.isDirty = null;
+      location.hash = target;
+      return;
+    }
+    render();
+  });
+  window.addEventListener('beforeunload', e => { if (current && current.isDirty && current.isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ------------------------------------------------------------------ */
+  /* Componentes compartilhados                                         */
+  /* ------------------------------------------------------------------ */
+  const emptyState = ({ iconName = 'sparkles', title, text, actions = '' }) =>
+    `<div class="empty"><div class="empty-icon">${icon(iconName)}</div><h3>${esc(title)}</h3><p>${text}</p><div class="row gap-2" style="justify-content:center">${actions}</div></div>`;
+
+  const searchBox = (id, value, placeholder) =>
+    `<div class="input-group search-box">${icon('search')}<input class="input" id="${id}" type="search" placeholder="${esc(placeholder)}" value="${esc(value)}" autocomplete="off"><kbd>/</kbd></div>`;
+
+  const snippet = (text, n = 140) => { const t = String(text || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+
+  function matches(req, q) {
+    if (!q) return true;
+    const n = UI.normalizeText(q);
+    return UI.normalizeText(req.code + ' ' + req.name + ' ' + req.description).includes(n);
+  }
+
+  function sectionChips(selected, { name = 'sections', allowed = null, counts = null } = {}) {
+    return `<div class="row row-wrap gap-2" role="group">` + S.map(s => {
+      const disabled = allowed && !allowed.includes(s.id);
+      if (allowed && disabled) return '';
+      const on = selected.includes(s.id);
+      return `<button type="button" class="chip ${on ? 'on' : ''}" style="--c:${s.color}" data-chip="${s.id}" aria-pressed="${on}" data-group="${name}">
+        <span class="dot"></span>${esc(s.name)}${counts ? `<span class="count">${counts[s.id] || 0}</span>` : ''}${icon('check', 'check')}</button>`;
+    }).join('') + `</div>`;
+  }
+  function bindChips(root, group, onChange) {
+    $$(`[data-group="${group}"]`, root).forEach(b => b.addEventListener('click', () => {
+      b.classList.toggle('on');
+      b.setAttribute('aria-pressed', b.classList.contains('on'));
+      onChange && onChange(readChips(root, group));
+    }));
+  }
+  const readChips = (root, group) => $$(`[data-group="${group}"].on`, root).map(b => b.dataset.chip);
+
+  function csv(rows) {
+    const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    return '﻿' + rows.map(r => r.map(cell).join(';')).join('\n');
+  }
+  const secNames = ids => ids.map(id => Store.SECTION_MAP[id]?.name).filter(Boolean).join(', ');
+  const fileSafe = s => UI.normalizeText(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'arquivo';
+
+  /* ----- Modal de projeto (criar / editar) ----- */
+  function projectModal(project) {
+    const isEdit = !!project;
+    UI.modal({
+      title: isEdit ? 'Editar projeto' : 'Novo projeto',
+      subtitle: isEdit ? 'Altere o nome ou a descrição do projeto.' : 'Dê um nome à especificação. Depois você aloca os requisitos da biblioteca nela.',
+      body: `<form id="pf" novalidate>
+        <div class="field"><label class="label" for="pf-name">Nome do projeto <span class="req">*</span></label>
+          <input class="input" id="pf-name" maxlength="120" placeholder="Ex.: Seguro Auto 2026" value="${esc(project?.name || '')}" autofocus>
+          <div class="field-error hidden" id="pf-err"></div></div>
+        <div class="field"><label class="label" for="pf-desc">Descrição <span class="subtle xs">(opcional)</span></label>
+          <textarea class="textarea" id="pf-desc" rows="3" placeholder="Objetivo, escopo, produto…">${esc(project?.description || '')}</textarea></div>
+      </form>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-save>${icon(isEdit ? 'save' : 'plus')}${isEdit ? 'Salvar alterações' : 'Criar projeto'}</button>`,
+      onMount(m) {
+        const name = $('#pf-name', m.el), err = $('#pf-err', m.el);
+        const submit = () => {
+          const v = name.value.trim();
+          const dup = Store.state.projects.find(p => p.id !== project?.id && UI.normalizeText(p.name) === UI.normalizeText(v));
+          if (!v || dup) {
+            err.textContent = !v ? 'Informe o nome do projeto.' : 'Já existe um projeto com esse nome.';
+            err.classList.remove('hidden'); name.classList.add('is-invalid'); name.focus(); return;
+          }
+          const data = { name: v, description: $('#pf-desc', m.el).value };
+          m.close();
+          if (isEdit) { Store.updateProject(project.id, data); UI.toast('Projeto atualizado'); rerender(); }
+          else { const p = Store.createProject(data); UI.toast('Projeto criado — agora aloque os requisitos'); go('#/projeto/' + p.id); }
+        };
+        name.addEventListener('input', () => { err.classList.add('hidden'); name.classList.remove('is-invalid'); });
+        $('#pf', m.el).addEventListener('submit', e => { e.preventDefault(); submit(); });
+        name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+        $('[data-save]', m.el).addEventListener('click', submit);
+      },
+    });
+  }
+
+  async function deleteProjectFlow(p, after) {
+    const ok = await UI.confirm({
+      title: `Excluir “${p.name}”?`,
+      message: `O projeto e suas ${UI.plural(p.allocations.length, 'alocação', 'alocações')} serão removidos. Os requisitos continuam na biblioteca. Essa ação não pode ser desfeita.`,
+      confirmText: 'Excluir projeto', danger: true,
+    });
+    if (!ok) return;
+    Store.deleteProject(p.id);
+    UI.toast('Projeto excluído');
+    after ? after() : rerender();
+  }
+
+  function projectMenu(anchor, p, { inside = false } = {}) {
+    UI.openMenu(anchor, [
+      ...(inside ? [] : [{ icon: 'arrowRight', label: 'Abrir projeto', onClick: () => go('#/projeto/' + p.id) }]),
+      { icon: 'edit', label: 'Editar nome e descrição', onClick: () => projectModal(p) },
+      { icon: 'copy', label: 'Duplicar projeto', onClick: () => { const c = Store.duplicateProject(p.id); UI.toast('Projeto duplicado'); go('#/projeto/' + c.id); } },
+      { icon: 'compare', label: 'Comparar com outro projeto', onClick: () => go('#/comparar?a=' + p.id) },
+      { icon: 'download', label: 'Exportar gap (CSV)', onClick: () => exportProjectCsv(p) },
+      '-',
+      { icon: 'trash', label: 'Excluir projeto', danger: true, onClick: () => deleteProjectFlow(p, inside ? () => go('#/') : null) },
+    ]);
+  }
+
+  function exportProjectCsv(p) {
+    const rows = [['Código', 'Requisito', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
+    Store.state.requirements.forEach(r => {
+      const a = Store.allocOf(p, r.id);
+      const al = a ? a.sections : [];
+      const gap = r.sections.filter(s => !al.includes(s));
+      rows.push([r.code, r.name, secNames(r.sections), secNames(al), secNames(gap), !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+    });
+    UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
+    UI.toast('CSV exportado');
+  }
+
+  /* ----- Modal de alocação (a partir do requisito) ----- */
+  function allocModal(req, presetProjectId) {
+    const projects = Store.state.projects;
+    if (!projects.length) {
+      UI.modal({
+        title: 'Nenhum projeto criado', subtitle: 'Crie um projeto para poder alocar este requisito.',
+        foot: `<button class="btn" data-close>Fechar</button><button class="btn btn-primary" data-new>${icon('plus')}Novo projeto</button>`,
+        onMount(m) { $('[data-new]', m.el).onclick = () => { m.close(); projectModal(null); }; },
+      });
+      return;
+    }
+    const pick = presetProjectId || (projects.find(p => !Store.allocOf(p, req.id)) || projects[0]).id;
+    UI.modal({
+      title: 'Alocar em projeto',
+      subtitle: `<span class="mono">${esc(req.code)}</span> · ${esc(req.name)}`,
+      body: `<div class="field"><label class="label" for="am-p">Projeto</label>
+          <select class="select" id="am-p">${projects.map(p => `<option value="${p.id}" ${p.id === pick ? 'selected' : ''}>${esc(p.name)}${Store.allocOf(p, req.id) ? ' — já alocado' : ''}</option>`).join('')}</select></div>
+        <div class="field"><label class="label">Seções em que o requisito será considerado</label>
+          <div id="am-chips"></div><div class="hint">Somente as seções cadastradas no requisito estão disponíveis.</div></div>`,
+      foot: `<button class="btn btn-ghost hidden" data-remove style="margin-right:auto;color:var(--danger-500)">${icon('unlink')}Remover do projeto</button>
+        <button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-save>${icon('link')}Salvar alocação</button>`,
+      onMount(m) {
+        const sel = $('#am-p', m.el), chipsBox = $('#am-chips', m.el), rm = $('[data-remove]', m.el), save = $('[data-save]', m.el);
+        const paint = () => {
+          const a = Store.allocOf(Store.getProject(sel.value), req.id);
+          chipsBox.innerHTML = sectionChips(a ? a.sections : req.sections, { name: 'am', allowed: req.sections });
+          bindChips(chipsBox, 'am', v => { save.disabled = !v.length; });
+          rm.classList.toggle('hidden', !a);
+          save.disabled = false;
+        };
+        sel.addEventListener('change', paint); paint();
+        save.onclick = () => {
+          const secs = readChips(chipsBox, 'am');
+          Store.setAllocation(sel.value, req.id, secs);
+          m.close(); UI.toast(`Alocado em “${Store.getProject(sel.value).name}”`); rerender();
+        };
+        rm.onclick = () => { Store.setAllocation(sel.value, req.id, []); m.close(); UI.toast('Removido do projeto'); rerender(); };
+      },
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tela: Projetos                                                      */
+  /* ------------------------------------------------------------------ */
+  function ProjectsView() {
+    const st = vs.projects;
+    const { projects, requirements } = Store.state;
+    const covs = projects.map(p => Store.coverage(p));
+    const avg = covs.length ? covs.reduce((n, c) => n + c.pct, 0) / covs.length : 0;
+    const allocatedAnywhere = new Set(projects.flatMap(p => p.allocations.map(a => a.reqId)));
+    const orphans = requirements.filter(r => !allocatedAnywhere.has(r.id)).length;
+
+    const stat = (ic, value, label, href, tone = '') => `
+      <a class="card stat stat-link" href="${href}">
+        <div class="stat-icon ${tone}">${icon(ic)}</div>
+        <div><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div></a>`;
+
+    const html = `
+      <div class="ds-page-head">
+        <div><h1>Projetos</h1><p>Suas especificações e quanto cada uma cobre da biblioteca de requisitos.</p></div>
+        <button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>
+      </div>
+      <div class="stats-grid">
+        ${stat('folder', projects.length, UI.plural(projects.length, 'projeto', 'projetos').replace(/^\d+ /, ''), '#/')}
+        ${stat('list', requirements.length, 'requisitos na biblioteca', '#/requisitos')}
+        ${stat('target', UI.pct(avg), 'cobertura média', '#/comparar', 'tone-success')}
+        ${stat('gap', orphans, 'requisitos sem projeto', '#/requisitos?uso=sem', 'tone-warning')}
+      </div>
+      ${projects.length ? `
+      <div class="toolbar">
+        ${searchBox('p-q', st.q, 'Buscar projeto…')}
+        <div class="segmented" role="tablist" aria-label="Ordenar">
+          ${[['recent', 'Recentes'], ['name', 'Nome'], ['cov', 'Cobertura']].map(([k, l]) => `<button data-sort="${k}" class="${st.sort === k ? 'active' : ''}">${l}</button>`).join('')}
+        </div>
+      </div>` : ''}
+      <div id="p-grid"></div>`;
+
+    function grid(root) {
+      const box = $('#p-grid', root);
+      if (!projects.length) {
+        box.innerHTML = `<div class="card">${emptyState({
+          iconName: 'folder', title: 'Crie seu primeiro projeto',
+          text: 'Um projeto representa uma especificação. Você aloca nele os requisitos da biblioteca e acompanha o que está faltando.',
+          actions: `<button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>` +
+            (!requirements.length ? `<button class="btn" data-act="seed">${icon('sparkles')}Carregar dados de exemplo</button>` : ''),
+        })}</div>`;
+        return;
+      }
+      let list = projects.map((p, i) => ({ p, c: covs[i] }));
+      if (st.q) list = list.filter(x => UI.normalizeText(x.p.name + ' ' + x.p.description).includes(UI.normalizeText(st.q)));
+      list.sort(st.sort === 'name' ? (a, b) => a.p.name.localeCompare(b.p.name, 'pt-BR')
+        : st.sort === 'cov' ? (a, b) => b.c.pct - a.c.pct
+          : (a, b) => b.p.updatedAt.localeCompare(a.p.updatedAt));
+      if (!list.length) { box.innerHTML = `<div class="card">${emptyState({ iconName: 'search', title: 'Nenhum projeto encontrado', text: `Nada corresponde a “${esc(st.q)}”.` })}</div>`; return; }
+      box.innerHTML = `<div class="project-grid">${list.map(({ p, c }) => `
+        <article class="card card-hover project-card" data-open="${p.id}" tabindex="0" aria-label="Abrir projeto ${esc(p.name)}">
+          <div class="pc-top">
+            <div class="grow"><h3 class="ellipsis" title="${esc(p.name)}">${esc(p.name)}</h3>
+              <p class="pc-desc">${p.description ? esc(p.description) : '<span class="subtle">Sem descrição</span>'}</p></div>
+            <button class="btn btn-ghost btn-icon btn-sm" data-menu="${p.id}" aria-label="Ações do projeto">${icon('more')}</button>
+          </div>
+          <div class="pc-mid">
+            ${UI.ring(c.pct, { size: 62, stroke: 6 })}
+            <div><div class="strong">${c.allocated} <span class="subtle">de ${c.total}</span></div>
+              <div class="small muted">requisitos alocados</div>
+              ${c.missing ? `<span class="badge badge-warning mt-2">${c.missing} em gap</span>` : c.total ? `<span class="badge badge-success mt-2">${icon('check')} Completo</span>` : ''}</div>
+          </div>
+          <div class="pc-sections" aria-label="Cobertura por seção">
+            ${c.bySection.map(s => `<div class="pc-sec" data-tip="${esc(s.section.name)}: ${s.done}/${s.total}">
+              <div class="pc-bar"><span style="--c:${s.section.color};height:${s.total ? Math.max(4, s.pct * 100) : 0}%"></span></div>
+              <span class="pc-lbl">${esc(s.section.name.slice(0, 3))}</span></div>`).join('')}
+          </div>
+          <div class="pc-foot">${icon('clock')}Atualizado ${UI.relative(p.updatedAt)}</div>
+        </article>`).join('')}
+        <button class="card new-card" data-act="new">${icon('plus')}<span>Novo projeto</span></button>
+      </div>`;
+    }
+
+    return {
+      title: 'Projetos', crumbs: [{ label: 'Projetos' }],
+      html,
+      mount(root) {
+        grid(root);
+        root.addEventListener('click', e => {
+          const t = e.target.closest('[data-act],[data-menu],[data-open],[data-sort]');
+          if (!t) return;
+          if (t.dataset.menu) { e.stopPropagation(); projectMenu(t, Store.getProject(t.dataset.menu)); return; }
+          if (t.dataset.sort) { st.sort = t.dataset.sort; $$('[data-sort]', root).forEach(b => b.classList.toggle('active', b === t)); grid(root); return; }
+          if (t.dataset.open) { go('#/projeto/' + t.dataset.open); return; }
+          if (t.dataset.act === 'new') projectModal(null);
+          if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
+        });
+        root.addEventListener('keydown', e => { const c = e.target.closest('[data-open]'); if (c && e.key === 'Enter') go('#/projeto/' + c.dataset.open); });
+        const q = $('#p-q', root);
+        q && q.addEventListener('input', UI.debounce(() => { st.q = q.value; grid(root); }, 120));
+      },
+      onNew: () => projectModal(null),
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tela: Projeto (alocação + gap)                                     */
+  /* ------------------------------------------------------------------ */
+  function ProjectView(id) {
+    const p = Store.getProject(id);
+    if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
+    const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', q: '', sel: new Set() };
+    if (!Store.state.requirements.length) st.tab = 'all';
+
+    const html = `
+      <div class="ds-page-head">
+        <div class="grow" style="min-width:0">
+          <div class="eyebrow">${icon('folder')}Projeto</div>
+          <h1 class="ellipsis">${esc(p.name)}</h1>
+          <p>${p.description ? esc(p.description) : '<span class="subtle">Sem descrição</span>'}</p>
+        </div>
+        <div class="row gap-2">
+          <button class="btn" data-act="edit">${icon('edit')}Editar</button>
+          <a class="btn" href="#/comparar?a=${p.id}">${icon('compare')}Comparar</a>
+          <button class="btn btn-icon" data-act="menu" aria-label="Mais ações">${icon('more')}</button>
+        </div>
+      </div>
+      <div id="pj-summary"></div>
+      <div class="card mt-6">
+        <div class="tabs" id="pj-tabs" role="tablist" style="padding:0 var(--sp-4)"></div>
+        <div class="toolbar toolbar-in">
+          ${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}
+          <div class="row gap-2"><label class="label subtle" for="pj-sec" style="font-weight:500">Seção</label>
+            <select class="select select-sm" id="pj-sec"><option value="">Todas as seções</option>${S.map(s => `<option value="${s.id}" ${st.section === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+        </div>
+        <div id="pj-bulk"></div>
+        <div id="pj-list"></div>
+      </div>`;
+
+    function rowsFor(tab) {
+      const reqs = Store.state.requirements.filter(r => (!st.section || r.sections.includes(st.section)) && matches(r, st.q));
+      const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
+      if (tab === 'alloc') return reqs.filter(isIn);
+      if (tab === 'gap') return reqs.filter(r => !isIn(r));
+      return reqs;
+    }
+
+    function paintSummary(root) {
+      const c = Store.coverage(p);
+      $('#pj-summary', root).innerHTML = `
+        <div class="card proj-summary">
+          <div class="ps-main">
+            ${UI.ring(c.pct, { size: 104, stroke: 10 })}
+            <div>
+              <div class="ps-big">${c.allocated}<span> / ${c.total}</span></div>
+              <div class="muted">requisitos da biblioteca alocados</div>
+              <div class="row gap-2 mt-4 row-wrap">
+                <span class="badge badge-success">${icon('check')}${c.allocated} alocados</span>
+                <span class="badge badge-warning">${icon('gap')}${c.missing} em gap</span>
+                <span class="badge" data-tip="Pares requisito × seção cobertos">${c.pairsDone}/${c.pairsTotal} itens por seção</span>
+              </div>
+            </div>
+          </div>
+          <div class="ps-sections">
+            ${c.bySection.map(s => `
+              <button class="ps-sec ${st.section === s.section.id ? 'active' : ''}" data-sec="${s.section.id}" style="--c:${s.section.color}" ${!s.total ? 'disabled' : ''}>
+                <div class="row" style="justify-content:space-between"><span class="ps-name"><span class="dot"></span>${esc(s.section.name)}</span>
+                <span class="ps-count">${s.done}<span>/${s.total}</span></span></div>
+                <div class="progress"><span style="width:${s.pct * 100}%"></span></div>
+              </button>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    function paintTabs(root) {
+      const n = t => rowsFor(t).length;
+      $('#pj-tabs', root).innerHTML = [['gap', 'Gap · não alocados', 'gap'], ['alloc', 'Alocados', 'check'], ['all', 'Todos', 'list']]
+        .map(([k, l, ic]) => `<button class="tab ${st.tab === k ? 'active' : ''}" data-tab="${k}" role="tab">${icon(ic)}${l}<span class="count">${n(k)}</span></button>`).join('');
+      $$('.tab svg', root).forEach(s => { s.style.width = '15px'; s.style.height = '15px'; });
+    }
+
+    function paintList(root) {
+      const rows = rowsFor(st.tab);
+      st.sel.forEach(rid => { if (!rows.find(r => r.id === rid)) st.sel.delete(rid); });
+      const box = $('#pj-list', root);
+      if (!Store.state.requirements.length) {
+        box.innerHTML = emptyState({ iconName: 'list', title: 'A biblioteca está vazia', text: 'Cadastre requisitos na biblioteca para alocá-los neste projeto.', actions: `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Novo requisito</a>` });
+        paintBulk(root); return;
+      }
+      if (!rows.length) {
+        const msg = st.q ? ['search', 'Nada encontrado', `Nenhum requisito corresponde a “${esc(st.q)}”.`]
+          : st.tab === 'gap' ? ['check', 'Nenhum gap aqui 🎉', st.section ? `Todos os requisitos de ${esc(Store.SECTION_MAP[st.section].name)} estão alocados neste projeto.` : 'Todos os requisitos da biblioteca estão alocados neste projeto.']
+            : ['layers', 'Nenhum requisito alocado', 'Vá até a aba “Gap” e aloque os requisitos que fazem parte desta especificação.'];
+        box.innerHTML = emptyState({ iconName: msg[0], title: msg[1], text: msg[2] });
+        paintBulk(root); return;
+      }
+      const allSel = rows.every(r => st.sel.has(r.id));
+      box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
+        <thead><tr>
+          <th class="w-check"><input type="checkbox" class="cb" data-all ${allSel ? 'checked' : ''} aria-label="Selecionar todos"></th>
+          <th>Código</th><th>Requisito</th><th>Seções neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a seção">${icon('info')}</span></th><th>Status</th><th></th>
+        </tr></thead>
+        <tbody>${rows.map(r => {
+          const a = Store.allocOf(p, r.id);
+          const al = a ? a.sections : [];
+          const status = !a ? '<span class="badge">Não alocado</span>' : al.length === r.sections.length ? '<span class="badge badge-success">Completo</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} seções">Parcial</span>`;
+          return `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''}">
+            <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
+            <td class="mono subtle nowrap">${esc(r.code)}</td>
+            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
+            <td><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
+              return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
+            <td>${status}</td>
+            <td class="nowrap" style="text-align:right">${a
+              ? `<button class="btn btn-sm btn-ghost" data-unalloc title="Remover do projeto">${icon('unlink')}Remover</button>`
+              : `<button class="btn btn-sm btn-soft" data-alloc title="Alocar em todas as seções">${icon('plus')}Alocar</button>`}</td>
+          </tr>`; }).join('')}</tbody></table></div>`;
+      paintBulk(root);
+    }
+
+    function paintBulk(root) {
+      const n = st.sel.size, box = $('#pj-bulk', root);
+      box.innerHTML = n ? `<div class="bulk-bar">
+        <span class="strong">${UI.plural(n, 'selecionado', 'selecionados')}</span>
+        <button class="btn btn-sm btn-primary" data-bulk="alloc">${icon('link')}Alocar ${st.section ? 'em ' + esc(Store.SECTION_MAP[st.section].name) : 'em todas as seções'}</button>
+        <button class="btn btn-sm" data-bulk="unalloc">${icon('unlink')}Remover do projeto</button>
+        <button class="btn btn-sm btn-ghost" data-bulk="clear">Limpar seleção</button></div>` : '';
+    }
+
+    const refresh = root => { paintSummary(root); paintTabs(root); paintList(root); };
+
+    return {
+      title: p.name,
+      crumbs: [{ label: 'Projetos', href: '#/' }, { label: p.name }],
+      html,
+      mount(root) {
+        refresh(root);
+        const q = $('#pj-q', root), sec = $('#pj-sec', root);
+        q.addEventListener('input', UI.debounce(() => { st.q = q.value; paintTabs(root); paintList(root); }, 120));
+        sec.addEventListener('change', () => { st.section = sec.value; refresh(root); });
+
+        root.addEventListener('change', e => {
+          if (e.target.matches('[data-all]')) {
+            rowsFor(st.tab).forEach(r => e.target.checked ? st.sel.add(r.id) : st.sel.delete(r.id));
+            paintList(root);
+          } else if (e.target.matches('[data-sel]')) {
+            const rid = e.target.dataset.sel;
+            e.target.checked ? st.sel.add(rid) : st.sel.delete(rid);
+            e.target.closest('tr').classList.toggle('selected', e.target.checked);
+            const all = $('[data-all]', root); const rows = rowsFor(st.tab);
+            all.checked = rows.every(r => st.sel.has(r.id));
+            paintBulk(root);
+          }
+        });
+
+        root.addEventListener('click', e => {
+          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk]');
+          if (!t) return;
+          const rid = t.closest('tr')?.dataset.id;
+          if (t.dataset.act === 'edit') projectModal(p);
+          else if (t.dataset.act === 'menu') projectMenu(t, p, { inside: true });
+          else if (t.dataset.tab) { st.tab = t.dataset.tab; st.sel.clear(); paintTabs(root); paintList(root); }
+          else if (t.dataset.sec) { st.section = st.section === t.dataset.sec ? '' : t.dataset.sec; sec.value = st.section; refresh(root); }
+          else if (t.dataset.toggle) {
+            const r = Store.getReq(rid), a = Store.allocOf(p, rid);
+            const cur = a ? a.sections.slice() : [];
+            const sid = t.dataset.toggle;
+            const next = cur.includes(sid) ? cur.filter(x => x !== sid) : [...cur, sid];
+            Store.setAllocation(p.id, rid, next);
+            if (!next.length) UI.toast(`${r.code} removido do projeto`, 'info', { action: 'Desfazer', onAction: () => { Store.setAllocation(p.id, rid, cur); refresh(root); } });
+            refresh(root);
+          }
+          else if ('alloc' in t.dataset) {
+            const r = Store.getReq(rid);
+            const secs = st.section ? [st.section] : r.sections;
+            Store.setAllocation(p.id, rid, secs);
+            UI.toast(`${r.code} alocado`, 'success', { action: 'Desfazer', onAction: () => { Store.setAllocation(p.id, rid, []); refresh(root); } });
+            refresh(root);
+          }
+          else if ('unalloc' in t.dataset) {
+            const r = Store.getReq(rid), prev = Store.allocOf(p, rid).sections.slice();
+            Store.setAllocation(p.id, rid, []);
+            UI.toast(`${r.code} removido do projeto`, 'info', { action: 'Desfazer', onAction: () => { Store.setAllocation(p.id, rid, prev); refresh(root); } });
+            refresh(root);
+          }
+          else if (t.dataset.bulk) {
+            const ids = Array.from(st.sel);
+            if (t.dataset.bulk === 'clear') { st.sel.clear(); paintList(root); return; }
+            const snapshot = ids.map(i => [i, (Store.allocOf(p, i)?.sections || []).slice()]);
+            if (t.dataset.bulk === 'alloc') Store.bulkAllocate(p.id, ids, st.section || 'all');
+            else Store.bulkUnallocate(p.id, ids);
+            st.sel.clear();
+            UI.toast(`${UI.plural(ids.length, 'requisito', 'requisitos')} ${t.dataset.bulk === 'alloc' ? 'alocados' : 'removidos'}`, 'success', {
+              action: 'Desfazer', onAction: () => { snapshot.forEach(([i, s]) => Store.setAllocation(p.id, i, s)); refresh(root); },
+            });
+            refresh(root);
+          }
+        });
+      },
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tela: Biblioteca de requisitos                                     */
+  /* ------------------------------------------------------------------ */
+  function LibraryView(query) {
+    const st = vs.lib;
+    if (query.has('secao')) st.section = query.get('secao');
+    if (query.has('uso')) st.usage = query.get('uso');
+    const reqs = Store.state.requirements;
+    const counts = Object.fromEntries(S.map(s => [s.id, reqs.filter(r => r.sections.includes(s.id)).length]));
+
+    const html = `
+      <div class="ds-page-head">
+        <div><h1>Biblioteca de requisitos</h1><p>Todos os requisitos cadastrados, organizados por seção, prontos para reaproveitar entre projetos.</p></div>
+        <button class="btn btn-primary" data-act="new">${icon('plus')}Novo requisito</button>
+      </div>
+      <div class="card">
+        <div class="tabs" role="tablist" style="padding:0 var(--sp-4)">
+          <button class="tab ${!st.section ? 'active' : ''}" data-section="">Todas<span class="count">${reqs.length}</span></button>
+          ${S.map(s => `<button class="tab ${st.section === s.id ? 'active' : ''}" data-section="${s.id}" style="--c:${s.color}"><span class="dot"></span>${esc(s.name)}<span class="count">${counts[s.id]}</span></button>`).join('')}
+        </div>
+        <div class="toolbar toolbar-in">
+          ${searchBox('l-q', st.q, 'Buscar por código, nome ou descrição…')}
+          <div class="segmented" aria-label="Filtrar por uso">
+            ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
+          </div>
+        </div>
+        <div id="l-list"></div>
+      </div>`;
+
+    function list(root) {
+      const box = $('#l-list', root);
+      if (!reqs.length) {
+        box.innerHTML = emptyState({
+          iconName: 'list', title: 'Sua biblioteca está vazia',
+          text: 'Cadastre requisitos uma vez e reaproveite em quantos projetos quiser. Cada requisito pode pertencer a várias seções.',
+          actions: `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Novo requisito</a>` + (!Store.state.projects.length ? `<button class="btn" data-act="seed">${icon('sparkles')}Carregar dados de exemplo</button>` : ''),
+        });
+        return;
+      }
+      let rows = reqs.filter(r => (!st.section || r.sections.includes(st.section)) && matches(r, st.q))
+        .map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
+      if (st.usage === 'used') rows = rows.filter(x => x.projs.length);
+      if (st.usage === 'sem') rows = rows.filter(x => !x.projs.length);
+      const key = st.sortKey, dir = st.sortDir;
+      const val = x => key === 'name' ? x.r.name.toLowerCase() : key === 'projects' ? x.projs.length : key === 'updated' ? x.r.updatedAt : x.r.code;
+      rows.sort((a, b) => { const va = val(a), vb = val(b); return (va < vb ? -1 : va > vb ? 1 : 0) * dir; });
+      if (!rows.length) {
+        box.innerHTML = emptyState({ iconName: 'search', title: 'Nenhum requisito encontrado', text: 'Ajuste a busca ou os filtros.', actions: `<button class="btn" data-act="clear">Limpar filtros</button>` });
+        return;
+      }
+      const th = (k, l) => `<th class="sortable" data-sort="${k}" aria-sort="${key === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${l}${key === k ? `<span class="sort-ind">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`;
+      box.innerHTML = `<div class="table-wrap"><table class="table">
+        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}<th>Tipo / Seções</th>${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
+        <tbody>${rows.map(({ r, projs }) => `
+          <tr class="clickable" data-id="${r.id}">
+            <td class="mono subtle nowrap">${esc(r.code)}</td>
+            <td class="req-cell"><span class="strong">${esc(r.name)}</span>${r.description ? `<div class="desc-snip">${esc(snippet(r.description))}</div>` : ''}</td>
+            <td>${UI.sectionBadges(r.sections)}</td>
+            <td>${projs.length ? `<span class="badge badge-outline" data-tip="${esc(projs.map(x => x.project.name).join(' · '))}">${icon('folder')}${projs.length}</span>` : '<span class="badge badge-warning">Sem projeto</span>'}</td>
+            <td class="nowrap"><span data-tip="${UI.fmtDateTime(r.updatedAt)}">${UI.relative(r.updatedAt)}</span></td>
+            <td style="text-align:right"><button class="btn btn-ghost btn-icon btn-sm" data-menu="${r.id}" aria-label="Ações">${icon('more')}</button></td>
+          </tr>`).join('')}</tbody></table></div>
+        <div class="table-foot subtle small">${UI.plural(rows.length, 'requisito', 'requisitos')}${rows.length !== reqs.length ? ` de ${reqs.length}` : ''}</div>`;
+    }
+
+    return {
+      title: 'Biblioteca', crumbs: [{ label: 'Biblioteca de requisitos' }],
+      html,
+      mount(root) {
+        list(root);
+        const q = $('#l-q', root);
+        q.addEventListener('input', UI.debounce(() => { st.q = q.value; list(root); }, 120));
+        root.addEventListener('click', e => {
+          const t = e.target.closest('[data-section],[data-usage],[data-sort],[data-menu],[data-act],tr[data-id]');
+          if (!t) return;
+          if (t.dataset.section !== undefined && t.classList.contains('tab')) {
+            st.section = t.dataset.section; $$('.tab', root).forEach(b => b.classList.toggle('active', b === t)); list(root);
+            history.replaceState(null, '', '#/requisitos' + (st.section ? '?secao=' + st.section : '')); lastHash = location.hash;
+          }
+          else if (t.dataset.usage) { st.usage = t.dataset.usage; $$('[data-usage]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); }
+          else if (t.dataset.sort) { st.sortDir = st.sortKey === t.dataset.sort ? -st.sortDir : (t.dataset.sort === 'updated' ? -1 : 1); st.sortKey = t.dataset.sort; list(root); }
+          else if (t.dataset.menu) {
+            e.stopPropagation();
+            const r = Store.getReq(t.dataset.menu);
+            UI.openMenu(t, [
+              { icon: 'edit', label: 'Abrir / editar', onClick: () => go('#/requisito/' + r.id) },
+              { icon: 'link', label: 'Alocar em projeto', onClick: () => allocModal(r) },
+              { icon: 'copy', label: 'Duplicar', onClick: () => { const c = Store.duplicateRequirement(r.id); UI.toast(`${c.code} criado a partir de ${r.code}`); go('#/requisito/' + c.id); } },
+              '-',
+              { icon: 'trash', label: 'Excluir', danger: true, onClick: () => deleteReqFlow(r, rerender) },
+            ]);
+          }
+          else if (t.dataset.act === 'new') go('#/requisito/novo' + (st.section ? '?secao=' + st.section : ''));
+          else if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
+          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.section = ''; history.replaceState(null, '', '#/requisitos'); rerender(); }
+          else if (t.dataset.id) go('#/requisito/' + t.dataset.id);
+        });
+      },
+      onNew: () => go('#/requisito/novo' + (st.section ? '?secao=' + st.section : '')),
+    };
+  }
+
+  async function deleteReqFlow(r, after) {
+    const projs = Store.projectsOfReq(r.id);
+    const ok = await UI.confirm({
+      title: `Excluir ${r.code}?`,
+      message: `“${esc(r.name)}” será removido da biblioteca${projs.length ? ` e de ${UI.plural(projs.length, 'projeto', 'projetos')} (${esc(projs.map(x => x.project.name).join(', '))})` : ''}. Essa ação não pode ser desfeita.`,
+      confirmText: 'Excluir requisito', danger: true,
+    });
+    if (!ok) return;
+    Store.deleteRequirement(r.id);
+    UI.toast(`${r.code} excluído`);
+    after && after();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tela: Requisito (cadastro / edição / histórico)                    */
+  /* ------------------------------------------------------------------ */
+  function ReqView(id, query) {
+    const isNew = !id;
+    const r = id ? Store.getReq(id) : null;
+    if (id && !r) return NotFound('Requisito não encontrado', 'Ele pode ter sido excluído.');
+    const initSections = r ? r.sections : (query.get('secao') || '').split(',').filter(x => Store.SECTION_MAP[x]);
+    const initial = { name: r?.name || '', sections: initSections.slice(), description: r?.description || '' };
+    let dirty = false;
+
+    const html = `
+      <div class="ds-page-head">
+        <div class="grow" style="min-width:0">
+          <div class="eyebrow">${icon('file')}${r ? `<span class="mono">${esc(r.code)}</span>` : 'Novo requisito'}</div>
+          <h1 class="ellipsis" id="rq-title">${r ? esc(r.name) : 'Cadastrar requisito'}</h1>
+          ${r ? `<p>Última alteração ${UI.relative(r.updatedAt)} · ${UI.fmtDateTime(r.updatedAt)}</p>` : '<p>Descreva o requisito uma vez e reaproveite em todos os projetos.</p>'}
+        </div>
+        ${r ? `<div class="row gap-2">
+          <button class="btn" data-act="alloc">${icon('link')}Alocar em projeto</button>
+          <button class="btn btn-icon" data-act="menu" aria-label="Mais ações">${icon('more')}</button></div>` : ''}
+      </div>
+      <div class="req-layout">
+        <form class="card req-form" id="rq-form" novalidate>
+          <div class="card-body">
+            <div class="field">
+              <label class="label" for="rq-name">Nome do requisito <span class="req">*</span></label>
+              <input class="input input-lg" id="rq-name" maxlength="160" placeholder="Ex.: Campo Nome do segurado" value="${esc(initial.name)}" ${isNew ? 'autofocus' : ''}>
+              <div class="field-error hidden" id="rq-name-err">Informe o nome do requisito.</div>
+              <div class="hint hidden" id="rq-dup"></div>
+            </div>
+            <div class="field">
+              <label class="label">Tipo do requisito <span class="req">*</span> <span class="subtle xs" style="font-weight:500">— selecione uma ou mais seções</span></label>
+              <div id="rq-secs">${sectionChips(initial.sections, { name: 'rq' })}</div>
+              <div class="field-error hidden" id="rq-sec-err">Selecione ao menos uma seção.</div>
+            </div>
+            <div class="field">
+              <div class="row" style="justify-content:space-between"><label class="label" for="rq-desc">Descrição do requisito</label><span class="subtle xs" id="rq-count"></span></div>
+              <textarea class="textarea desc-area" id="rq-desc" rows="16" placeholder="Descreva o requisito em detalhes: regras de negócio, validações, comportamento esperado, exceções, exemplos…">${esc(initial.description)}</textarea>
+            </div>
+          </div>
+          <div class="form-foot">
+            <span class="dirty-flag hidden" id="rq-dirty"><span class="dot"></span>Alterações não salvas</span>
+            <span class="subtle xs hide-sm"><kbd>Ctrl</kbd> + <kbd>S</kbd> para salvar</span>
+            <span class="grow"></span>
+            <a class="btn btn-ghost" href="${r ? '#/requisitos' : '#/requisitos'}" data-act="cancel">${r ? 'Voltar' : 'Cancelar'}</a>
+            ${isNew ? `<button type="button" class="btn" data-act="save-new">Salvar e criar outro</button>` : ''}
+            <button type="submit" class="btn btn-primary" id="rq-save">${icon('save')}${isNew ? 'Salvar requisito' : 'Salvar alterações'}</button>
+          </div>
+        </form>
+        <aside class="req-side" id="rq-side"></aside>
+      </div>`;
+
+    function side(root) {
+      const box = $('#rq-side', root);
+      if (!r) {
+        box.innerHTML = `<div class="card card-pad tip-card">
+          <div class="row gap-2 strong">${icon('info')}Como funciona</div>
+          <ul>
+            <li>Um requisito pode pertencer a <b>várias seções</b> — ex.: “Campo nome” em Cotação, Proposta e Impressão.</li>
+            <li>Depois de salvo, aloque-o em <b>quantos projetos</b> quiser, escolhendo as seções que se aplicam em cada um.</li>
+            <li>Toda alteração fica registrada no <b>histórico</b>, com o que mudou.</li>
+          </ul></div>`;
+        return;
+      }
+      const projs = Store.projectsOfReq(r.id);
+      const hist = r.history.filter(h => vs.hist === 'all' || (vs.hist === 'content' ? h.type !== 'alloc' : h.type === 'alloc'));
+      box.innerHTML = `
+        <div class="card">
+          <div class="card-head"><h3>Informações</h3></div>
+          <dl class="meta">
+            <dt>Código</dt><dd class="mono">${esc(r.code)}</dd>
+            <dt>Criado em</dt><dd>${UI.fmtDateTime(r.createdAt)}</dd>
+            <dt>Última alteração</dt><dd>${UI.fmtDateTime(r.updatedAt)}</dd>
+            <dt>Seções</dt><dd>${UI.sectionBadges(r.sections)}</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Projetos com este requisito <span class="count-pill">${projs.length}</span></h3>
+            <button class="btn btn-sm btn-ghost" data-act="alloc">${icon('plus')}Alocar</button></div>
+          ${projs.length ? `<ul class="proj-list">${projs.map(({ project, alloc }) => `
+            <li><div class="grow" style="min-width:0"><a class="strong ellipsis" href="#/projeto/${project.id}">${esc(project.name)}</a>
+              <div class="mt-2">${UI.sectionBadges(alloc.sections)}</div></div>
+              <button class="btn btn-ghost btn-icon btn-sm" data-edit-alloc="${project.id}" aria-label="Editar alocação" data-tip="Editar seções">${icon('edit')}</button></li>`).join('')}</ul>`
+            : `<div class="side-empty">Ainda não está em nenhum projeto.</div>`}
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>${icon('history')} Histórico</h3>
+            <div class="segmented seg-sm">${[['all', 'Tudo'], ['content', 'Conteúdo'], ['alloc', 'Alocações']].map(([k, l]) => `<button data-hist="${k}" class="${vs.hist === k ? 'active' : ''}">${l}</button>`).join('')}</div></div>
+          <div class="card-body">${hist.length ? `<div class="timeline">${hist.map(historyItem).join('')}</div>` : '<div class="side-empty" style="padding:0">Nenhum registro neste filtro.</div>'}</div>
+        </div>`;
+    }
+
+    function historyItem(h) {
+      const ic = h.type === 'create' ? 'plus' : h.type === 'alloc' ? 'link' : 'edit';
+      let body = '';
+      if (h.type === 'edit') body = h.changes.map(c => {
+        if (c.field === 'name') return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(c.from)}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(c.to)}</ins></div></div>`;
+        if (c.field === 'sections') {
+          const add = c.to.filter(x => !c.from.includes(x)), rem = c.from.filter(x => !c.to.includes(x));
+          return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div class="row row-wrap gap-1">
+            ${add.map(s => `<span class="badge badge-success">+ ${esc(Store.SECTION_MAP[s]?.name)}</span>`).join('')}
+            ${rem.map(s => `<span class="badge badge-danger"><s>${esc(Store.SECTION_MAP[s]?.name)}</s></span>`).join('')}</div></div>`;
+        }
+        if (c.field === 'description') {
+          const d = UI.lineDiff(c.from, c.to);
+          const a = d.filter(x => x.k === 'add').length, rm = d.filter(x => x.k === 'del').length;
+          return `<details class="chg"><summary><span class="chg-label" style="display:inline">${esc(c.label)}</span> <span class="diff-stat"><span class="plus">+${a}</span> <span class="minus">−${rm}</span> linhas</span> · ver diferenças</summary>
+            <pre class="diff">${d.map(x => `<span class="dl ${x.k}">${x.k === 'add' ? '+' : x.k === 'del' ? '−' : ' '} ${esc(x.t) || ' '}</span>`).join('')}</pre></details>`;
+        }
+        return '';
+      }).join('');
+      if (h.type === 'alloc' && h.sections && h.sections.length) body = `<div class="mt-2">${UI.sectionBadges(h.sections)}</div>`;
+      return `<div class="tl-item"><div class="tl-dot ${h.type}">${icon(ic)}</div>
+        <div style="min-width:0"><div class="tl-head">${esc(h.summary)}</div><div class="tl-time" title="${UI.fmtDateTime(h.at)}">${UI.fmtDateTime(h.at)} · ${UI.relative(h.at)}</div>${body}</div></div>`;
+    }
+
+    const view = {
+      title: r ? r.code : 'Novo requisito',
+      crumbs: [{ label: 'Biblioteca', href: '#/requisitos' }, { label: r ? `${r.code} · ${r.name}` : 'Novo requisito' }],
+      html,
+      isDirty: () => dirty,
+      mount(root) {
+        side(root);
+        const name = $('#rq-name', root), desc = $('#rq-desc', root), form = $('#rq-form', root);
+        const flag = $('#rq-dirty', root), count = $('#rq-count', root), dupHint = $('#rq-dup', root);
+
+        const grow = () => { desc.style.height = 'auto'; desc.style.height = Math.max(desc.scrollHeight + 2, 320) + 'px'; };
+        const counter = () => { const v = desc.value; count.textContent = `${v ? v.split('\n').length : 0} linhas · ${v.length} caracteres`; };
+        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), description: desc.value });
+        const check = () => {
+          const v = values();
+          dirty = v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.description !== initial.description;
+          flag.classList.toggle('hidden', !dirty);
+        };
+        const dupCheck = () => {
+          const v = UI.normalizeText(name.value.trim());
+          const d = v && Store.state.requirements.find(x => x.id !== r?.id && UI.normalizeText(x.name) === v);
+          dupHint.classList.toggle('hidden', !d);
+          if (d) dupHint.innerHTML = `${icon('alert')} Já existe um requisito com esse nome: <a href="#/requisito/${d.id}">${esc(d.code)}</a>. Considere reaproveitá-lo.`;
+        };
+        grow(); counter();
+        requestAnimationFrame(grow);
+
+        name.addEventListener('input', () => { $('#rq-name-err', root).classList.add('hidden'); name.classList.remove('is-invalid'); check(); dupCheck(); });
+        desc.addEventListener('input', () => { grow(); counter(); check(); });
+        desc.addEventListener('keydown', e => {
+          if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); const s = desc.selectionStart; desc.setRangeText('  ', s, desc.selectionEnd, 'end'); desc.dispatchEvent(new Event('input')); }
+        });
+        bindChips(root, 'rq', v => { if (v.length) $('#rq-sec-err', root).classList.add('hidden'); check(); });
+
+        const save = (andNew = false) => {
+          const v = values();
+          let ok = true;
+          if (!v.name.trim()) { $('#rq-name-err', root).classList.remove('hidden'); name.classList.add('is-invalid'); name.focus(); ok = false; }
+          if (!v.sections.length) { $('#rq-sec-err', root).classList.remove('hidden'); if (ok) $('#rq-secs', root).scrollIntoView({ block: 'center', behavior: 'smooth' }); ok = false; }
+          if (!ok) { UI.toast('Revise os campos destacados', 'error'); return; }
+          dirty = false;
+          if (isNew) {
+            const nr = Store.createRequirement(v);
+            UI.toast(`${nr.code} cadastrado na biblioteca`, 'success', { action: 'Alocar', onAction: () => { go('#/requisito/' + nr.id); setTimeout(() => allocModal(Store.getReq(nr.id)), 60); } });
+            if (andNew) { history.replaceState(null, '', '#/requisito/novo?secao=' + v.sections.join(',')); render(); }
+            else go('#/requisito/' + nr.id);
+          } else {
+            const res = Store.updateRequirement(r.id, v);
+            if (!res.changed) { UI.toast('Nenhuma alteração para salvar', 'info'); return; }
+            UI.toast('Alterações salvas e registradas no histórico');
+            if (res.affected && res.affected.length) UI.toast(`Seções removidas também foram retiradas de: ${res.affected.join(', ')}`, 'info', { timeout: 6000 });
+            rerender();
+          }
+        };
+        view.save = () => save(false);
+        form.addEventListener('submit', e => { e.preventDefault(); save(false); });
+
+        root.addEventListener('click', e => {
+          const t = e.target.closest('[data-act],[data-hist],[data-edit-alloc]');
+          if (!t) return;
+          if (t.dataset.act === 'save-new') save(true);
+          else if (t.dataset.act === 'alloc') { if (dirty) UI.toast('Salve as alterações do requisito antes de alocar', 'info'); else allocModal(r); }
+          else if (t.dataset.editAlloc) allocModal(r, t.dataset.editAlloc);
+          else if (t.dataset.hist) { vs.hist = t.dataset.hist; side(root); }
+          else if (t.dataset.act === 'menu') UI.openMenu(t, [
+            { icon: 'copy', label: 'Duplicar requisito', onClick: () => { const c = Store.duplicateRequirement(r.id); UI.toast(`${c.code} criado`); dirty = false; go('#/requisito/' + c.id); } },
+            '-',
+            { icon: 'trash', label: 'Excluir requisito', danger: true, onClick: () => deleteReqFlow(r, () => { dirty = false; go('#/requisitos'); }) },
+          ]);
+        });
+      },
+    };
+    return view;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tela: Comparar projetos                                            */
+  /* ------------------------------------------------------------------ */
+  function CompareView(query) {
+    const st = vs.cmp;
+    const projects = Store.state.projects;
+    if (query.get('a')) st.a = query.get('a');
+    if (query.get('b')) st.b = query.get('b');
+    if (!Store.getProject(st.a)) st.a = projects[0]?.id || '';
+    if (!Store.getProject(st.b) || st.b === st.a) st.b = (projects.find(p => p.id !== st.a) || {}).id || '';
+
+    const head = `<div class="ds-page-head"><div><h1>Comparar projetos</h1><p>Veja o que dois projetos têm em comum, o que é exclusivo de cada um e o que da biblioteca ficou de fora.</p></div></div>`;
+    if (projects.length < 2) {
+      return {
+        title: 'Comparar', crumbs: [{ label: 'Comparar projetos' }],
+        html: head + `<div class="card">${emptyState({ iconName: 'compare', title: 'São necessários ao menos 2 projetos', text: `Você tem ${UI.plural(projects.length, 'projeto', 'projetos')}. Crie outro para começar a comparar.`, actions: `<button class="btn btn-primary" data-new>${icon('plus')}Novo projeto</button>` })}</div>`,
+        mount(root) { $('[data-new]', root).onclick = () => projectModal(null); },
+      };
+    }
+
+    const opts = sel => projects.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    const html = head + `
+      <div class="card card-pad cmp-picker">
+        <div class="field"><label class="label" for="c-a"><span class="pill-a">A</span>Projeto A</label><select class="select" id="c-a">${opts(st.a)}</select></div>
+        <button class="btn btn-icon cmp-swap" data-act="swap" aria-label="Inverter projetos" data-tip="Inverter A e B">${icon('refresh')}</button>
+        <div class="field"><label class="label" for="c-b"><span class="pill-b">B</span>Projeto B</label><select class="select" id="c-b">${opts(st.b)}</select></div>
+        <div class="field"><label class="label" for="c-s">${icon('filter')}Seção</label>
+          <select class="select" id="c-s"><option value="">Todas as seções</option>${S.map(s => `<option value="${s.id}" ${st.section === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+      </div>
+      <div id="c-out"></div>`;
+
+    function out(root) {
+      const A = Store.getProject(st.a), B = Store.getProject(st.b);
+      const box = $('#c-out', root);
+      if (st.a === st.b) { box.innerHTML = `<div class="card mt-6">${emptyState({ iconName: 'alert', title: 'Selecione projetos diferentes', text: 'Escolha dois projetos distintos para comparar.' })}</div>`; return; }
+      const res = Store.compare(A, B, st.section);
+      const union = res.both.length + res.onlyA.length + res.onlyB.length;
+      const jac = union ? res.both.length / union : 0;
+      const divergent = res.both.filter(x => x.divergent).length;
+      const groups = [
+        ['both', 'Em ambos', res.both, 'g-both', 'Requisitos presentes em A e em B'],
+        ['onlyA', 'Somente em A', res.onlyA, 'g-a', A.name],
+        ['onlyB', 'Somente em B', res.onlyB, 'g-b', B.name],
+        ['none', 'Em nenhum dos dois', res.none, 'g-none', 'Na biblioteca, fora de A e B'],
+      ];
+      const items = (groups.find(g => g[0] === st.group) || groups[0])[2].filter(x => matches(x.req, st.q));
+
+      box.innerHTML = `
+        <div class="cmp-summary mt-6">
+          <div class="card card-pad venn-card">
+            ${venn(res, A, B)}
+            <div class="venn-meta">
+              <div><div class="stat-value">${UI.pct(jac)}</div><div class="stat-label">de similaridade <span class="th-hint" data-tip="Em ambos ÷ (união de A e B)">${icon('info')}</span></div></div>
+              <div><div class="stat-value">${res.lib}</div><div class="stat-label">requisitos ${st.section ? 'na seção' : 'na biblioteca'}</div></div>
+              ${!st.section ? `<div><div class="stat-value">${divergent}</div><div class="stat-label">em ambos com seções diferentes</div></div>` : ''}
+            </div>
+          </div>
+          <div class="group-cards">
+            ${groups.map(([k, l, arr, cls, sub]) => `
+              <button class="card group-card ${cls} ${st.group === k ? 'active' : ''}" data-group-k="${k}">
+                <div class="gc-top"><span class="gc-dot"></span>${l}</div>
+                <div class="gc-num">${arr.length}</div>
+                <div class="gc-sub ellipsis">${esc(sub)}</div>
+              </button>`).join('')}
+          </div>
+        </div>
+        <div class="card mt-6">
+          <div class="card-head">
+            <h3>${esc((groups.find(g => g[0] === st.group) || groups[0])[1])} <span class="count-pill">${items.length}</span></h3>
+            <div class="row gap-2">${searchBox('c-q', st.q, 'Filtrar…')}<button class="btn btn-sm" data-act="csv">${icon('download')}Exportar CSV</button></div>
+          </div>
+          ${items.length ? `<div class="table-wrap"><table class="table">
+            <thead><tr><th>Código</th><th>Requisito</th>
+              ${st.group === 'both' ? `<th><span class="pill-a">A</span> Seções</th><th><span class="pill-b">B</span> Seções</th>` :
+                st.group === 'onlyA' ? `<th><span class="pill-a">A</span> Seções alocadas</th>` :
+                  st.group === 'onlyB' ? `<th><span class="pill-b">B</span> Seções alocadas</th>` : `<th>Seções do requisito</th><th style="text-align:right">Alocar em</th>`}
+            </tr></thead>
+            <tbody>${items.map(({ req, a, b, divergent: dv }) => `<tr data-id="${req.id}">
+              <td class="mono subtle nowrap">${esc(req.code)}</td>
+              <td class="req-cell"><a class="strong req-link" href="#/requisito/${req.id}">${esc(req.name)}</a>${dv ? ' <span class="badge badge-info" data-tip="As seções alocadas diferem entre A e B">Seções divergentes</span>' : ''}</td>
+              ${st.group === 'both' ? `<td>${UI.sectionBadges(a.sections)}</td><td>${UI.sectionBadges(b.sections)}</td>` :
+                st.group === 'onlyA' ? `<td>${UI.sectionBadges(a.sections)}</td>` :
+                  st.group === 'onlyB' ? `<td>${UI.sectionBadges(b.sections)}</td>` :
+                    `<td>${UI.sectionBadges(req.sections)}</td><td class="nowrap" style="text-align:right">
+                      <button class="btn btn-sm btn-soft" data-to="a">${icon('plus')}A</button>
+                      <button class="btn btn-sm btn-soft" data-to="b">${icon('plus')}B</button></td>`}
+            </tr>`).join('')}</tbody></table></div>`
+            : emptyState({ iconName: st.q ? 'search' : 'check', title: st.q ? 'Nada encontrado' : 'Nenhum requisito neste grupo', text: st.q ? 'Ajuste o filtro.' : '' })}
+        </div>`;
+      $$('.card-head .search-box', box).forEach(s => s.classList.add('search-sm'));
+      const q = $('#c-q', box);
+      q.addEventListener('input', UI.debounce(() => { st.q = q.value; const pos = q.selectionStart; out(root); const nq = $('#c-q', root); nq.focus(); nq.setSelectionRange(pos, pos); }, 160));
+    }
+
+    function venn(res, A, B) {
+      return `<svg class="venn" viewBox="0 0 340 190" role="img" aria-label="Diagrama: ${res.onlyA.length} só em A, ${res.both.length} em ambos, ${res.onlyB.length} só em B">
+        <circle cx="125" cy="95" r="82" class="va"/><circle cx="215" cy="95" r="82" class="vb"/>
+        <text x="88" y="102" class="vn">${res.onlyA.length}</text>
+        <text x="170" y="102" class="vn vn-both">${res.both.length}</text>
+        <text x="252" y="102" class="vn">${res.onlyB.length}</text>
+        <text x="88" y="124" class="vl">só A</text><text x="170" y="124" class="vl">ambos</text><text x="252" y="124" class="vl">só B</text>
+      </svg>
+      <div class="venn-legend"><span><span class="pill-a">A</span>${esc(A.name)}</span><span><span class="pill-b">B</span>${esc(B.name)}</span></div>`;
+    }
+
+    function exportCsv() {
+      const A = Store.getProject(st.a), B = Store.getProject(st.b);
+      const res = Store.compare(A, B, st.section);
+      const rows = [['Grupo', 'Código', 'Requisito', 'Seções do requisito', `Seções em A (${A.name})`, `Seções em B (${B.name})`]];
+      [['Em ambos', res.both], ['Somente em A', res.onlyA], ['Somente em B', res.onlyB], ['Em nenhum', res.none]].forEach(([g, arr]) =>
+        arr.forEach(x => rows.push([g, x.req.code, x.req.name, secNames(x.req.sections), x.a ? secNames(x.a.sections) : '', x.b ? secNames(x.b.sections) : ''])));
+      UI.download(`comparacao-${fileSafe(A.name)}-x-${fileSafe(B.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
+      UI.toast('CSV exportado');
+    }
+
+    const syncUrl = () => { history.replaceState(null, '', `#/comparar?a=${st.a}&b=${st.b}${st.section ? '&secao=' + st.section : ''}`); lastHash = location.hash; };
+
+    return {
+      title: 'Comparar', crumbs: [{ label: 'Comparar projetos' }],
+      html,
+      mount(root) {
+        if (query.get('secao') !== null) st.section = query.get('secao') || '';
+        $('#c-s', root).value = st.section;
+        out(root); syncUrl();
+        const a = $('#c-a', root), b = $('#c-b', root), s = $('#c-s', root);
+        a.addEventListener('change', () => { st.a = a.value; syncUrl(); out(root); });
+        b.addEventListener('change', () => { st.b = b.value; syncUrl(); out(root); });
+        s.addEventListener('change', () => { st.section = s.value; syncUrl(); out(root); });
+        root.addEventListener('click', e => {
+          const t = e.target.closest('[data-act],[data-group-k],[data-to]');
+          if (!t) return;
+          if (t.dataset.act === 'swap') { [st.a, st.b] = [st.b, st.a]; a.value = st.a; b.value = st.b; if (st.group === 'onlyA') st.group = 'onlyB'; else if (st.group === 'onlyB') st.group = 'onlyA'; syncUrl(); out(root); }
+          else if (t.dataset.act === 'csv') exportCsv();
+          else if (t.dataset.groupK) { st.group = t.dataset.groupK; out(root); }
+          else if (t.dataset.to) {
+            const rid = t.closest('tr').dataset.id, r = Store.getReq(rid);
+            const pid = t.dataset.to === 'a' ? st.a : st.b;
+            const secs = st.section ? [st.section] : r.sections;
+            Store.setAllocation(pid, rid, Array.from(new Set([...(Store.allocOf(Store.getProject(pid), rid)?.sections || []), ...secs])));
+            UI.toast(`${r.code} alocado em “${Store.getProject(pid).name}”`);
+            out(root);
+          }
+        });
+      },
+    };
+  }
+
+  function NotFound(title = 'Página não encontrada', text = 'O endereço acessado não existe.') {
+    return { title, crumbs: [{ label: title }], html: `<div class="card">${emptyState({ iconName: 'alert', title, text, actions: `<a class="btn btn-primary" href="#/">${icon('arrowLeft')}Voltar aos projetos</a>` })}</div>` };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Shell: navegação, tema, backup, atalhos                            */
+  /* ------------------------------------------------------------------ */
+  function updateCounts() {
+    $('#nav-count-projects').textContent = Store.state.projects.length;
+    $('#nav-count-reqs').textContent = Store.state.requirements.length;
+  }
+  Store.subscribe(updateCounts);
+
+  const THEME_KEY = 'gap-analysis:theme';
+  function applyTheme(t) {
+    if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme');
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    $('#theme-btn').innerHTML = `${icon(dark ? 'sun' : 'moon')}${dark ? 'Tema claro' : 'Tema escuro'}`;
+  }
+  let theme = null;
+  try { theme = localStorage.getItem(THEME_KEY); } catch (e) { /* ignora */ }
+  applyTheme(theme);
+  $('#theme-btn').addEventListener('click', () => {
+    const dark = document.documentElement.getAttribute('data-theme') ? document.documentElement.getAttribute('data-theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    theme = dark ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignora */ }
+    applyTheme(theme);
+  });
+
+  $('#export-btn').addEventListener('click', () => {
+    const d = new Date().toISOString().slice(0, 10);
+    UI.download(`gap-analysis-backup-${d}.json`, Store.exportData());
+    UI.toast('Backup exportado');
+  });
+  const fileIn = $('#import-file');
+  $('#import-btn').addEventListener('click', () => fileIn.click());
+  fileIn.addEventListener('change', async () => {
+    const f = fileIn.files[0]; fileIn.value = '';
+    if (!f) return;
+    const text = await f.text();
+    const ok = await UI.confirm({ title: 'Importar backup?', message: 'Os dados atuais (projetos e requisitos) serão substituídos pelos do arquivo. Recomendamos exportar um backup antes.', confirmText: 'Substituir dados', danger: true });
+    if (!ok) return;
+    try { Store.importData(text); UI.toast('Backup importado'); go('#/'); render(); }
+    catch (e) { UI.toast('Arquivo inválido: ' + e.message, 'error'); }
+  });
+
+  function shortcuts() {
+    UI.modal({
+      title: 'Atalhos de teclado',
+      body: `<table class="table kbd-table"><tbody>
+        <tr><td><kbd>N</kbd></td><td>Novo projeto / novo requisito (conforme a tela)</td></tr>
+        <tr><td><kbd>/</kbd></td><td>Focar a busca da tela</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Salvar requisito</td></tr>
+        <tr><td><kbd>G</kbd> <kbd>P</kbd></td><td>Ir para Projetos</td></tr>
+        <tr><td><kbd>G</kbd> <kbd>R</kbd></td><td>Ir para Biblioteca de requisitos</td></tr>
+        <tr><td><kbd>G</kbd> <kbd>C</kbd></td><td>Ir para Comparar projetos</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Fechar janela</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Mostrar esta ajuda</td></tr></tbody></table>`,
+      foot: `<button class="btn btn-primary" data-close>Entendi</button>`,
+    });
+  }
+  $('#shortcuts-btn').addEventListener('click', shortcuts);
+  $('#menu-btn').addEventListener('click', () => $('.ds-shell').classList.toggle('nav-open'));
+  $('#nav-scrim').addEventListener('click', () => $('.ds-shell').classList.remove('nav-open'));
+
+  let gPending = 0;
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (current && current.save) { e.preventDefault(); current.save(); }
+      return;
+    }
+    if (UI.hasModal() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (['input', 'textarea', 'select'].includes(tag) || e.target.isContentEditable) {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+    const k = e.key.toLowerCase();
+    if (gPending && Date.now() - gPending < 900) {
+      gPending = 0;
+      if (k === 'p') go('#/'); else if (k === 'r') go('#/requisitos'); else if (k === 'c') go('#/comparar');
+      return;
+    }
+    if (k === 'g') { gPending = Date.now(); return; }
+    if (k === '/') { const s = $('#view input[type=search]'); if (s) { e.preventDefault(); s.focus(); s.select(); } }
+    else if (k === 'n' && current && current.onNew) { e.preventDefault(); current.onNew(); }
+    else if (e.key === '?') shortcuts();
+  });
+
+  updateCounts();
+  render();
+})();
