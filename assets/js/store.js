@@ -29,10 +29,15 @@
   const now = () => new Date().toISOString();
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 
+  /* Ramos: lista da ferramenta (vale para todos os projetos), editada em Configurações.
+     (Declarados antes do load(): o normalize usa essas constantes.) */
+  const RAMO_COLORS = ['#0B6FB0', '#B5179E', '#2F9E44', '#E8590C', '#5F3DC4', '#0C8599', '#C92A2A', '#5C940D', '#862E9C', '#495057'];
+  const orderBy = (list, ids) => list.map(x => x.id).filter(id => (ids || []).includes(id));
+
   let state = load();
   const listeners = new Set();
 
-  function empty() { return { version: 1, seq: 0, requirements: [], projects: [] }; }
+  function empty() { return { version: 1, seq: 0, ramos: [], requirements: [], projects: [] }; }
 
   function load() {
     try {
@@ -41,7 +46,9 @@
       const data = JSON.parse(raw);
       return normalize(data);
     } catch (e) {
+      // Nunca perder dados: guarda uma cópia do que não deu para ler antes de começar vazio
       console.error('Falha ao carregar dados', e);
+      try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) localStorage.setItem(STORAGE_KEY + ':copia-de-seguranca-' + Date.now(), raw); } catch (e2) { /* ignora */ }
       return empty();
     }
   }
@@ -50,8 +57,10 @@
     const s = Object.assign(empty(), data || {});
     s.requirements = Array.isArray(s.requirements) ? s.requirements : [];
     s.projects = Array.isArray(s.projects) ? s.projects : [];
-    s.requirements.forEach(r => { r.sections = sectionOrder(r.sections || []); r.history = r.history || []; });
-    s.projects.forEach(p => { p.allocations = p.allocations || []; });
+    s.ramos = (Array.isArray(s.ramos) ? s.ramos : []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string');
+    s.ramos.forEach((x, i) => { if (!x.color) x.color = RAMO_COLORS[i % RAMO_COLORS.length]; });
+    s.requirements.forEach(r => { r.sections = sectionOrder(r.sections || []); r.ramos = orderBy(s.ramos, r.ramos); r.history = r.history || []; });
+    s.projects.forEach(p => { p.allocations = p.allocations || []; p.ramos = orderBy(s.ramos, p.ramos); });
     s.seq = Math.max(s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
     return s;
   }
@@ -90,9 +99,19 @@
 
   function allocOf(project, reqId) { return project.allocations.find(a => a.reqId === reqId); }
 
+  /* ----- Ramos: o que vale para quem -----
+     Requisito sem ramo = geral (vale para todos). Projeto sem ramo = considera todos. */
+  const getRamo = id => state.ramos.find(x => x.id === id);
+  const ramoOrder = ids => orderBy(state.ramos, ids);
+  const appliesTo = (req, ramoIds) => !ramoIds || !ramoIds.length || !req.ramos || !req.ramos.length || req.ramos.some(x => ramoIds.includes(x));
+  /** Requisitos da biblioteca que valem para o projeto (pelo ramo dele). */
+  const scopeOf = project => state.requirements.filter(r => appliesTo(r, project.ramos));
+  /** Alocados no projeto, mas de outro ramo (o ramo do projeto ou do requisito mudou depois). */
+  const outOfScope = project => state.requirements.filter(r => allocOf(project, r.id) && !appliesTo(r, project.ramos));
+
   /** Cobertura do projeto: por requisito e por par (requisito × seção). */
   function coverage(project) {
-    const reqs = state.requirements;
+    const reqs = scopeOf(project);
     const bySection = SECTIONS.map(sec => {
       const lib = reqs.filter(r => r.sections.includes(sec.id));
       const done = lib.filter(r => { const a = allocOf(project, r.id); return a && a.sections.includes(sec.id); });
@@ -106,19 +125,19 @@
       total: reqs.length, allocated, missing: reqs.length - allocated,
       pct: reqs.length ? allocated / reqs.length : 0,
       pairsTotal, pairsDone, pairsPct: pairsTotal ? pairsDone / pairsTotal : 0,
-      bySection,
+      bySection, outOfScope: outOfScope(project).length,
     };
   }
 
   /** Compara dois projetos. `sectionId` opcional restringe a análise a uma seção. */
-  function compare(projA, projB, sectionId) {
+  function compare(projA, projB, sectionId, ramoId) {
     const inProj = (p, r) => {
       const a = allocOf(p, r.id);
       if (!a) return null;
       if (sectionId) return a.sections.includes(sectionId) ? a : null;
       return a;
     };
-    const lib = state.requirements.filter(r => !sectionId || r.sections.includes(sectionId));
+    const lib = state.requirements.filter(r => (!sectionId || r.sections.includes(sectionId)) && (!ramoId || appliesTo(r, [ramoId])));
     const res = { both: [], onlyA: [], onlyB: [], none: [], lib: lib.length };
     lib.forEach(r => {
       const a = inProj(projA, r), b = inProj(projB, r);
@@ -156,7 +175,7 @@
   const sameNameOtherTypes = (name, excludeId) => state.requirements.filter(r => r.id !== excludeId && nameKey(r.name) === nameKey(name));
 
   /* ----- Requisitos ----- */
-  function createRequirement({ name, sections, description }) {
+  function createRequirement({ name, sections, description, ramos }) {
     if (findNameConflict(name, sections)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
     state.seq += 1;
     const r = {
@@ -164,6 +183,7 @@
       code: 'REQ-' + String(state.seq).padStart(3, '0'),
       name: name.trim(),
       sections: sectionOrder(sections),
+      ramos: ramoOrder(ramos || []),
       description: description || '',
       createdAt: now(),
       updatedAt: now(),
@@ -175,7 +195,7 @@
     return r;
   }
 
-  function updateRequirement(id, { name, sections, description }) {
+  function updateRequirement(id, { name, sections, description, ramos }) {
     const r = getReq(id);
     if (!r) return null;
     const changes = [];
@@ -183,8 +203,11 @@
     if (findNameConflict(name, nextSections, id)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
     if (name.trim() !== r.name) changes.push({ field: 'name', label: 'Nome', from: r.name, to: name.trim() });
     if (nextSections.join() !== r.sections.join()) changes.push({ field: 'sections', label: 'Tipo / Seções', from: r.sections.slice(), to: nextSections });
+    const nextRamos = ramos === undefined ? r.ramos : ramoOrder(ramos);
+    if (nextRamos.join() !== r.ramos.join()) changes.push({ field: 'ramos', label: 'Ramo', from: r.ramos.slice(), to: nextRamos });
     if ((description || '') !== (r.description || '')) changes.push({ field: 'description', label: 'Descrição', from: r.description || '', to: description || '' });
     if (!changes.length) return { req: r, changed: false };
+    r.ramos = nextRamos;
 
     r.name = name.trim();
     r.description = description || '';
@@ -221,23 +244,24 @@
   function duplicateRequirement(id) {
     const r = getReq(id);
     if (!r) return null;
-    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description });
+    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description, ramos: r.ramos });
   }
 
   /* ----- Projetos ----- */
-  function createProject({ name, description }) {
-    const p = { id: uid(), name: name.trim(), description: (description || '').trim(), createdAt: now(), updatedAt: now(), allocations: [] };
+  function createProject({ name, description, ramos }) {
+    const p = { id: uid(), name: name.trim(), description: (description || '').trim(), ramos: ramoOrder(ramos || []), createdAt: now(), updatedAt: now(), allocations: [] };
     state.projects.push(p);
     persist();
     return p;
   }
 
-  function updateProject(id, { name, description }) {
+  function updateProject(id, { name, description, ramos }) {
     const p = getProject(id);
     if (!p) return null;
     const oldName = p.name;
     p.name = name.trim();
     p.description = (description || '').trim();
+    if (ramos !== undefined) p.ramos = ramoOrder(ramos);
     p.updatedAt = now();
     persist();
     return { project: p, renamed: oldName !== p.name };
@@ -246,7 +270,7 @@
   function duplicateProject(id) {
     const src = getProject(id);
     if (!src) return null;
-    const p = createProject({ name: src.name + ' (cópia)', description: src.description });
+    const p = createProject({ name: src.name + ' (cópia)', description: src.description, ramos: src.ramos });
     p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now() }));
     p.allocations.forEach(a => { const r = getReq(a.reqId); r && pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: a.sections }); });
     persist();
@@ -307,6 +331,56 @@
     persist();
   }
 
+  /* ----- Ramos (configuração da ferramenta) ----- */
+  const ramoKey = s => nameKey(s);
+  function ramoNameTaken(name, excludeId) { return state.ramos.some(x => x.id !== excludeId && ramoKey(x.name) === ramoKey(name)); }
+  function createRamo(name) {
+    name = String(name || '').trim().slice(0, 60);
+    if (!name) throw new Error('Informe o nome do ramo.');
+    if (ramoNameTaken(name)) throw new Error('Já existe um ramo com esse nome.');
+    const used = new Set(state.ramos.map(x => x.color));
+    const x = { id: uid(), name, color: RAMO_COLORS.find(c => !used.has(c)) || RAMO_COLORS[state.ramos.length % RAMO_COLORS.length] };
+    state.ramos.push(x);
+    persist();
+    return x;
+  }
+  function updateRamo(id, { name, color }) {
+    const x = getRamo(id); if (!x) return;
+    if (name !== undefined) {
+      name = String(name).trim().slice(0, 60);
+      if (!name) throw new Error('Informe o nome do ramo.');
+      if (ramoNameTaken(name, id)) throw new Error('Já existe um ramo com esse nome.');
+      x.name = name;
+    }
+    if (color) x.color = color;
+    persist();
+  }
+  function moveRamo(id, dir) {
+    const i = state.ramos.findIndex(x => x.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= state.ramos.length) return;
+    [state.ramos[i], state.ramos[j]] = [state.ramos[j], state.ramos[i]];
+    state.requirements.forEach(r => { r.ramos = ramoOrder(r.ramos); });
+    state.projects.forEach(p => { p.ramos = ramoOrder(p.ramos); });
+    persist();
+  }
+  const ramoUsage = id => ({
+    reqs: state.requirements.filter(r => r.ramos.includes(id)).length,
+    projects: state.projects.filter(p => p.ramos.includes(id)).length,
+  });
+  function deleteRamo(id) {
+    const x = getRamo(id); if (!x) return;
+    state.requirements.forEach(r => {
+      if (!r.ramos.includes(id)) return;
+      const from = r.ramos.slice();
+      r.ramos = r.ramos.filter(y => y !== id);
+      r.updatedAt = now();
+      pushHistory(r, { type: 'edit', summary: `Ramo “${x.name}” excluído da configuração`, changes: [{ field: 'ramos', label: 'Ramo', from, to: r.ramos.slice(), names: { [id]: x.name } }] });
+    });
+    state.projects.forEach(p => { if (p.ramos.includes(id)) { p.ramos = p.ramos.filter(y => y !== id); p.updatedAt = now(); } });
+    state.ramos = state.ramos.filter(y => y.id !== id);
+    persist();
+  }
+
   /* ----- Backup ----- */
   function exportData() { return JSON.stringify(state, null, 2); }
   function importData(json) {
@@ -319,7 +393,10 @@
 
   /* ----- Dados de exemplo ----- */
   function seed() {
-    const R = (name, sections, description) => createRequirement({ name, sections, description });
+    const [AU, RE, VI] = ['Auto', 'Residencial', 'Vida'].map(n => (state.ramos.find(x => ramoKey(x.name) === ramoKey(n)) || createRamo(n)).id);
+    const RAMOS_DE = { 3: [AU, RE], 4: [AU, RE, VI], 9: [AU, RE], 10: [AU, RE], 11: [AU] };
+    let seedIdx = 0;
+    const R = (name, sections, description) => createRequirement({ name, sections, description, ramos: RAMOS_DE[seedIdx++] || [] });
     const reqs = [
       R('Campo Nome do segurado', ['cotacao', 'proposta', 'apolice', 'impressao'],
         'Campo texto obrigatório para o nome completo do segurado.\n\nRegras:\n- Mínimo de 2 palavras\n- Máximo de 120 caracteres\n- Não aceitar caracteres especiais além de acentuação, apóstrofo e hífen\n- Deve ser exibido em caixa alta na impressão'),
@@ -352,8 +429,10 @@
       R('Log de auditoria', ['outros'],
         'Registrar todas as operações de usuário (quem, quando, o quê) por no mínimo 5 anos.'),
     ];
-    const a = createProject({ name: 'Seguro Auto 2026', description: 'Especificação do novo fluxo de emissão do produto Auto.' });
-    const b = createProject({ name: 'Residencial Digital', description: 'Jornada 100% digital para o produto Residencial.' });
+    createRequirement({ name: 'Vistoria prévia do veículo', sections: ['proposta'], ramos: [AU], description: 'Agendar vistoria do veículo antes da emissão quando o veículo não tiver seguro anterior ou estiver há mais de 30 dias sem cobertura.' });
+    createRequirement({ name: 'Declaração pessoal de saúde', sections: ['proposta'], ramos: [VI], description: 'Questionário de saúde obrigatório para capitais acima do limite de aceitação automática.' });
+    const a = createProject({ name: 'Seguro Auto 2026', description: 'Especificação do novo fluxo de emissão do produto Auto.', ramos: [AU] });
+    const b = createProject({ name: 'Residencial Digital', description: 'Jornada 100% digital para o produto Residencial.', ramos: [RE] });
     [[0, 'all'], [1, 'all'], [2, 'all'], [3, 'all'], [4, ['cotacao', 'proposta']], [5, 'all'], [7, 'all'], [9, 'all'], [11, 'all'], [12, 'all']]
       .forEach(([i, s]) => setAllocation(a.id, reqs[i].id, s === 'all' ? reqs[i].sections : s, { silent: true }));
     [[0, ['cotacao', 'proposta', 'apolice']], [1, 'all'], [2, 'all'], [3, ['cotacao']], [4, 'all'], [6, 'all'], [7, 'all'], [8, 'all'], [10, 'all'], [13, 'all']]
@@ -371,6 +450,7 @@
     setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
     exportData, importData, resetAll, seed,
     replaceData, useTeamStorage, setAuthor,
+    getRamo, ramoOrder, appliesTo, scopeOf, outOfScope, createRamo, updateRamo, moveRamo, deleteRamo, ramoUsage, ramoNameTaken, RAMO_COLORS,
     get author() { return author; },
     get isTeamStorage() { return STORAGE_KEY === TEAM_CACHE_KEY; },
     TEAM_NAME_KEY,

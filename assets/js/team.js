@@ -50,8 +50,10 @@
     if (txt.trim() && d.app && d.app !== APP_ID) throw Error('esse arquivo é de outro programa');
     const okReq = r => r && typeof r.id === 'string' && typeof r.name === 'string' && Array.isArray(r.sections);
     const okProj = p => p && typeof p.id === 'string' && typeof p.name === 'string';
+    const okRamo = x => x && typeof x.id === 'string' && typeof x.name === 'string';
     return {
       seq: +d.seq || 0,
+      ramos: (Array.isArray(d.ramos) ? d.ramos : []).filter(okRamo),
       requirements: (Array.isArray(d.requirements) ? d.requirements : []).filter(okReq),
       projects: (Array.isArray(d.projects) ? d.projects : []).filter(okProj).map(p => Object.assign({ allocations: [] }, p)),
     };
@@ -116,32 +118,40 @@
       const f = await TEAM.h.getFile();
       let disk = TEAM.base, pulled = false;
       const S = Store.state;
-      let reqs = S.requirements, projs = S.projects, seq = S.seq;
+      let reqs = S.requirements, projs = S.projects, ramos = S.ramos, seq = S.seq;
       if (f.lastModified !== TEAM.seen) {
         const d = parse(await f.text(), TEAM.base.size > 0), conf = [];
-        const before = J([S.requirements, S.projects]);
+        const before = J([S.requirements, S.projects, S.ramos]);
         reqs = mergeList(S.requirements, d.requirements, TEAM.base, conf);
         projs = mergeList(S.projects, d.projects, TEAM.base, conf);
+        // A ordem dos ramos segue a do arquivo; os novos daqui vão para o fim
+        const mergedRamos = mergeList(S.ramos, d.ramos, TEAM.base, conf);
+        const pos = new Map(d.ramos.map((x, i) => [x.id, i]));
+        ramos = mergedRamos.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 1e6) - (pos.has(b.id) ? pos.get(b.id) : 1e6));
         const fx = fixCodes(reqs, new Set(d.requirements.map(r => r.id)), Math.max(seq, d.seq, maxSeq(d.requirements)));
         seq = Math.max(fx.seq, maxSeq(reqs));
-        disk = toMap(d.requirements.concat(d.projects));
+        disk = toMap(d.requirements.concat(d.projects, d.ramos));
+        disk.set('__ordemRamos', J(d.ramos.map(x => x.id)));
         TEAM.seen = f.lastModified;
-        pulled = J([reqs, projs]) !== before;
-        if (pulled || seq !== S.seq) { TEAM.applying = true; Store.replaceData({ version: 1, seq, requirements: reqs, projects: projs }, 'remote'); TEAM.applying = false; }
+        pulled = J([reqs, projs, ramos]) !== before;
+        if (pulled || seq !== S.seq) { TEAM.applying = true; Store.replaceData({ version: 1, seq, ramos, requirements: reqs, projects: projs }, 'remote'); TEAM.applying = false; }
         if (conf.length) emit('conflict', conf);
         if (fx.renamed.length) emit('renamed', fx.renamed);
       }
-      const all = Store.state.requirements.concat(Store.state.projects);
+      const all = Store.state.requirements.concat(Store.state.projects, Store.state.ramos);
+      const ordem = J(Store.state.ramos.map(x => x.id));
       // Só grava se houver algo meu que o arquivo ainda não tem — senão os computadores ficariam regravando um depois do outro
-      if (differs(all, disk) && TEAM.ok) {
+      const diskSemOrdem = new Map(disk); const ordemNoArquivo = diskSemOrdem.get('__ordemRamos'); diskSemOrdem.delete('__ordemRamos');
+      if ((differs(all, diskSemOrdem) || (ordemNoArquivo !== undefined && ordemNoArquivo !== ordem) || (ordemNoArquivo === undefined && Store.state.ramos.length)) && TEAM.ok) {
         const w = await TEAM.h.createWritable();
         await w.write(JSON.stringify({
           app: APP_ID, versao: 1, salvoEm: new Date().toISOString(), salvoPor: Store.author || undefined,
-          seq: Store.state.seq, requirements: Store.state.requirements, projects: Store.state.projects,
+          seq: Store.state.seq, ramos: Store.state.ramos, requirements: Store.state.requirements, projects: Store.state.projects,
         }, null, 1));
         await w.close();
         TEAM.seen = (await TEAM.h.getFile()).lastModified;
         disk = toMap(all);
+        disk.set('__ordemRamos', ordem);
       }
       TEAM.base = disk;
       TEAM.err = '';

@@ -15,9 +15,9 @@
   /* Estado de interface (filtros, abas) mantido entre navegações */
   const vs = {
     projects: { q: '', sort: 'recent' },
-    lib: { section: '', q: '', usage: 'all', sortKey: 'code', sortDir: 1 },
+    lib: { section: '', q: '', usage: 'all', ramo: '', sortKey: 'code', sortDir: 1 },
     proj: {},   // por id de projeto: { tab, section, q, sel:Set }
-    cmp: { a: '', b: '', section: '', group: 'both', q: '' },
+    cmp: { a: '', b: '', section: '', ramo: '', group: 'both', q: '' },
     hist: 'all',
   };
 
@@ -36,6 +36,7 @@
     [/^\/requisito\/novo$/, (m, q) => ReqView(null, q), 'library'],
     [/^\/requisito\/([^/]+)$/, (m, q) => ReqView(m[1], q), 'library'],
     [/^\/comparar$/, (m, q) => CompareView(q), 'compare'],
+    [/^\/configuracoes$/, () => SettingsView(), 'settings'],
   ];
 
   function parseHash() {
@@ -120,6 +121,33 @@
   }
   const readChips = (root, group) => $$(`[data-group="${group}"].on`, root).map(b => b.dataset.chip);
 
+  /* ----- Ramos: chips de seleção (lista vem das Configurações) ----- */
+  function ramoChips(selected, { name = 'ramos' } = {}) {
+    const ramos = Store.state.ramos;
+    if (!ramos.length) return `<div class="ramo-empty">${icon('tag')}<span>Nenhum ramo cadastrado ainda.</span> <a href="#/configuracoes">Cadastrar ramos nas Configurações</a></div>`;
+    return `<div class="row row-wrap gap-2" role="group">` + ramos.map(x => {
+      const on = selected.includes(x.id);
+      return `<button type="button" class="chip chip-ramo ${on ? 'on' : ''}" style="--c:${x.color}" data-chip="${x.id}" aria-pressed="${on}" data-group="${name}">
+        ${icon('tag', 'ramo-ic')}${esc(x.name)}${icon('check', 'check')}</button>`;
+    }).join('') + `</div>`;
+  }
+  const ramoField = (selected, { name, label = 'Ramo', hint }) => `
+    <div class="field">
+      <div class="row" style="justify-content:space-between"><label class="label">${label} <span class="subtle xs" style="font-weight:500">— selecione um ou mais</span></label>
+        <a class="xs ramo-cfg" href="#/configuracoes" data-ramo-config>${icon('settings')} Gerenciar ramos</a></div>
+      <div id="${name}-box">${ramoChips(selected, { name })}</div>
+      <div class="hint">${hint}</div>
+    </div>`;
+  const ramoNames = ids => (ids || []).map(id => Store.getRamo(id)?.name).filter(Boolean).join(', ');
+  const ramoFilterOk = (r, f) => !f || (f === '__geral' ? !r.ramos.length : Store.appliesTo(r, [f]));
+  const ramoSelect = (id, value) => !Store.state.ramos.length ? '' : `
+    <div class="row gap-2 ramo-filter"><label class="label subtle" for="${id}" style="font-weight:500">${icon('tag')}Ramo</label>
+      <select class="select select-sm" id="${id}">
+        <option value="">Todos os ramos</option>
+        ${Store.state.ramos.map(x => `<option value="${x.id}" ${value === x.id ? 'selected' : ''}>${esc(x.name)} (+ gerais)</option>`).join('')}
+        <option value="__geral" ${value === '__geral' ? 'selected' : ''}>Só gerais (sem ramo)</option>
+      </select></div>`;
+
   function csv(rows) {
     const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     return '﻿' + rows.map(r => r.map(cell).join(';')).join('\n');
@@ -139,6 +167,7 @@
           <div class="field-error hidden" id="pf-err"></div></div>
         <div class="field"><label class="label" for="pf-desc">Descrição <span class="subtle xs">(opcional)</span></label>
           <textarea class="textarea" id="pf-desc" rows="3" placeholder="Objetivo, escopo, produto…">${esc(project?.description || '')}</textarea></div>
+        ${ramoField(project?.ramos || [], { name: 'pf-ramo', label: 'Ramo do projeto', hint: 'O gap e a cobertura do projeto consideram os requisitos desses ramos e os gerais (sem ramo). Sem ramo marcado, vale a biblioteca toda.' })}
       </form>`,
       foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-save>${icon(isEdit ? 'save' : 'plus')}${isEdit ? 'Salvar alterações' : 'Criar projeto'}</button>`,
       onMount(m) {
@@ -150,7 +179,7 @@
             err.textContent = !v ? 'Informe o nome do projeto.' : 'Já existe um projeto com esse nome.';
             err.classList.remove('hidden'); name.classList.add('is-invalid'); name.focus(); return;
           }
-          const data = { name: v, description: $('#pf-desc', m.el).value };
+          const data = { name: v, description: $('#pf-desc', m.el).value, ramos: readChips(m.el, 'pf-ramo') };
           m.close();
           if (isEdit) { Store.updateProject(project.id, data); UI.toast('Projeto atualizado'); rerender(); }
           else { const p = Store.createProject(data); UI.toast('Projeto criado — agora aloque os requisitos'); go('#/projeto/' + p.id); }
@@ -159,6 +188,8 @@
         $('#pf', m.el).addEventListener('submit', e => { e.preventDefault(); submit(); });
         name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
         $('[data-save]', m.el).addEventListener('click', submit);
+        bindChips(m.el, 'pf-ramo');
+        const cfg = $('[data-ramo-config]', m.el); if (cfg) cfg.addEventListener('click', () => m.close());
       },
     });
   }
@@ -178,7 +209,7 @@
   function projectMenu(anchor, p, { inside = false } = {}) {
     UI.openMenu(anchor, [
       ...(inside ? [] : [{ icon: 'arrowRight', label: 'Abrir projeto', onClick: () => go('#/projeto/' + p.id) }]),
-      { icon: 'edit', label: 'Editar nome e descrição', onClick: () => projectModal(p) },
+      { icon: 'edit', label: 'Editar nome, descrição e ramo', onClick: () => projectModal(p) },
       { icon: 'copy', label: 'Duplicar projeto', onClick: () => { const c = Store.duplicateProject(p.id); UI.toast('Projeto duplicado'); go('#/projeto/' + c.id); } },
       { icon: 'compare', label: 'Comparar com outro projeto', onClick: () => go('#/comparar?a=' + p.id) },
       { icon: 'download', label: 'Exportar gap (CSV)', onClick: () => exportProjectCsv(p) },
@@ -188,12 +219,14 @@
   }
 
   function exportProjectCsv(p) {
-    const rows = [['Código', 'Requisito', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
+    const rows = [['Código', 'Requisito', 'Ramo', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
+    const inScope = new Set(Store.scopeOf(p).map(r => r.id));
     Store.state.requirements.forEach(r => {
       const a = Store.allocOf(p, r.id);
+      if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, secNames(r.sections), secNames(al), secNames(gap), !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, ramoNames(r.ramos) || 'Todos (geral)', secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -244,15 +277,16 @@
   function batchModal(p, onDone) {
     const reqs = Store.state.requirements;
     if (!reqs.length) { UI.toast('A biblioteca está vazia — cadastre requisitos primeiro', 'info'); return; }
+    const inScope = new Set(Store.scopeOf(p).map(r => r.id));
     const orig = new Map(reqs.map(r => [r.id, (Store.allocOf(p, r.id)?.sections || []).slice()]));
     const draft = new Map(Array.from(orig, ([k, v]) => [k, v.slice()]));
-    const f = { q: '', show: 'all' };
+    const f = { q: '', show: 'all', outros: false };
     let lastIdx = null;
 
     const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     // A lista filtrada é calculada só quando o filtro muda: marcar/desmarcar não faz a linha "sumir" debaixo do mouse
     let rowSet = [];
-    const refilter = () => { rowSet = reqs.filter(r => matches(r, f.q) && (f.show === 'all' || (f.show === 'in' ? draft.get(r.id).length : !draft.get(r.id).length))); };
+    const refilter = () => { rowSet = reqs.filter(r => (f.outros || inScope.has(r.id) || orig.get(r.id).length || draft.get(r.id).length) && matches(r, f.q) && (f.show === 'all' || (f.show === 'in' ? draft.get(r.id).length : !draft.get(r.id).length))); };
     const visible = () => rowSet;
     refilter();
     const diff = () => {
@@ -268,7 +302,7 @@
 
     const m = UI.modal({
       title: 'Editar requisitos do projeto em lote',
-      subtitle: `Marque o que entra e desmarque o que sai de <b>${esc(p.name)}</b>. Nada é salvo até você aplicar.`,
+      subtitle: `Marque o que entra e desmarque o que sai de <b>${esc(p.name)}</b>${p.ramos.length ? ` (ramo ${esc(ramoNames(p.ramos))}: mostrando os requisitos desse ramo e os gerais)` : ''}. Nada é salvo até você aplicar.`,
       size: 'modal-xl',
       body: `
         <div class="bm-toolbar">
@@ -276,6 +310,7 @@
           <div class="segmented" id="bm-show">
             <button data-show="all" class="active">Todos</button><button data-show="in">No projeto</button><button data-show="out">Fora do projeto</button>
           </div>
+          ${p.ramos.length ? `<label class="toggle" title="Mostrar também requisitos que são só de outros ramos"><input type="checkbox" id="bm-outros"><span class="toggle-ui"></span>Outros ramos</label>` : ''}
           <div class="row gap-2">
             <button class="btn btn-sm" data-bm="all">${icon('check')}Marcar visíveis</button>
             <button class="btn btn-sm" data-bm="none">${icon('x')}Desmarcar visíveis</button>
@@ -376,6 +411,8 @@
           paint();
         });
         el.addEventListener('mousedown', e => { if (e.shiftKey && e.target.closest('tr.bm-row')) e.preventDefault(); });
+        const outros = $('#bm-outros', el);
+        if (outros) outros.addEventListener('change', () => { f.outros = outros.checked; lastIdx = null; refilter(); paint(); });
         const q = $('#bm-q', el);
         q.addEventListener('input', UI.debounce(() => { f.q = q.value; lastIdx = null; refilter(); paint(); }, 100));
         paint();
@@ -441,7 +478,8 @@
         <article class="card card-hover project-card" data-open="${p.id}" tabindex="0" aria-label="Abrir projeto ${esc(p.name)}">
           <div class="pc-top">
             <div class="grow"><h3 class="ellipsis" title="${esc(p.name)}">${esc(p.name)}</h3>
-              <p class="pc-desc">${p.description ? esc(p.description) : '<span class="subtle">Sem descrição</span>'}</p></div>
+              <p class="pc-desc">${p.description ? esc(p.description) : '<span class="subtle">Sem descrição</span>'}</p>
+              ${Store.state.ramos.length ? `<div class="mt-2">${UI.ramoBadges(p.ramos, 'Todos os ramos')}</div>` : ''}</div>
             <button class="btn btn-ghost btn-icon btn-sm" data-menu="${p.id}" aria-label="Ações do projeto">${icon('more')}</button>
           </div>
           <div class="pc-mid">
@@ -498,6 +536,9 @@
           <div class="eyebrow">${icon('folder')}Projeto</div>
           <h1 class="ellipsis">${esc(p.name)}</h1>
           <p>${p.description ? esc(p.description) : '<span class="subtle">Sem descrição</span>'}</p>
+          <div class="proj-ramo mt-2">${UI.ramoBadges(p.ramos, 'Todos os ramos')}
+            <span class="subtle xs">${p.ramos.length ? `Gap e cobertura consideram requisitos de ${esc(ramoNames(p.ramos))} e os gerais.` : 'Sem ramo definido: considera a biblioteca toda.'}</span>
+            <button class="btn btn-ghost btn-sm" data-act="edit">${icon('tag')}${p.ramos.length ? 'Alterar ramo' : 'Definir ramo'}</button></div>
         </div>
         <div class="row gap-2">
           <button class="btn btn-primary" data-act="batch">${icon('layers')}Editar em lote</button>
@@ -510,7 +551,7 @@
       <div class="view-bar mt-6">
         <div class="segmented" role="tablist" aria-label="Modo de visualização">
           <button data-view="list" class="${st.view === 'list' ? 'active' : ''}" role="tab">${icon('list')}Lista</button>
-          <button data-view="tree" class="${st.view === 'tree' ? 'active' : ''}" role="tab">${icon('tree')}Ramos</button>
+          <button data-view="tree" class="${st.view === 'tree' ? 'active' : ''}" role="tab">${icon('tree')}Árvore</button>
         </div>
         <span class="subtle small" id="pj-view-hint"></span>
       </div>
@@ -526,11 +567,16 @@
         <div id="pj-list"></div>
       </div>`;
 
+    // Escopo: requisitos do ramo do projeto (e gerais) + os já alocados que são de outro ramo
+    const scopeIds = () => new Set(Store.scopeOf(p).map(r => r.id));
+    const relevant = () => { const sc = scopeIds(); return Store.state.requirements.filter(r => sc.has(r.id) || Store.allocOf(p, r.id)); };
+
     function rowsFor(tab) {
-      const reqs = Store.state.requirements.filter(r => (!st.section || r.sections.includes(st.section)) && matches(r, st.q));
+      const sc = scopeIds();
+      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && matches(r, st.q));
       const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
       if (tab === 'alloc') return reqs.filter(isIn);
-      if (tab === 'gap') return reqs.filter(r => !isIn(r));
+      if (tab === 'gap') return reqs.filter(r => !isIn(r) && sc.has(r.id));
       return reqs;
     }
 
@@ -542,11 +588,12 @@
             ${UI.ring(c.pct, { size: 104, stroke: 10 })}
             <div>
               <div class="ps-big">${c.allocated}<span> / ${c.total}</span></div>
-              <div class="muted">requisitos da biblioteca alocados</div>
+              <div class="muted">${p.ramos.length ? `requisitos de ${esc(ramoNames(p.ramos))} e gerais alocados` : 'requisitos da biblioteca alocados'}</div>
               <div class="row gap-2 mt-4 row-wrap">
                 <span class="badge badge-success">${icon('check')}${c.allocated} alocados</span>
                 <span class="badge badge-warning">${icon('gap')}${c.missing} em gap</span>
                 <span class="badge" data-tip="Pares requisito × seção cobertos">${c.pairsDone}/${c.pairsTotal} itens por seção</span>
+                ${c.outOfScope ? `<span class="badge badge-info" data-tip="Alocados, mas de outro ramo: não entram na cobertura">${icon('tag')}${c.outOfScope} de outro ramo</span>` : ''}
               </div>
             </div>
           </div>
@@ -592,11 +639,13 @@
         <tbody>${rows.map(r => {
           const a = Store.allocOf(p, r.id);
           const al = a ? a.sections : [];
-          const status = !a ? '<span class="badge">Não alocado</span>' : al.length === r.sections.length ? '<span class="badge badge-success">Completo</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} seções">Parcial</span>`;
+          const fora = !Store.appliesTo(r, p.ramos);
+          const status = fora ? `<span class="badge badge-info" data-tip="O requisito é de ${esc(ramoNames(r.ramos))}; o projeto é de ${esc(ramoNames(p.ramos))}">${icon('tag')}Outro ramo</span>`
+            : !a ? '<span class="badge">Não alocado</span>' : al.length === r.sections.length ? '<span class="badge badge-success">Completo</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} seções">Parcial</span>`;
           return `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''}">
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>
-            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
+            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${r.ramos.length ? ` <span class="req-ramos">${UI.ramoBadges(r.ramos, '')}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
             <td><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
@@ -619,7 +668,8 @@
     /* ----- Visão em ramos: projeto → seções → requisitos ----- */
     function paintTree(root) {
       const box = $('#pj-tree', root);
-      const reqs = Store.state.requirements;
+      const reqs = relevant();
+      const scTree = scopeIds();
       if (!reqs.length) {
         box.innerHTML = `<div class="card">${emptyState({ iconName: 'tree', title: 'A biblioteca está vazia', text: 'Cadastre requisitos para vê-los distribuídos pelas seções deste projeto.', actions: `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Novo requisito</a>` })}</div>`;
         return;
@@ -668,7 +718,7 @@
               </div>
               <div class="tree-branches">
                 ${secs.map(s => {
-                  const lib = reqs.filter(r => r.sections.includes(s.id));
+                  const lib = reqs.filter(r => r.sections.includes(s.id) && (scTree.has(r.id) || allocIn(r, s.id)));
                   const inS = lib.filter(r => allocIn(r, s.id)), gap = lib.filter(r => !allocIn(r, s.id));
                   const items = [...inS.map(r => [r, true]), ...(st.showGap ? gap.map(r => [r, false]) : [])];
                   const col = st.collapsed.has(s.id);
@@ -852,6 +902,8 @@
     const st = vs.lib;
     if (query.has('secao')) st.section = query.get('secao');
     if (query.has('uso')) st.usage = query.get('uso');
+    if (query.has('ramo')) st.ramo = query.get('ramo');
+    if (st.ramo && st.ramo !== '__geral' && !Store.getRamo(st.ramo)) st.ramo = '';
     const reqs = Store.state.requirements;
     const counts = Object.fromEntries(S.map(s => [s.id, reqs.filter(r => r.sections.includes(s.id)).length]));
 
@@ -867,6 +919,7 @@
         </div>
         <div class="toolbar toolbar-in">
           ${searchBox('l-q', st.q, 'Buscar por código, nome ou descrição…')}
+          ${ramoSelect('l-ramo', st.ramo)}
           <div class="segmented" aria-label="Filtrar por uso">
             ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
           </div>
@@ -884,7 +937,7 @@
         });
         return;
       }
-      let rows = reqs.filter(r => (!st.section || r.sections.includes(st.section)) && matches(r, st.q))
+      let rows = reqs.filter(r => (!st.section || r.sections.includes(st.section)) && ramoFilterOk(r, st.ramo) && matches(r, st.q))
         .map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
       if (st.usage === 'used') rows = rows.filter(x => x.projs.length);
       if (st.usage === 'sem') rows = rows.filter(x => !x.projs.length);
@@ -897,12 +950,13 @@
       }
       const th = (k, l) => `<th class="sortable" data-sort="${k}" aria-sort="${key === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${l}${key === k ? `<span class="sort-ind">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`;
       box.innerHTML = `<div class="table-wrap"><table class="table">
-        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}<th>Tipo / Seções</th>${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
+        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}<th>Tipo / Seções</th>${Store.state.ramos.length ? '<th>Ramo</th>' : ''}${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
         <tbody>${rows.map(({ r, projs }) => `
           <tr class="clickable" data-id="${r.id}">
             <td class="mono subtle nowrap">${esc(r.code)}</td>
             <td class="req-cell"><span class="strong">${esc(r.name)}</span>${r.description ? `<div class="desc-snip">${esc(snippet(r.description))}</div>` : ''}</td>
             <td>${UI.sectionBadges(r.sections)}</td>
+            ${Store.state.ramos.length ? `<td>${UI.ramoBadges(r.ramos, 'Todos')}</td>` : ''}
             <td>${projs.length ? `<span class="badge badge-outline" data-tip="${esc(projs.map(x => x.project.name).join(' · '))}">${icon('folder')}${projs.length}</span>` : '<span class="badge badge-warning">Sem projeto</span>'}</td>
             <td class="nowrap"><span data-tip="${UI.fmtDateTime(r.updatedAt)}">${UI.relative(r.updatedAt)}</span></td>
             <td style="text-align:right"><button class="btn btn-ghost btn-icon btn-sm" data-menu="${r.id}" aria-label="Ações">${icon('more')}</button></td>
@@ -917,6 +971,8 @@
         list(root);
         const q = $('#l-q', root);
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; list(root); }, 120));
+        const lr = $('#l-ramo', root);
+        if (lr) lr.addEventListener('change', () => { st.ramo = lr.value; list(root); });
         root.addEventListener('click', e => {
           const t = e.target.closest('[data-section],[data-usage],[data-sort],[data-menu],[data-act],tr[data-id]');
           if (!t) return;
@@ -939,7 +995,7 @@
           }
           else if (t.dataset.act === 'new') go('#/requisito/novo' + (st.section ? '?secao=' + st.section : ''));
           else if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
-          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.section = ''; history.replaceState(null, '', '#/requisitos'); rerender(); }
+          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.section = ''; st.ramo = ''; history.replaceState(null, '', '#/requisitos'); rerender(); }
           else if (t.dataset.id) go('#/requisito/' + t.dataset.id);
         });
       },
@@ -970,7 +1026,8 @@
     // Cópia: #/requisito/novo?copia=<id> abre o formulário preenchido, ainda não salvo
     const src = isNew && query.get('copia') ? Store.getReq(query.get('copia')) : null;
     const initSections = r ? r.sections : src ? src.sections : (query.get('secao') || '').split(',').filter(x => Store.SECTION_MAP[x]);
-    const initial = { name: r?.name || '', sections: initSections.slice(), description: r?.description || '' };
+    const initRamos = r ? r.ramos : src ? src.ramos : (query.get('ramo') || '').split(',').filter(x => Store.getRamo(x));
+    const initial = { name: r?.name || '', sections: initSections.slice(), ramos: initRamos.slice(), description: r?.description || '' };
     const prefill = src ? { name: src.name, description: src.description } : initial;
     let dirty = !!src;
 
@@ -1001,6 +1058,7 @@
               <div id="rq-secs">${sectionChips(initial.sections, { name: 'rq' })}</div>
               <div class="field-error hidden" id="rq-sec-err">Selecione ao menos uma seção.</div>
             </div>
+            ${ramoField(initial.ramos, { name: 'rq-ramo', hint: 'Deixe sem marcar para o requisito valer para <b>todos os ramos</b> (requisito geral).' })}
             <div class="field">
               <div class="row" style="justify-content:space-between"><label class="label" id="rq-desc-label">Descrição do requisito</label><span class="subtle xs" id="rq-count"></span></div>
               <div id="rq-desc" aria-labelledby="rq-desc-label"></div>
@@ -1040,6 +1098,7 @@
             <dt>Criado em</dt><dd>${UI.fmtDateTime(r.createdAt)}</dd>
             <dt>Última alteração</dt><dd>${UI.fmtDateTime(r.updatedAt)}</dd>
             <dt>Seções</dt><dd>${UI.sectionBadges(r.sections)}</dd>
+            <dt>Ramo</dt><dd>${UI.ramoBadges(r.ramos, 'Todos os ramos')}</dd>
           </dl>
         </div>
         <div class="card">
@@ -1068,6 +1127,14 @@
           return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div class="row row-wrap gap-1">
             ${add.map(s => `<span class="badge badge-success">+ ${esc(Store.SECTION_MAP[s]?.name)}</span>`).join('')}
             ${rem.map(s => `<span class="badge badge-danger"><s>${esc(Store.SECTION_MAP[s]?.name)}</s></span>`).join('')}</div></div>`;
+        }
+        if (c.field === 'ramos') {
+          const nm = id => Store.getRamo(id)?.name || (c.names && c.names[id]) || 'ramo excluído';
+          const add = c.to.filter(x => !c.from.includes(x)), rem = c.from.filter(x => !c.to.includes(x));
+          return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div class="row row-wrap gap-1">
+            ${add.map(x => `<span class="badge badge-success">+ ${esc(nm(x))}</span>`).join('')}
+            ${rem.map(x => `<span class="badge badge-danger"><s>${esc(nm(x))}</s></span>`).join('')}
+            ${!c.to.length ? '<span class="subtle xs">agora vale para todos os ramos</span>' : ''}</div></div>`;
         }
         if (c.field === 'description') {
           const tFrom = RichText.toText(c.from), tTo = RichText.toText(c.to);
@@ -1106,10 +1173,10 @@
         function counter() { const t = editor.getText(); const words = t.trim() ? t.trim().split(/\s+/).length : 0; count.textContent = `${UI.plural(words, 'palavra', 'palavras')} · ${t.length} caracteres`; }
         // Se a descrição não mudou, mantém exatamente o que estava salvo (não converte texto antigo à toa)
         const descValue = () => { const h = desc.value; return h === initialDesc ? initial.description : h; };
-        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), description: descValue() });
+        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), ramos: Store.ramoOrder(readChips(root, 'rq-ramo')), description: descValue() });
         function check() {
           const v = values();
-          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || desc.value !== initialDesc;
+          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.ramos.join() !== Store.ramoOrder(initial.ramos).join() || desc.value !== initialDesc;
           flag.classList.toggle('hidden', !dirty);
         };
         // Mesmo nome + mesma seção = bloqueado. Mesmo nome em outra seção = só um aviso.
@@ -1130,6 +1197,7 @@
 
         name.addEventListener('input', () => { $('#rq-name-err', root).classList.add('hidden'); name.classList.remove('is-invalid'); check(); dupCheck(); });
         bindChips(root, 'rq', v => { if (v.length) $('#rq-sec-err', root).classList.add('hidden'); check(); dupCheck(); });
+        bindChips(root, 'rq-ramo', () => check());
 
         const save = (andNew = false) => {
           const v = values();
@@ -1143,7 +1211,7 @@
             const nr = Store.createRequirement(v);
             if (src) UI.toast(`${nr.code} criado como cópia de ${src.code}`);
             UI.toast(`${nr.code} cadastrado na biblioteca`, 'success', { action: 'Alocar', onAction: () => { go('#/requisito/' + nr.id); setTimeout(() => allocModal(Store.getReq(nr.id)), 60); } });
-            if (andNew) { history.replaceState(null, '', '#/requisito/novo?secao=' + v.sections.join(',')); render(); }
+            if (andNew) { history.replaceState(null, '', '#/requisito/novo?secao=' + v.sections.join(',') + (v.ramos.length ? '&ramo=' + v.ramos.join(',') : '')); render(); }
             else go('#/requisito/' + nr.id);
           } else {
             const res = Store.updateRequirement(r.id, v);
@@ -1185,6 +1253,7 @@
     if (query.get('b')) st.b = query.get('b');
     if (!Store.getProject(st.a)) st.a = projects[0]?.id || '';
     if (!Store.getProject(st.b) || st.b === st.a) st.b = (projects.find(p => p.id !== st.a) || {}).id || '';
+    if (st.ramo && !Store.getRamo(st.ramo)) st.ramo = '';
 
     const head = `<div class="ds-page-head"><div><h1>Comparar projetos</h1><p>Veja o que dois projetos têm em comum, o que é exclusivo de cada um e o que da biblioteca ficou de fora.</p></div></div>`;
     if (projects.length < 2) {
@@ -1201,6 +1270,8 @@
         <div class="field"><label class="label" for="c-a"><span class="pill-a">A</span>Projeto A</label><select class="select" id="c-a">${opts(st.a)}</select></div>
         <button class="btn btn-icon cmp-swap" data-act="swap" aria-label="Inverter projetos" data-tip="Inverter A e B">${icon('refresh')}</button>
         <div class="field"><label class="label" for="c-b"><span class="pill-b">B</span>Projeto B</label><select class="select" id="c-b">${opts(st.b)}</select></div>
+        ${Store.state.ramos.length ? `<div class="field"><label class="label" for="c-r">${icon('tag')}Ramo</label>
+          <select class="select" id="c-r"><option value="">Todos os ramos</option>${Store.state.ramos.map(x => `<option value="${x.id}" ${st.ramo === x.id ? 'selected' : ''}>${esc(x.name)} (+ gerais)</option>`).join('')}</select></div>` : ''}
         <div class="field"><label class="label" for="c-s">${icon('filter')}Seção</label>
           <select class="select" id="c-s"><option value="">Todas as seções</option>${S.map(s => `<option value="${s.id}" ${st.section === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
       </div>
@@ -1210,7 +1281,7 @@
       const A = Store.getProject(st.a), B = Store.getProject(st.b);
       const box = $('#c-out', root);
       if (st.a === st.b) { box.innerHTML = `<div class="card mt-6">${emptyState({ iconName: 'alert', title: 'Selecione projetos diferentes', text: 'Escolha dois projetos distintos para comparar.' })}</div>`; return; }
-      const res = Store.compare(A, B, st.section);
+      const res = Store.compare(A, B, st.section, st.ramo);
       const union = res.both.length + res.onlyA.length + res.onlyB.length;
       const jac = union ? res.both.length / union : 0;
       const divergent = res.both.filter(x => x.divergent).length;
@@ -1282,7 +1353,7 @@
 
     function exportCsv() {
       const A = Store.getProject(st.a), B = Store.getProject(st.b);
-      const res = Store.compare(A, B, st.section);
+      const res = Store.compare(A, B, st.section, st.ramo);
       const rows = [['Grupo', 'Código', 'Requisito', 'Seções do requisito', `Seções em A (${A.name})`, `Seções em B (${B.name})`]];
       [['Em ambos', res.both], ['Somente em A', res.onlyA], ['Somente em B', res.onlyB], ['Em nenhum', res.none]].forEach(([g, arr]) =>
         arr.forEach(x => rows.push([g, x.req.code, x.req.name, secNames(x.req.sections), x.a ? secNames(x.a.sections) : '', x.b ? secNames(x.b.sections) : ''])));
@@ -1303,6 +1374,8 @@
         a.addEventListener('change', () => { st.a = a.value; syncUrl(); out(root); });
         b.addEventListener('change', () => { st.b = b.value; syncUrl(); out(root); });
         s.addEventListener('change', () => { st.section = s.value; syncUrl(); out(root); });
+        const cr = $('#c-r', root);
+        if (cr) cr.addEventListener('change', () => { st.ramo = cr.value; out(root); });
         root.addEventListener('click', e => {
           const t = e.target.closest('[data-act],[data-group-k],[data-to]');
           if (!t) return;
@@ -1322,6 +1395,120 @@
     };
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Tela: Configurações da ferramenta (lista de ramos)                 */
+  /* ------------------------------------------------------------------ */
+  function SettingsView() {
+    const html = `
+      <div class="ds-page-head">
+        <div><div class="eyebrow">${icon('settings')}Configurações</div><h1>Configurações da ferramenta</h1>
+          <p>Valem para todos os projetos${Team.connected ? ' e para toda a equipe conectada ao arquivo' : ''}.</p></div>
+      </div>
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-head"><h3>${icon('tag')} Ramos</h3><span class="subtle xs" id="ramo-count"></span></div>
+          <div class="card-body">
+            <p class="muted small mb-4">Os ramos aparecem para escolha no cadastro de cada requisito e em cada projeto. Um requisito sem ramo vale para todos; um projeto considera os requisitos do seu ramo e os gerais.</p>
+            <form class="ramo-add" id="ramo-add" novalidate>
+              <input class="input" id="ramo-name" maxlength="60" placeholder="Nome do ramo — ex.: Auto, Residencial, Vida…" autocomplete="off">
+              <button class="btn btn-primary" type="submit">${icon('plus')}Adicionar</button>
+            </form>
+            <div class="field-error hidden mt-2" id="ramo-err"></div>
+            <div class="row row-wrap gap-1 mt-2 ramo-sugg" id="ramo-sugg"></div>
+            <ul class="ramo-list" id="ramo-list"></ul>
+          </div>
+        </div>
+        <div class="card card-pad tip-card">
+          <div class="row gap-2 strong">${icon('info')}Como os ramos funcionam</div>
+          <ul>
+            <li><b>Requisito</b>: marque um ou mais ramos. Sem nenhum, ele é <b>geral</b> e vale para todos.</li>
+            <li><b>Projeto</b>: indique o ramo. O gap, a cobertura, a árvore e a edição em lote consideram os requisitos desse ramo e os gerais.</li>
+            <li><b>Filtros</b>: a biblioteca e a comparação filtram por ramo.</li>
+            <li>Renomear um ramo atualiza todos os requisitos e projetos. Excluir tira o ramo de todos eles (o histórico registra).</li>
+            <li>As seções (Cotação, Proposta…) são fixas da ferramenta.</li>
+          </ul>
+        </div>
+      </div>`;
+
+    function paint(root) {
+      const list = $('#ramo-list', root), ramos = Store.state.ramos;
+      $('#ramo-count', root).textContent = UI.plural(ramos.length, 'ramo', 'ramos');
+      const sugestoes = ['Auto', 'Residencial', 'Vida', 'Empresarial', 'Responsabilidade Civil', 'Transportes', 'Rural', 'Condomínio'].filter(n => !Store.ramoNameTaken(n));
+      $('#ramo-sugg', root).innerHTML = sugestoes.length ? `<span class="subtle xs">Sugestões:</span>${sugestoes.map(n => `<button class="btn btn-sm btn-ghost" data-suggest="${n}">${icon('plus')}${n}</button>`).join('')}` : '';
+      if (!ramos.length) {
+        list.innerHTML = `<li class="ramo-none">${icon('tag')}<div><b>Nenhum ramo cadastrado</b><br><span class="subtle small">Digite acima ou use uma das sugestões.</span></div></li>`;
+        return;
+      }
+      list.innerHTML = ramos.map((x, i) => {
+        const u = Store.ramoUsage(x.id);
+        return `<li class="ramo-item" data-rid="${x.id}" style="--c:${x.color}">
+          <span class="pop-wrap"><button class="ramo-color" data-color-of="${x.id}" title="Cor do ramo" aria-label="Cor do ramo ${esc(x.name)}"></button></span>
+          <input class="input ramo-input" value="${esc(x.name)}" data-rename="${x.id}" maxlength="60" aria-label="Nome do ramo">
+          <span class="ramo-usage subtle xs">${UI.plural(u.reqs, 'requisito', 'requisitos')} · ${UI.plural(u.projects, 'projeto', 'projetos')}</span>
+          <a class="btn btn-ghost btn-icon btn-sm" href="#/requisitos?ramo=${x.id}" data-tip="Ver requisitos do ramo">${icon('list')}</a>
+          <button class="btn btn-ghost btn-icon btn-sm" data-move="-1" ${i === 0 ? 'disabled' : ''} data-tip="Subir">${icon('arrowUp')}</button>
+          <button class="btn btn-ghost btn-icon btn-sm" data-move="1" ${i === ramos.length - 1 ? 'disabled' : ''} data-tip="Descer">${icon('arrowDown')}</button>
+          <button class="btn btn-ghost btn-icon btn-sm ramo-del" data-del="${x.id}" data-tip="Excluir">${icon('trash')}</button>
+        </li>`;
+      }).join('');
+    }
+
+    return {
+      title: 'Configurações', crumbs: [{ label: 'Configurações' }],
+      html,
+      mount(root) {
+        paint(root);
+        const name = $('#ramo-name', root), err = $('#ramo-err', root);
+        const showErr = msg => { err.textContent = msg; err.classList.toggle('hidden', !msg); name.classList.toggle('is-invalid', !!msg); };
+        const add = n => {
+          try { const x = Store.createRamo(n); showErr(''); name.value = ''; paint(root); UI.toast(`Ramo “${x.name}” adicionado`); }
+          catch (e) { showErr(e.message); }
+        };
+        $('#ramo-add', root).addEventListener('submit', e => { e.preventDefault(); add(name.value); name.focus(); });
+        name.addEventListener('input', () => showErr(''));
+
+        root.addEventListener('change', e => {
+          const inp = e.target.closest('[data-rename]'); if (!inp) return;
+          const x = Store.getRamo(inp.dataset.rename);
+          if (!x || inp.value.trim() === x.name) { inp.value = x ? x.name : inp.value; return; }
+          try { Store.updateRamo(x.id, { name: inp.value }); UI.toast('Ramo renomeado em todos os requisitos e projetos'); paint(root); }
+          catch (er) { UI.toast(er.message, 'error'); inp.value = x.name; }
+        });
+        root.addEventListener('keydown', e => { const inp = e.target.closest('[data-rename]'); if (inp && e.key === 'Enter') { e.preventDefault(); inp.blur(); } if (inp && e.key === 'Escape') { inp.value = Store.getRamo(inp.dataset.rename).name; inp.blur(); } });
+
+        root.addEventListener('click', async e => {
+          const t = e.target.closest('[data-suggest],[data-move],[data-del],[data-color-of],[data-pick]');
+          if (!t) return;
+          if (t.dataset.suggest) { add(t.dataset.suggest); return; }
+          if (t.dataset.pick) { Store.updateRamo(t.dataset.ramo, { color: t.dataset.pick }); paint(root); return; }
+          const rid = t.closest('[data-rid]').dataset.rid;
+          if (t.dataset.move) { Store.moveRamo(rid, +t.dataset.move); paint(root); return; }
+          if (t.dataset.colorOf) {
+            const wrap = t.parentElement; const open = wrap.querySelector('.color-pop');
+            $$('.color-pop', root).forEach(x => x.remove());
+            if (open) return;
+            wrap.insertAdjacentHTML('beforeend', `<div class="color-pop">${Store.RAMO_COLORS.map(c => `<button style="--sw:${c}" data-pick="${c}" data-ramo="${rid}" aria-label="Cor ${c}"></button>`).join('')}</div>`);
+            return;
+          }
+          if (t.dataset.del) {
+            const x = Store.getRamo(rid), u = Store.ramoUsage(rid);
+            const ok = await UI.confirm({
+              title: `Excluir o ramo “${x.name}”?`,
+              message: u.reqs || u.projects ? `Ele será retirado de ${UI.plural(u.reqs, 'requisito', 'requisitos')} e ${UI.plural(u.projects, 'projeto', 'projetos')}. Requisitos que ficarem sem ramo passam a valer para todos os ramos. O histórico dos requisitos registra a mudança.` : 'Nenhum requisito ou projeto usa este ramo.',
+              confirmText: 'Excluir ramo', danger: true,
+            });
+            if (!ok) return;
+            Store.deleteRamo(rid); paint(root); UI.toast(`Ramo “${x.name}” excluído`);
+          }
+        });
+        document.addEventListener('mousedown', function close(ev) {
+          if (!root.isConnected) { document.removeEventListener('mousedown', close); return; }
+          if (!ev.target.closest('.pop-wrap')) $$('.color-pop', root).forEach(x => x.remove());
+        });
+      },
+    };
+  }
+
   function NotFound(title = 'Página não encontrada', text = 'O endereço acessado não existe.') {
     return { title, crumbs: [{ label: title }], html: `<div class="card">${emptyState({ iconName: 'alert', title, text, actions: `<a class="btn btn-primary" href="#/">${icon('arrowLeft')}Voltar aos projetos</a>` })}</div>` };
   }
@@ -1332,6 +1519,7 @@
   function updateCounts() {
     $('#nav-count-projects').textContent = Store.state.projects.length;
     $('#nav-count-reqs').textContent = Store.state.requirements.length;
+    $('#nav-count-ramos').textContent = Store.state.ramos.length;
   }
   Store.subscribe(updateCounts);
 

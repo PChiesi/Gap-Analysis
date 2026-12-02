@@ -8,9 +8,10 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 | Tela | Rota | O que faz |
 |---|---|---|
 | **Projetos** | `#/` | Lista todos os projetos com cobertura (%), gap e cobertura por seção. Criar, editar, duplicar e excluir. |
-| **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais seções cada um se aplica. Visão **Lista** (abas *Gap*, *Alocados*, *Todos*) ou **Ramos** (projeto no topo, uma coluna por seção, requisitos descendo em caixas; gap tracejado). **Editar em lote** (tecla `E`): matriz requisito × seção para marcar o que entra e o que sai, com prévia das mudanças e “desfazer”. |
+| **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais seções cada um se aplica. Visão **Lista** (abas *Gap*, *Alocados*, *Todos*) ou **Árvore** (projeto no topo, uma coluna por seção, requisitos descendo em caixas; gap tracejado). Cada projeto tem seu **ramo**: gap e cobertura consideram os requisitos desse ramo e os gerais. **Editar em lote** (tecla `E`): matriz requisito × seção para marcar o que entra e o que sai, com prévia das mudanças e “desfazer”. |
 | **Biblioteca de requisitos** | `#/requisitos` | Todos os requisitos, organizados por seção (Cotação, Proposta, Apólice, Endosso, Renovação, Impressão, Outros). Busca, filtro “sem projeto” e ordenação. |
 | **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. A descrição tem **editor com formatação** (veja abaixo). |
+| **Configurações** | `#/configuracoes` | Lista de **ramos** da ferramenta (vale para todos os projetos): adicionar, renomear, reordenar, mudar a cor e excluir. |
 | **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, seções divergentes, filtro por seção, alocação rápida e exportação CSV. |
 
 ## Trabalho em equipe (SharePoint)
@@ -57,6 +58,17 @@ formatação e **tela cheia**.
 - O conteúdo é guardado como HTML limpo (lista fechada de tags). Descrições antigas em texto simples são
   convertidas na hora, sem contar como alteração. Busca, resumos e o diff do histórico usam o texto;
   mudanças só de formatação aparecem no histórico como "somente a formatação foi alterada".
+
+## Ramos
+
+- A lista de ramos (Auto, Residencial, Vida…) é uma **configuração da ferramenta**, em **Configurações**, e vale
+  para todos os projetos. No modo equipe ela também é compartilhada pelo arquivo do SharePoint.
+- **Requisito**: um ou mais ramos. Sem ramo marcado, ele é **geral** e vale para todos os ramos.
+- **Projeto**: um ou mais ramos. O gap, a cobertura, a árvore e a edição em lote consideram os requisitos desses
+  ramos **e os gerais**. Requisitos já alocados que são de outro ramo aparecem marcados como "Outro ramo" e não
+  entram na cobertura. Sem ramo no projeto, vale a biblioteca toda.
+- **Filtros**: a biblioteca e a comparação filtram por ramo ("Auto (+ gerais)" ou "Só gerais").
+- Renomear um ramo atualiza tudo; excluir tira o ramo dos requisitos e projetos (o histórico registra).
 
 ## Regra de nome
 

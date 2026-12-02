@@ -43,6 +43,10 @@
     gap: '<path d="M3 3h7v7H3zM14 14h7v7h-7z"/><path d="M14 3h7v7h-7z" stroke-dasharray="3 3"/><path d="M3 14h7v7H3z" stroke-dasharray="3 3"/>',
     save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
     keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+    arrowUp: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+    arrowDown: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
     refresh: '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
   };
   const icon = (name, cls = '') => `<svg class="${cls}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
@@ -70,6 +74,16 @@
     return s ? `<span class="badge badge-tone" style="--c:${s.color}"><span class="dot"></span>${esc(s.name)}</span>` : '';
   };
   const sectionBadges = ids => `<span class="row row-wrap gap-1">${ids.map(sectionBadge).join('')}</span>`;
+
+  /* Ramos: selo com contorno (diferente das seções, que são preenchidas) */
+  const TAG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>';
+  const ramoBadge = id => {
+    const x = Store.getRamo(id);
+    return x ? `<span class="badge badge-ramo" style="--c:${x.color}">${TAG}${esc(x.name)}</span>` : '';
+  };
+  /** general: texto quando não há ramo (requisito geral / projeto sem ramo) */
+  const ramoBadges = (ids, general = 'Todos os ramos') =>
+    `<span class="row row-wrap gap-1">${(ids || []).length ? ids.map(ramoBadge).join('') : general ? `<span class="badge badge-ramo general">${TAG}${esc(general)}</span>` : ''}</span>`;
 
   /* Anel de progresso */
   function ring(value, { size = 64, stroke = 7, color } = {}) {
@@ -208,5 +222,5 @@
 
   const normalizeText = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-  window.UI = { esc, icon, fmtDateTime, fmtDate, relative, pct, plural, sectionBadge, sectionBadges, ring, toast, modal, confirm, hasModal, openMenu, closeMenus, lineDiff, debounce, download, normalizeText };
+  window.UI = { esc, icon, fmtDateTime, fmtDate, relative, pct, plural, sectionBadge, sectionBadges, ramoBadge, ramoBadges, TAG, ring, toast, modal, confirm, hasModal, openMenu, closeMenus, lineDiff, debounce, download, normalizeText };
 })();
