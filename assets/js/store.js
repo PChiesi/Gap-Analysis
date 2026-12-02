@@ -33,11 +33,14 @@
      (Declarados antes do load(): o normalize usa essas constantes.) */
   const RAMO_COLORS = ['#0B6FB0', '#B5179E', '#2F9E44', '#E8590C', '#5F3DC4', '#0C8599', '#C92A2A', '#5C940D', '#862E9C', '#495057'];
   const orderBy = (list, ids) => list.map(x => x.id).filter(id => (ids || []).includes(id));
+  /* Blocos: agrupamentos funcionais que se repetem entre as telas (Dados do segurado, Coberturas…).
+     Também é uma lista da ferramenta; a ordem dela é a ordem de exibição. Cada requisito tem no máximo um bloco. */
+  const BLOCO_COLORS = ['#1864AB', '#2B8A3E', '#E67700', '#862E9C', '#0B7285', '#C2255C', '#5F3DC4', '#A61E4D', '#364FC7', '#087F5B', '#D9480F', '#495057'];
 
   let state = load();
   const listeners = new Set();
 
-  function empty() { return { version: 1, seq: 0, ramos: [], requirements: [], projects: [] }; }
+  function empty() { return { version: 1, seq: 0, ramos: [], blocos: [], requirements: [], projects: [] }; }
 
   function load() {
     try {
@@ -59,7 +62,10 @@
     s.projects = Array.isArray(s.projects) ? s.projects : [];
     s.ramos = (Array.isArray(s.ramos) ? s.ramos : []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string');
     s.ramos.forEach((x, i) => { if (!x.color) x.color = RAMO_COLORS[i % RAMO_COLORS.length]; });
-    s.requirements.forEach(r => { r.sections = sectionOrder(r.sections || []); r.ramos = orderBy(s.ramos, r.ramos); r.history = r.history || []; });
+    s.blocos = (Array.isArray(s.blocos) ? s.blocos : []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string');
+    s.blocos.forEach((x, i) => { if (!x.color) x.color = BLOCO_COLORS[i % BLOCO_COLORS.length]; });
+    const blocoIds = new Set(s.blocos.map(x => x.id));
+    s.requirements.forEach(r => { r.sections = sectionOrder(r.sections || []); r.ramos = orderBy(s.ramos, r.ramos); r.bloco = blocoIds.has(r.bloco) ? r.bloco : null; r.history = r.history || []; });
     s.projects.forEach(p => { p.allocations = p.allocations || []; p.ramos = orderBy(s.ramos, p.ramos); });
     s.seq = Math.max(s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
     return s;
@@ -109,6 +115,36 @@
   /** Alocados no projeto, mas de outro ramo (o ramo do projeto ou do requisito mudou depois). */
   const outOfScope = project => state.requirements.filter(r => allocOf(project, r.id) && !appliesTo(r, project.ramos));
 
+  /* ----- Blocos ----- */
+  const getBloco = id => (id ? state.blocos.find(x => x.id === id) : null) || null;
+  /** Posição do bloco para ordenar (requisitos sem bloco vão para o fim). */
+  const blocoIndex = id => { const i = id ? state.blocos.findIndex(x => x.id === id) : -1; return i < 0 ? 1e6 : i; };
+  /** Ordena requisitos por bloco (na ordem da configuração) e depois por código. */
+  const byBloco = (a, b) => (blocoIndex(a.bloco) - blocoIndex(b.bloco)) || String(a.code).localeCompare(String(b.code));
+
+  /** Mapa bloco × seção do projeto (só requisitos no escopo do ramo).
+      Cada célula: total = requisitos do bloco que têm a seção; done = alocados nessa seção. */
+  function blockMatrix(project) {
+    const reqs = scopeOf(project);
+    const rows = state.blocos.map(b => ({ bloco: b, reqs: reqs.filter(r => r.bloco === b.id) }))
+      .concat([{ bloco: null, reqs: reqs.filter(r => !r.bloco) }])
+      .filter(x => x.reqs.length);
+    rows.forEach(row => {
+      row.cells = {}; row.total = 0; row.done = 0;
+      SECTIONS.forEach(sec => {
+        const lib = row.reqs.filter(r => r.sections.includes(sec.id));
+        if (!lib.length) return;
+        const done = lib.filter(r => { const a = allocOf(project, r.id); return a && a.sections.includes(sec.id); }).length;
+        row.cells[sec.id] = { total: lib.length, done };
+        row.total += lib.length; row.done += done;
+      });
+      row.allocated = row.reqs.filter(r => allocOf(project, r.id)).length;
+      row.complete = row.total > 0 && row.done === row.total;
+    });
+    const sections = SECTIONS.filter(sec => rows.some(r => r.cells[sec.id]));
+    return { rows, sections, complete: rows.filter(r => r.bloco && r.complete).length, blocks: rows.filter(r => r.bloco).length };
+  }
+
   /** Cobertura do projeto: por requisito e por par (requisito × seção). */
   function coverage(project) {
     const reqs = scopeOf(project);
@@ -130,14 +166,14 @@
   }
 
   /** Compara dois projetos. `sectionId` opcional restringe a análise a uma seção. */
-  function compare(projA, projB, sectionId, ramoId) {
+  function compare(projA, projB, sectionId, ramoId, blocoId) {
     const inProj = (p, r) => {
       const a = allocOf(p, r.id);
       if (!a) return null;
       if (sectionId) return a.sections.includes(sectionId) ? a : null;
       return a;
     };
-    const lib = state.requirements.filter(r => (!sectionId || r.sections.includes(sectionId)) && (!ramoId || (ramoId === '__geral' ? !r.ramos.length : r.ramos.includes(ramoId))));
+    const lib = state.requirements.filter(r => (!sectionId || r.sections.includes(sectionId)) && (!ramoId || (ramoId === '__geral' ? !r.ramos.length : r.ramos.includes(ramoId))) && (!blocoId || (blocoId === '__sem' ? !r.bloco : r.bloco === blocoId)));
     const res = { both: [], onlyA: [], onlyB: [], none: [], lib: lib.length };
     lib.forEach(r => {
       const a = inProj(projA, r), b = inProj(projB, r);
@@ -158,15 +194,17 @@
   }
 
   /* ----- Regra de nome único por tipo -----
-     Dois requisitos não podem ter o mesmo nome se compartilham alguma seção (tipo).
+     Dois requisitos não podem ter o mesmo nome se compartilham alguma seção (tipo) e estão no mesmo bloco
+     ("Nome" em Dados do segurado e "Nome" em Dados do corretor são requisitos diferentes).
      A comparação ignora maiúsculas/minúsculas, acentos e espaços extras: precisa
      haver ao menos uma letra (ou número/símbolo) de diferença. */
   const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  function findNameConflict(name, sections, excludeId) {
+  function findNameConflict(name, sections, excludeId, bloco = null) {
     const key = nameKey(name);
     if (!key) return null;
     for (const r of state.requirements) {
       if (r.id === excludeId || nameKey(r.name) !== key) continue;
+      if ((r.bloco || null) !== (bloco || null)) continue;
       const shared = r.sections.filter(s => sections.includes(s));
       if (shared.length) return { req: r, shared };
     }
@@ -175,8 +213,9 @@
   const sameNameOtherTypes = (name, excludeId) => state.requirements.filter(r => r.id !== excludeId && nameKey(r.name) === nameKey(name));
 
   /* ----- Requisitos ----- */
-  function createRequirement({ name, sections, description, ramos }) {
-    if (findNameConflict(name, sections)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
+  function createRequirement({ name, sections, description, ramos, bloco }) {
+    bloco = getBloco(bloco) ? bloco : null;
+    if (findNameConflict(name, sections, null, bloco)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
     state.seq += 1;
     const r = {
       id: uid(),
@@ -184,6 +223,7 @@
       name: name.trim(),
       sections: sectionOrder(sections),
       ramos: ramoOrder(ramos || []),
+      bloco,
       description: description || '',
       createdAt: now(),
       updatedAt: now(),
@@ -195,19 +235,22 @@
     return r;
   }
 
-  function updateRequirement(id, { name, sections, description, ramos }) {
+  function updateRequirement(id, { name, sections, description, ramos, bloco }) {
     const r = getReq(id);
     if (!r) return null;
     const changes = [];
     const nextSections = sectionOrder(sections);
-    if (findNameConflict(name, nextSections, id)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
+    const nextBloco = bloco === undefined ? r.bloco : (getBloco(bloco) ? bloco : null);
+    if (findNameConflict(name, nextSections, id, nextBloco)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
     if (name.trim() !== r.name) changes.push({ field: 'name', label: 'Nome', from: r.name, to: name.trim() });
     if (nextSections.join() !== r.sections.join()) changes.push({ field: 'sections', label: 'Tipo / Seções', from: r.sections.slice(), to: nextSections });
     const nextRamos = ramos === undefined ? r.ramos : ramoOrder(ramos);
     if (nextRamos.join() !== r.ramos.join()) changes.push({ field: 'ramos', label: 'Ramo', from: r.ramos.slice(), to: nextRamos });
+    if ((nextBloco || null) !== (r.bloco || null)) changes.push({ field: 'bloco', label: 'Bloco', from: r.bloco || null, to: nextBloco || null, names: { [r.bloco]: getBloco(r.bloco)?.name, [nextBloco]: getBloco(nextBloco)?.name } });
     if ((description || '') !== (r.description || '')) changes.push({ field: 'description', label: 'Descrição', from: r.description || '', to: description || '' });
     if (!changes.length) return { req: r, changed: false };
     r.ramos = nextRamos;
+    r.bloco = nextBloco || null;
 
     r.name = name.trim();
     r.description = description || '';
@@ -244,7 +287,7 @@
   function duplicateRequirement(id) {
     const r = getReq(id);
     if (!r) return null;
-    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description, ramos: r.ramos });
+    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description, ramos: r.ramos, bloco: r.bloco });
   }
 
   /* ----- Projetos ----- */
@@ -381,6 +424,47 @@
     persist();
   }
 
+  /* ----- Blocos (configuração da ferramenta) ----- */
+  function blocoNameTaken(name, excludeId) { return state.blocos.some(x => x.id !== excludeId && nameKey(x.name) === nameKey(name)); }
+  function createBloco(name) {
+    name = String(name || '').trim().slice(0, 80);
+    if (!name) throw new Error('Informe o nome do bloco.');
+    if (blocoNameTaken(name)) throw new Error('Já existe um bloco com esse nome.');
+    const used = new Set(state.blocos.map(x => x.color));
+    const x = { id: uid(), name, color: BLOCO_COLORS.find(c => !used.has(c)) || BLOCO_COLORS[state.blocos.length % BLOCO_COLORS.length] };
+    state.blocos.push(x);
+    persist();
+    return x;
+  }
+  function updateBloco(id, { name, color }) {
+    const x = getBloco(id); if (!x) return;
+    if (name !== undefined) {
+      name = String(name).trim().slice(0, 80);
+      if (!name) throw new Error('Informe o nome do bloco.');
+      if (blocoNameTaken(name, id)) throw new Error('Já existe um bloco com esse nome.');
+      x.name = name;
+    }
+    if (color) x.color = color;
+    persist();
+  }
+  function moveBloco(id, dir) {
+    const i = state.blocos.findIndex(x => x.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= state.blocos.length) return;
+    [state.blocos[i], state.blocos[j]] = [state.blocos[j], state.blocos[i]];
+    persist();
+  }
+  const blocoUsage = id => ({ reqs: state.requirements.filter(r => r.bloco === id).length, projects: state.projects.filter(p => p.allocations.some(a => getReq(a.reqId)?.bloco === id)).length });
+  function deleteBloco(id) {
+    const x = getBloco(id); if (!x) return;
+    state.requirements.forEach(r => {
+      if (r.bloco !== id) return;
+      r.bloco = null; r.updatedAt = now();
+      pushHistory(r, { type: 'edit', summary: `Bloco “${x.name}” excluído da configuração`, changes: [{ field: 'bloco', label: 'Bloco', from: id, to: null, names: { [id]: x.name } }] });
+    });
+    state.blocos = state.blocos.filter(y => y.id !== id);
+    persist();
+  }
+
   /* ----- Backup ----- */
   function exportData() { return JSON.stringify(state, null, 2); }
   function importData(json) {
@@ -395,8 +479,13 @@
   function seed() {
     const [AU, RE, VI] = ['Auto', 'Residencial', 'Vida'].map(n => (state.ramos.find(x => ramoKey(x.name) === ramoKey(n)) || createRamo(n)).id);
     const RAMOS_DE = { 3: [AU, RE], 4: [AU, RE, VI], 9: [AU, RE], 10: [AU, RE], 11: [AU] };
+    const BL = {};
+    ['Dados do segurado', 'Dados do corretor', 'Dados do risco', 'Dados do item', 'Coberturas', 'Prêmio e pagamento', 'Vigência e emissão', 'Documentos e comunicação', 'Controles e auditoria']
+      .forEach(n => { BL[n] = (state.blocos.find(x => nameKey(x.name) === nameKey(n)) || createBloco(n)).id; });
+    const BLOCO_DE = ['Dados do segurado', 'Dados do segurado', 'Vigência e emissão', 'Prêmio e pagamento', 'Coberturas', 'Prêmio e pagamento', 'Documentos e comunicação',
+      'Vigência e emissão', 'Dados do segurado', 'Vigência e emissão', 'Documentos e comunicação', 'Prêmio e pagamento', 'Documentos e comunicação', 'Documentos e comunicação', 'Controles e auditoria'];
     let seedIdx = 0;
-    const R = (name, sections, description) => createRequirement({ name, sections, description, ramos: RAMOS_DE[seedIdx++] || [] });
+    const R = (name, sections, description) => { const i = seedIdx++; return createRequirement({ name, sections, description, ramos: RAMOS_DE[i] || [], bloco: BL[BLOCO_DE[i]] }); };
     const reqs = [
       R('Campo Nome do segurado', ['cotacao', 'proposta', 'apolice', 'impressao'],
         'Campo texto obrigatório para o nome completo do segurado.\n\nRegras:\n- Mínimo de 2 palavras\n- Máximo de 120 caracteres\n- Não aceitar caracteres especiais além de acentuação, apóstrofo e hífen\n- Deve ser exibido em caixa alta na impressão'),
@@ -429,14 +518,28 @@
       R('Log de auditoria', ['outros'],
         'Registrar todas as operações de usuário (quem, quando, o quê) por no mínimo 5 anos.'),
     ];
-    createRequirement({ name: 'Vistoria prévia do veículo', sections: ['proposta'], ramos: [AU], description: 'Agendar vistoria do veículo antes da emissão quando o veículo não tiver seguro anterior ou estiver há mais de 30 dias sem cobertura.' });
-    createRequirement({ name: 'Declaração pessoal de saúde', sections: ['proposta'], ramos: [VI], description: 'Questionário de saúde obrigatório para capitais acima do limite de aceitação automática.' });
+    createRequirement({ name: 'Vistoria prévia do veículo', sections: ['proposta'], ramos: [AU], bloco: BL['Dados do item'], description: 'Agendar vistoria do veículo antes da emissão quando o veículo não tiver seguro anterior ou estiver há mais de 30 dias sem cobertura.' });
+    createRequirement({ name: 'Declaração pessoal de saúde', sections: ['proposta'], ramos: [VI], bloco: BL['Dados do risco'], description: 'Questionário de saúde obrigatório para capitais acima do limite de aceitação automática.' });
     const a = createProject({ name: 'Seguro Auto 2026', description: 'Especificação do novo fluxo de emissão do produto Auto.', ramos: [AU] });
     const b = createProject({ name: 'Residencial Digital', description: 'Jornada 100% digital para o produto Residencial.', ramos: [RE] });
     [[0, 'all'], [1, 'all'], [2, 'all'], [3, 'all'], [4, ['cotacao', 'proposta']], [5, 'all'], [7, 'all'], [9, 'all'], [11, 'all'], [12, 'all']]
       .forEach(([i, s]) => setAllocation(a.id, reqs[i].id, s === 'all' ? reqs[i].sections : s, { silent: true }));
     [[0, ['cotacao', 'proposta', 'apolice']], [1, 'all'], [2, 'all'], [3, ['cotacao']], [4, 'all'], [6, 'all'], [7, 'all'], [8, 'all'], [10, 'all'], [13, 'all']]
       .forEach(([i, s]) => setAllocation(b.id, reqs[i].id, s === 'all' ? reqs[i].sections : s, { silent: true }));
+    // Blocos de corretor, item e risco (alguns ainda em gap nos projetos)
+    const X = (name, sections, ramos, bloco, description) => createRequirement({ name, sections, ramos, bloco: BL[bloco], description });
+    const cor1 = X('Nome do corretor', ['cotacao', 'proposta', 'apolice', 'impressao'], [], 'Dados do corretor', 'Preenchido a partir do cadastro do corretor logado. Exibir na impressão da apólice.');
+    const cor2 = X('Código SUSEP do corretor', ['cotacao', 'proposta', 'apolice'], [], 'Dados do corretor', 'Validar o código SUSEP ativo na base de corretores antes de emitir.');
+    X('Percentual de comissão', ['cotacao', 'proposta'], [], 'Dados do corretor', 'Permitir ajuste da comissão dentro da faixa do produto, com reflexo no prêmio.');
+    const it1 = X('Placa e chassi do veículo', ['cotacao', 'proposta', 'apolice', 'impressao'], [AU], 'Dados do item', 'Placa no padrão Mercosul ou antigo; chassi com 17 caracteres. Consultar a base de veículos.');
+    const ri1 = X('CEP de pernoite', ['cotacao', 'proposta'], [AU], 'Dados do risco', 'CEP onde o veículo pernoita: entra no cálculo do fator de risco regional.');
+    const ri2 = X('Endereço do imóvel segurado', ['cotacao', 'proposta', 'apolice', 'impressao'], [RE], 'Dados do risco', 'Endereço completo com CEP, número e complemento. Validar pelo serviço de CEP.');
+    setAllocation(a.id, cor1.id, cor1.sections, { silent: true });
+    setAllocation(a.id, it1.id, it1.sections, { silent: true });
+    setAllocation(a.id, ri1.id, ['cotacao'], { silent: true });
+    setAllocation(b.id, cor1.id, ['cotacao', 'proposta'], { silent: true });
+    setAllocation(b.id, cor2.id, cor2.sections, { silent: true });
+    setAllocation(b.id, ri2.id, ri2.sections, { silent: true });
     persist();
   }
 
@@ -451,6 +554,7 @@
     exportData, importData, resetAll, seed,
     replaceData, useTeamStorage, setAuthor,
     getRamo, ramoOrder, appliesTo, scopeOf, outOfScope, createRamo, updateRamo, moveRamo, deleteRamo, ramoUsage, ramoNameTaken, RAMO_COLORS,
+    getBloco, blocoIndex, byBloco, blockMatrix, createBloco, updateBloco, moveBloco, deleteBloco, blocoUsage, blocoNameTaken, BLOCO_COLORS,
     get author() { return author; },
     get isTeamStorage() { return STORAGE_KEY === TEAM_CACHE_KEY; },
     TEAM_NAME_KEY,

@@ -54,6 +54,7 @@
     return {
       seq: +d.seq || 0,
       ramos: (Array.isArray(d.ramos) ? d.ramos : []).filter(okRamo),
+      blocos: (Array.isArray(d.blocos) ? d.blocos : []).filter(okRamo),
       requirements: (Array.isArray(d.requirements) ? d.requirements : []).filter(okReq),
       projects: (Array.isArray(d.projects) ? d.projects : []).filter(okProj).map(p => Object.assign({ allocations: [] }, p)),
     };
@@ -110,6 +111,9 @@
   const maxSeq = reqs => Math.max(0, ...reqs.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
 
   /* ----- Sincronização ----- */
+  // Listas ordenadas da configuração (a ordem também é sincronizada): chave da ordem guardada na base
+  const ORDERED = [['ramos', '__ordemRamos'], ['blocos', '__ordemBlocos']];
+
   async function sync() {
     if (!TEAM.h) return;
     if (TEAM.busy) { TEAM.again = true; return; }
@@ -118,40 +122,49 @@
       const f = await TEAM.h.getFile();
       let disk = TEAM.base, pulled = false;
       const S = Store.state;
-      let reqs = S.requirements, projs = S.projects, ramos = S.ramos, seq = S.seq;
+      let reqs = S.requirements, projs = S.projects, seq = S.seq;
+      const lists = { ramos: S.ramos, blocos: S.blocos };
       if (f.lastModified !== TEAM.seen) {
         const d = parse(await f.text(), TEAM.base.size > 0), conf = [];
-        const before = J([S.requirements, S.projects, S.ramos]);
+        const before = J([S.requirements, S.projects, S.ramos, S.blocos]);
         reqs = mergeList(S.requirements, d.requirements, TEAM.base, conf);
         projs = mergeList(S.projects, d.projects, TEAM.base, conf);
-        // A ordem dos ramos segue a do arquivo; os novos daqui vão para o fim
-        const mergedRamos = mergeList(S.ramos, d.ramos, TEAM.base, conf);
-        const pos = new Map(d.ramos.map((x, i) => [x.id, i]));
-        ramos = mergedRamos.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 1e6) - (pos.has(b.id) ? pos.get(b.id) : 1e6));
+        // Ramos e blocos: a ordem segue a do arquivo; os novos daqui vão para o fim
+        ORDERED.forEach(([k]) => {
+          const merged = mergeList(S[k], d[k], TEAM.base, conf);
+          const pos = new Map(d[k].map((x, i) => [x.id, i]));
+          lists[k] = merged.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 1e6) - (pos.has(b.id) ? pos.get(b.id) : 1e6));
+        });
         const fx = fixCodes(reqs, new Set(d.requirements.map(r => r.id)), Math.max(seq, d.seq, maxSeq(d.requirements)));
         seq = Math.max(fx.seq, maxSeq(reqs));
-        disk = toMap(d.requirements.concat(d.projects, d.ramos));
-        disk.set('__ordemRamos', J(d.ramos.map(x => x.id)));
+        disk = toMap(d.requirements.concat(d.projects, d.ramos, d.blocos));
+        ORDERED.forEach(([k, key]) => disk.set(key, J(d[k].map(x => x.id))));
         TEAM.seen = f.lastModified;
-        pulled = J([reqs, projs, ramos]) !== before;
-        if (pulled || seq !== S.seq) { TEAM.applying = true; Store.replaceData({ version: 1, seq, ramos, requirements: reqs, projects: projs }, 'remote'); TEAM.applying = false; }
+        pulled = J([reqs, projs, lists.ramos, lists.blocos]) !== before;
+        if (pulled || seq !== S.seq) { TEAM.applying = true; Store.replaceData({ version: 1, seq, ramos: lists.ramos, blocos: lists.blocos, requirements: reqs, projects: projs }, 'remote'); TEAM.applying = false; }
         if (conf.length) emit('conflict', conf);
         if (fx.renamed.length) emit('renamed', fx.renamed);
       }
-      const all = Store.state.requirements.concat(Store.state.projects, Store.state.ramos);
-      const ordem = J(Store.state.ramos.map(x => x.id));
+      const N = Store.state;
+      const all = N.requirements.concat(N.projects, N.ramos, N.blocos);
       // Só grava se houver algo meu que o arquivo ainda não tem — senão os computadores ficariam regravando um depois do outro
-      const diskSemOrdem = new Map(disk); const ordemNoArquivo = diskSemOrdem.get('__ordemRamos'); diskSemOrdem.delete('__ordemRamos');
-      if ((differs(all, diskSemOrdem) || (ordemNoArquivo !== undefined && ordemNoArquivo !== ordem) || (ordemNoArquivo === undefined && Store.state.ramos.length)) && TEAM.ok) {
+      const diskItens = new Map(disk);
+      let ordemMudou = false;
+      ORDERED.forEach(([k, key]) => {
+        const noArquivo = diskItens.get(key); diskItens.delete(key);
+        const minha = J(N[k].map(x => x.id));
+        if (noArquivo !== undefined ? noArquivo !== minha : N[k].length > 0) ordemMudou = true;
+      });
+      if ((differs(all, diskItens) || ordemMudou) && TEAM.ok) {
         const w = await TEAM.h.createWritable();
         await w.write(JSON.stringify({
           app: APP_ID, versao: 1, salvoEm: new Date().toISOString(), salvoPor: Store.author || undefined,
-          seq: Store.state.seq, ramos: Store.state.ramos, requirements: Store.state.requirements, projects: Store.state.projects,
+          seq: N.seq, ramos: N.ramos, blocos: N.blocos, requirements: N.requirements, projects: N.projects,
         }, null, 1));
         await w.close();
         TEAM.seen = (await TEAM.h.getFile()).lastModified;
         disk = toMap(all);
-        disk.set('__ordemRamos', ordem);
+        ORDERED.forEach(([k, key]) => disk.set(key, J(N[k].map(x => x.id))));
       }
       TEAM.base = disk;
       TEAM.err = '';

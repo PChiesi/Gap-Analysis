@@ -8,10 +8,10 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 | Tela | Rota | O que faz |
 |---|---|---|
 | **Projetos** | `#/` | Lista todos os projetos com cobertura (%), gap e cobertura por seção. Criar, editar, duplicar e excluir. |
-| **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais seções cada um se aplica. Visão **Lista** (abas *Gap*, *Alocados*, *Todos*) ou **Árvore** (projeto no topo, uma coluna por seção, requisitos descendo em caixas; gap tracejado). Cada projeto tem seu **ramo**: gap e cobertura consideram os requisitos desse ramo e os gerais. **Editar em lote** (tecla `E`): matriz requisito × seção para marcar o que entra e o que sai, com prévia das mudanças e “desfazer”. |
+| **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais seções cada um se aplica. Visão **Lista** (abas *Gap*, *Alocados*, *Todos*; agrupada por bloco), **Árvore** (projeto no topo → seções → **blocos** com progresso, que se abrem até os requisitos; gap tracejado) ou **Blocos** (mapa bloco × seção com o que falta em cada um). Cada projeto tem seu **ramo**: gap e cobertura consideram os requisitos desse ramo e os gerais. **Editar em lote** (tecla `E`): matriz requisito × seção para marcar o que entra e o que sai, com prévia das mudanças e “desfazer”. |
 | **Biblioteca de requisitos** | `#/requisitos` | Todos os requisitos, organizados por seção (Cotação, Proposta, Apólice, Endosso, Renovação, Impressão, Outros). Busca, filtro “sem projeto” e ordenação. |
 | **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. A descrição tem **editor com formatação** (veja abaixo). |
-| **Configurações** | `#/configuracoes` | Lista de **ramos** da ferramenta (vale para todos os projetos): adicionar, renomear, reordenar, mudar a cor e excluir. |
+| **Configurações** | `#/configuracoes` | Listas da ferramenta (valem para todos os projetos): **blocos** e **ramos** — adicionar, renomear, reordenar, mudar a cor e excluir. |
 | **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, seções divergentes, filtro por seção, alocação rápida e exportação CSV. |
 
 ## Trabalho em equipe (SharePoint)
@@ -58,6 +58,27 @@ formatação e **tela cheia**.
 - O conteúdo é guardado como HTML limpo (lista fechada de tags). Descrições antigas em texto simples são
   convertidas na hora, sem contar como alteração. Busca, resumos e o diff do histórico usam o texto;
   mudanças só de formatação aparecem no histórico como "somente a formatação foi alterada".
+
+## Blocos
+
+A hierarquia é **Seção (tela) → Bloco → Requisito**. Bloco é o assunto dentro da tela e se repete entre as telas:
+*Dados do segurado*, *Dados do corretor*, *Dados do risco*, *Dados do item*, *Coberturas*, *Prêmio e pagamento*…
+
+- A lista de blocos fica em **Configurações** (com sugestões de seguros); a ordem da lista é a ordem de exibição.
+- Cada requisito fica amarrado a **um** bloco ("Nome do corretor" → *Dados do corretor*). As seções do requisito
+  dizem em quais telas o bloco aparece. Dá para criar um bloco na hora, no próprio cadastro.
+- **Projeto**:
+  - **Árvore**: seções → blocos (fechados por padrão, com "2/3 · faltam 1" e barra de progresso) → requisitos.
+    Clique no bloco para abrir; "Abrir tudo"/"Fechar blocos"; a busca abre os blocos com resultado.
+  - **Blocos**: mapa bloco × seção, cada célula com alocados/total colorida pela cobertura. Clique numa célula
+    (ou no bloco) para abrir a lista já filtrada. O resumo mostra "X/Y blocos completos".
+  - **Lista** e **Editar em lote**: agrupadas por bloco; o cabeçalho do bloco seleciona/marca o bloco inteiro.
+- **Biblioteca** e **comparação**: filtro por bloco ("Sem bloco" para os sem amarração); a biblioteca agrupa por bloco
+  (com "Novo neste bloco").
+- Regra de nome: o mesmo nome no mesmo tipo só é bloqueado **dentro do mesmo bloco** — "Nome" em *Dados do segurado*
+  e "Nome" em *Dados do corretor* são requisitos diferentes.
+- Excluir um bloco deixa os requisitos "Sem bloco" (nada é apagado; o histórico registra). Os blocos também são
+  compartilhados pelo arquivo da equipe.
 
 ## Ramos
 

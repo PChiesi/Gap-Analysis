@@ -15,9 +15,9 @@
   /* Estado de interface (filtros, abas) mantido entre navegações */
   const vs = {
     projects: { q: '', sort: 'recent' },
-    lib: { section: '', q: '', usage: 'all', ramo: '', sortKey: 'code', sortDir: 1 },
+    lib: { section: '', q: '', usage: 'all', ramo: '', bloco: '', group: true, sortKey: 'code', sortDir: 1 },
     proj: {},   // por id de projeto: { tab, section, q, sel:Set }
-    cmp: { a: '', b: '', section: '', ramo: '', group: 'both', q: '' },
+    cmp: { a: '', b: '', section: '', ramo: '', bloco: '', group: 'both', q: '' },
     hist: 'all',
   };
 
@@ -149,12 +149,37 @@
       const on = (value || '') === v;
       return `<button type="button" class="fchip ${cls} ${on ? 'on' : ''} ${count === 0 && !on ? 'zero' : ''}" ${color ? `style="--c:${color}"` : ''}
           data-f="${key}" data-v="${v}" role="radio" aria-checked="${on}" title="${on && v ? 'Clique para remover este filtro' : 'Filtrar por ' + esc(name)}">
-        ${cls.includes('is-ramo') ? icon('tag', 'fic') : color ? '<span class="fdot"></span>' : ''}<span>${esc(name)}</span>${count !== undefined ? `<span class="fcount">${count}</span>` : ''}${on && v ? `<span class="fx">${icon('x')}</span>` : ''}</button>`;
+        ${cls.includes('is-ramo') ? icon('tag', 'fic') : cls.includes('is-bloco') ? icon('box', 'fic') : color ? '<span class="fdot"></span>' : ''}<span>${esc(name)}</span>${count !== undefined ? `<span class="fcount">${count}</span>` : ''}${on && v ? `<span class="fx">${icon('x')}</span>` : ''}</button>`;
     };
     return `<div class="fbar ${value ? 'active' : ''}" role="radiogroup" aria-label="Filtrar por ${esc(label)}">
       <span class="fbar-label">${icon(iconName)}${esc(label)}${hint ? `<span class="fbar-hint">${hint}</span>` : ''}</span>
       <div class="fbar-chips">${chip('', all, total)}${options.map(o => chip(o.id, o.name, o.count, o.color, o.cls)).join('')}</div>
     </div>`;
+  }
+  // Blocos: filtro ('__sem' = requisitos sem bloco), opções de chip e seletor único do cadastro
+  const blocoFilterOk = (r, f) => !f || (f === '__sem' ? !r.bloco : r.bloco === f);
+  const blocoOptions = countFn => Store.state.blocos.map(x => ({ id: x.id, name: x.name, color: x.color, cls: 'is-bloco', count: countFn ? countFn(x.id) : undefined }))
+    .concat([{ id: '__sem', name: 'Sem bloco', cls: 'is-bloco is-sem', count: countFn ? countFn('__sem') : undefined }]);
+  const blocoName = id => Store.getBloco(id)?.name || 'Sem bloco';
+  const blocoColor = id => Store.getBloco(id)?.color || 'var(--ink-400)';
+  /** Linha de cabeçalho de grupo (por bloco) para tabelas. extra = HTML à direita. */
+  const blocoHeaderRow = (blocoId, colspan, label, extra = '', lead = '') => `<tr class="grp-row" style="--c:${blocoColor(blocoId)}"><td colspan="${colspan}">
+      <div class="grp-in">${lead}<span class="grp-name">${icon('box')}${esc(blocoName(blocoId))}</span><span class="grp-count">${label}</span><span class="grow"></span>${extra}</div></td></tr>`;
+  function blocoPicker(selected) {
+    const blocos = Store.state.blocos;
+    const chip = (id, name, color, cls = '') => `<button type="button" class="chip chip-bloco ${cls} ${(selected || '') === id ? 'on' : ''}" ${color ? `style="--c:${color}"` : ''} data-bloco-pick="${id}" aria-pressed="${(selected || '') === id}">
+        ${icon('box', 'ramo-ic')}${esc(name)}${icon('check', 'check')}</button>`;
+    return `<div class="row row-wrap gap-2" role="radiogroup" aria-label="Bloco do requisito">
+      ${blocos.map(b => chip(b.id, b.name, b.color)).join('')}
+      ${chip('', 'Sem bloco', '', 'is-sem')}
+      <button type="button" class="chip chip-new" data-bloco-new>${icon('plus')}Novo bloco</button>
+    </div>
+    <div class="bloco-new hidden" data-bloco-form>
+      <input class="input" maxlength="80" placeholder="Nome do novo bloco — ex.: Dados do corretor" data-bloco-name>
+      <button class="btn btn-sm btn-primary" type="button" data-bloco-create>${icon('plus')}Criar e usar</button>
+      <button class="btn btn-sm btn-ghost" type="button" data-bloco-cancel>Cancelar</button>
+      <span class="field-error hidden" data-bloco-err></span>
+    </div>`; // (não é <form>: fica dentro do formulário do requisito, e forms não podem ser aninhados)
   }
   const sectionOptions = countFn => S.map(x => ({ id: x.id, name: x.name, color: x.color, count: countFn ? countFn(x.id) : undefined }));
   const ramoOptions = countFn => Store.state.ramos.map(x => ({ id: x.id, name: x.name, color: x.color, cls: 'is-ramo', count: countFn ? countFn(x.id) : undefined }))
@@ -233,14 +258,14 @@
   }
 
   function exportProjectCsv(p) {
-    const rows = [['Código', 'Requisito', 'Ramo', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
+    const rows = [['Código', 'Requisito', 'Bloco', 'Ramo', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
     const inScope = new Set(Store.scopeOf(p).map(r => r.id));
-    Store.state.requirements.forEach(r => {
+    Store.state.requirements.slice().sort(Store.byBloco).forEach(r => {
       const a = Store.allocOf(p, r.id);
       if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, ramoNames(r.ramos) || 'Todos (geral)', secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, blocoName(r.bloco), ramoNames(r.ramos) || 'Todos (geral)', secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -300,7 +325,7 @@
     const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     // A lista filtrada é calculada só quando o filtro muda: marcar/desmarcar não faz a linha "sumir" debaixo do mouse
     let rowSet = [];
-    const refilter = () => { rowSet = reqs.filter(r => (f.outros || inScope.has(r.id) || orig.get(r.id).length || draft.get(r.id).length) && matches(r, f.q) && (f.show === 'all' || (f.show === 'in' ? draft.get(r.id).length : !draft.get(r.id).length))); };
+    const refilter = () => { rowSet = reqs.slice().sort(Store.state.blocos.length ? Store.byBloco : () => 0).filter(r => (f.outros || inScope.has(r.id) || orig.get(r.id).length || draft.get(r.id).length) && matches(r, f.q) && (f.show === 'all' || (f.show === 'in' ? draft.get(r.id).length : !draft.get(r.id).length))); };
     const visible = () => rowSet;
     refilter();
     const diff = () => {
@@ -352,10 +377,18 @@
                 <span class="bm-box ${colState[i].n && colState[i].on === colState[i].n ? 'on' : colState[i].on ? 'part' : ''}"></span><span>${esc(s.name)}</span></button></th>`).join('')}
             </tr></thead>
             <tbody>${rows.length ? rows.map((r, idx) => {
+              // Cabeçalho do bloco: marca/desmarca o bloco inteiro
+              let head = '';
+              if (Store.state.blocos.length && (idx === 0 || (rows[idx - 1].bloco || null) !== (r.bloco || null))) {
+                const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
+                const full = inB.filter(x => draft.get(x.id).length === x.sections.length).length, any = inB.filter(x => draft.get(x.id).length).length;
+                head = blocoHeaderRow(r.bloco, 3 + S.length, `${any} de ${UI.plural(inB.length, 'requisito', 'requisitos')} no projeto`, '',
+                  `<button class="bm-box ${full === inB.length ? 'on' : any ? 'part' : ''}" data-bmblock="${r.bloco || '__sem'}" title="Marcar/desmarcar o bloco inteiro" aria-label="Marcar ou desmarcar o bloco ${esc(blocoName(r.bloco))}"></button>`);
+              }
               const d = draft.get(r.id), o = orig.get(r.id);
               const st = !same(o, d) ? (!o.length ? 'enter' : !d.length ? 'leave' : 'chg') : '';
               const rowOn = d.length === r.sections.length ? 'on' : d.length ? 'part' : '';
-              return `<tr class="bm-row ${st}" data-rid="${r.id}" data-idx="${idx}">
+              return head + `<tr class="bm-row ${st}" data-rid="${r.id}" data-idx="${idx}">
                 <td class="bm-chk"><span class="bm-box ${rowOn}" role="checkbox" aria-checked="${rowOn === 'on' ? 'true' : rowOn ? 'mixed' : 'false'}"></span></td>
                 <td class="mono subtle nowrap">${esc(r.code)}</td>
                 <td class="bm-name"><span class="strong">${esc(r.name)}</span>${st ? `<span class="bm-tag ${st}">${st === 'enter' ? 'entra' : st === 'leave' ? 'sai' : 'seções'}</span>` : ''}</td>
@@ -383,6 +416,14 @@
         el.addEventListener('click', e => { if (e.target.closest('.modal-head [data-close]')) { e.stopImmediatePropagation(); confirmClose(); } }, true);
 
         el.addEventListener('click', e => {
+          const blk = e.target.closest('[data-bmblock]');
+          if (blk) {
+            const bid = blk.dataset.bmblock === '__sem' ? null : blk.dataset.bmblock;
+            const inB = visible().filter(x => (x.bloco || null) === bid);
+            const allFull = inB.every(x => draft.get(x.id).length === x.sections.length);
+            inB.forEach(x => setRow(x, !allFull));
+            paint(); return;
+          }
           const t = e.target.closest('[data-cell],[data-col],[data-bm],[data-show],tr.bm-row');
           if (!t) return;
           if (t.dataset.cell) {
@@ -541,7 +582,9 @@
   function ProjectView(id) {
     const p = Store.getProject(id);
     if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
-    const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', q: '', sel: new Set(), view: 'list', showGap: true, collapsed: new Set() };
+    const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', bloco: '', q: '', sel: new Set(), view: 'list', showGap: true, collapsed: new Set(), openBlocks: new Set(), group: true };
+    const hasBlocos = () => Store.state.blocos.length > 0;
+    if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
     if (!Store.state.requirements.length) st.tab = 'all';
 
     const html = `
@@ -566,15 +609,18 @@
         <div class="segmented" role="tablist" aria-label="Modo de visualização">
           <button data-view="list" class="${st.view === 'list' ? 'active' : ''}" role="tab">${icon('list')}Lista</button>
           <button data-view="tree" class="${st.view === 'tree' ? 'active' : ''}" role="tab">${icon('tree')}Árvore</button>
+          <button data-view="blocks" class="${st.view === 'blocks' ? 'active' : ''}" role="tab">${icon('grid')}Blocos</button>
         </div>
         <span class="subtle small" id="pj-view-hint"></span>
       </div>
       <div id="pj-tree" class="mt-4"></div>
+      <div id="pj-matrix" class="mt-4"></div>
       <div class="card mt-4" id="pj-listcard">
         <div class="tabs" id="pj-tabs" role="tablist" style="padding:0 var(--sp-4)"></div>
         <div class="filters">
-          <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}</div>
+          <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span></div>
           <div id="pj-fsec"></div>
+          <div id="pj-fbloco"></div>
         </div>
         <div id="pj-bulk"></div>
         <div id="pj-list"></div>
@@ -586,7 +632,7 @@
 
     function rowsFor(tab) {
       const sc = scopeIds();
-      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && matches(r, st.q));
+      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && matches(r, st.q));
       const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
       if (tab === 'alloc') return reqs.filter(isIn);
       if (tab === 'gap') return reqs.filter(r => !isIn(r) && sc.has(r.id));
@@ -606,6 +652,7 @@
                 <span class="badge badge-success">${icon('check')}${c.allocated} alocados</span>
                 <span class="badge badge-warning">${icon('gap')}${c.missing} em gap</span>
                 <span class="badge" data-tip="Pares requisito × seção cobertos">${c.pairsDone}/${c.pairsTotal} itens por seção</span>
+                ${hasBlocos() ? (() => { const bm = Store.blockMatrix(p); return `<button class="badge badge-bloco-sum" data-view="blocks" data-tip="Ver o mapa de blocos">${icon('box')}${bm.complete}/${bm.blocks} blocos completos</button>`; })() : ''}
                 ${c.outOfScope ? `<span class="badge badge-info" data-tip="Alocados, mas de outro ramo: não entram na cobertura">${icon('tag')}${c.outOfScope} de outro ramo</span>` : ''}
               </div>
             </div>
@@ -629,6 +676,13 @@
       const keep = st.section;
       const count = sid => { st.section = sid; const n = rowsFor(st.tab).length; st.section = keep; return n; };
       box.innerHTML = filterBar({ key: 'psec', label: 'Seção', total: count(''), options: sectionOptions(count), value: st.section, hint: 'ou clique numa seção no resumo acima' });
+      const bb = $('#pj-fbloco', root), gb = $('#pj-group', root);
+      if (hasBlocos()) {
+        const keepB = st.bloco;
+        const countB = bid => { st.bloco = bid; const n = rowsFor(st.tab).length; st.bloco = keepB; return n; };
+        bb.innerHTML = filterBar({ key: 'pbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: countB(''), options: blocoOptions(countB), value: st.bloco });
+        gb.innerHTML = `<label class="toggle"><input type="checkbox" data-pgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Agrupar por bloco</label>`;
+      } else { bb.innerHTML = ''; gb.innerHTML = ''; }
     }
 
     function paintTabs(root) {
@@ -654,22 +708,33 @@
         box.innerHTML = emptyState({ iconName: msg[0], title: msg[1], text: msg[2] });
         paintBulk(root); return;
       }
+      const grouped = hasBlocos() && st.group;
+      if (grouped) rows.sort(Store.byBloco);
       const allSel = rows.every(r => st.sel.has(r.id));
+      // Cabeçalho do bloco: seleciona o bloco inteiro (para alocar/remover em lote) e mostra o progresso
+      const groupHead = (r, i) => {
+        if (!grouped || (i > 0 && (rows[i - 1].bloco || null) === (r.bloco || null))) return '';
+        const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
+        const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
+        return blocoHeaderRow(r.bloco, 6, `${al} de ${UI.plural(inB.length, 'requisito', 'requisitos')} alocados`,
+          `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
+          `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
+      };
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
         <thead><tr>
           <th class="w-check"><input type="checkbox" class="cb" data-all ${allSel ? 'checked' : ''} aria-label="Selecionar todos"></th>
           <th>Código</th><th>Requisito</th><th>Seções neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a seção">${icon('info')}</span></th><th>Status</th><th></th>
         </tr></thead>
-        <tbody>${rows.map(r => {
+        <tbody>${rows.map((r, ri) => {
           const a = Store.allocOf(p, r.id);
           const al = a ? a.sections : [];
           const fora = !Store.appliesTo(r, p.ramos);
           const status = fora ? `<span class="badge badge-info" data-tip="O requisito é de ${esc(ramoNames(r.ramos))}; o projeto é de ${esc(ramoNames(p.ramos))}">${icon('tag')}Outro ramo</span>`
             : !a ? '<span class="badge">Não alocado</span>' : al.length === r.sections.length ? '<span class="badge badge-success">Completo</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} seções">Parcial</span>`;
-          return `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''}">
+          return groupHead(r, ri) + `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''}">
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>
-            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${r.ramos.length ? ` <span class="req-ramos">${UI.ramoBadges(r.ramos, '')}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
+            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${r.ramos.length ? ` <span class="req-ramos">${UI.ramoBadges(r.ramos, '')}</span>` : ''}${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
             <td><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
@@ -703,6 +768,26 @@
       const q = st.q;
       const allocIn = (r, sid) => { const a = Store.allocOf(p, r.id); return !!a && a.sections.includes(sid); };
 
+      // Blocos dentro de cada seção: fechados por padrão (visão macro); a busca abre os que têm resultado
+      const blockKey = (sid, bid) => sid + '|' + (bid || '__sem');
+      const blockCard = (sid, bid, all, shown) => {
+        const done = all.filter(r => allocIn(r, sid)).length, total = all.length, missing = total - done;
+        const hasMatch = q && shown.some(([r]) => matches(r, q));
+        const open = st.openBlocks.has(blockKey(sid, bid)) || hasMatch;
+        return `<div class="tn-bloco ${open ? 'open' : ''} ${!missing ? 'complete' : ''} ${q && !hasMatch ? 'dim' : ''}" style="--b:${blocoColor(bid)}">
+          <button class="tnb-head" data-tblock="${blockKey(sid, bid)}" aria-expanded="${open}" title="${open ? 'Fechar' : 'Abrir'} o bloco ${esc(blocoName(bid))}">
+            <span class="tnb-top"><span class="tnb-name">${icon('box')}<span>${esc(blocoName(bid))}</span></span>${icon('chevronDown', 'tnb-chev')}</span>
+            <span class="tnb-meta"><span class="tnb-num"><b>${done}</b>/${total}</span>${missing ? `<span class="tnb-gap">faltam ${missing}</span>` : `<span class="tnb-ok">${icon('check')}completo</span>`}</span>
+            <span class="progress tnb-bar"><span style="width:${total ? done / total * 100 : 0}%"></span></span>
+          </button>
+          ${open ? `<div class="tnb-body">${shown.length ? shown.map(([r, on]) => reqBox(r, sid, on)).join('') : `<div class="tg-empty">${missing ? `${UI.plural(missing, 'requisito', 'requisitos')} em gap — ative “Mostrar gap”` : 'Nada a mostrar'}</div>`}</div>` : ''}
+        </div>`;
+      };
+      const groupByBloco = (sid, lib, items) => {
+        const ids = [...new Set(lib.map(r => r.bloco || null))].sort((a, b) => Store.blocoIndex(a) - Store.blocoIndex(b));
+        return ids.map(bid => blockCard(sid, bid, lib.filter(r => (r.bloco || null) === bid), items.filter(([r]) => (r.bloco || null) === bid))).join('');
+      };
+
       const reqBox = (r, sid, on) => {
         const a = Store.allocOf(p, r.id);
         const others = (a ? a.sections : []).filter(x => x !== sid);
@@ -721,12 +806,13 @@
             ${searchBox('pj-tq', st.q, 'Destacar requisito…')}
             <div class="row gap-2 row-wrap">
               <label class="toggle"><input type="checkbox" id="pj-showgap" ${st.showGap ? 'checked' : ''}><span class="toggle-ui"></span>Mostrar gap</label>
-              <button class="btn btn-sm btn-ghost" data-tcollapse="all">Recolher tudo</button>
-              <button class="btn btn-sm btn-ghost" data-tcollapse="none">Expandir tudo</button>
+              <button class="btn btn-sm btn-ghost" data-tcollapse="all">${icon('box')}${hasBlocos() ? 'Fechar blocos' : 'Recolher tudo'}</button>
+              <button class="btn btn-sm btn-ghost" data-tcollapse="none">${hasBlocos() ? 'Abrir tudo' : 'Expandir tudo'}</button>
             </div>
           </div>
           <div class="tree-filter">${filterBar({ key: 'tsec', label: 'Seção', total: undefined, options: sectionOptions(), value: st.section, all: 'Todas as seções', hint: 'mostra só o ramo da árvore escolhido' })}</div>
           <div class="tree-legend">
+            ${hasBlocos() ? `<span><i class="lg-bloco"></i>Bloco (clique para abrir)</span>` : ''}
             <span><i class="lg-box on"></i>Alocado</span>
             ${st.showGap ? '<span><i class="lg-box gap"></i>Gap (na biblioteca, fora do projeto)</span>' : ''}
             <span class="subtle">Passe o mouse sobre um requisito para ver onde mais ele aparece</span>
@@ -756,6 +842,7 @@
                     <div class="tn-group ${col ? 'collapsed' : ''}">
                       ${!lib.length ? '<div class="tg-empty">Nenhum requisito desta seção na biblioteca</div>'
                         : col ? `<button class="tg-more" data-tsec="${s.id}">${UI.plural(items.length, 'requisito oculto', 'requisitos ocultos')} — expandir</button>`
+                          : hasBlocos() ? groupByBloco(s.id, lib, items)
                           : items.length ? items.map(([r, on]) => reqBox(r, s.id, on)).join('')
                             : `<div class="tg-empty">Nenhum requisito alocado nesta seção${gap.length ? ` — ative “Mostrar gap” para ver os ${gap.length} disponíveis` : ''}</div>`}
                     </div>
@@ -769,6 +856,7 @@
       const tq = $('#pj-tq', box);
       tq.addEventListener('input', UI.debounce(() => {
         st.q = tq.value;
+        if (hasBlocos()) { const pos = tq.selectionStart; paintTree(root); const nq = $('#pj-tq', root); nq.focus(); nq.setSelectionRange(pos, pos); const lq0 = $('#pj-q', root); if (lq0) lq0.value = st.q; return; }
         $$('.tn-req', box).forEach(el => { const r = Store.getReq(el.dataset.trid); const m = matches(r, st.q); el.classList.toggle('dim', !!st.q && !m); el.classList.toggle('match', !!st.q && m); });
         const lq = $('#pj-q', root); if (lq) lq.value = st.q;
       }, 100));
@@ -803,13 +891,55 @@
       svg.innerHTML = out;
     }
 
+    /* ----- Mapa de blocos: bloco × seção, o que falta em cada um ----- */
+    function paintMatrix(root) {
+      const box = $('#pj-matrix', root);
+      if (!hasBlocos()) {
+        box.innerHTML = `<div class="card">${emptyState({ iconName: 'box', title: 'Nenhum bloco cadastrado', text: 'Blocos agrupam os requisitos por assunto — Dados do segurado, Dados do corretor, Coberturas… Cadastre a lista em Configurações e amarre cada requisito ao seu bloco.', actions: `<a class="btn btn-primary" href="#/configuracoes">${icon('settings')}Cadastrar blocos</a>` })}</div>`;
+        return;
+      }
+      const m = Store.blockMatrix(p);
+      if (!m.rows.length) { box.innerHTML = `<div class="card">${emptyState({ iconName: 'box', title: 'Nada no escopo deste projeto', text: 'Não há requisitos da biblioteca para o ramo deste projeto.' })}</div>`; return; }
+      const tone = (d, t) => !t ? '' : d === t ? 'full' : d === 0 ? 'none' : 'part';
+      const cell = (row, sec) => {
+        const c = row.cells[sec.id];
+        if (!c) return `<td class="mx-cell na"><span>·</span></td>`;
+        return `<td class="mx-cell"><button class="mx-btn ${tone(c.done, c.total)}" style="--p:${c.done / c.total}" data-mcell="${row.bloco ? row.bloco.id : '__sem'}|${sec.id}"
+            title="${esc(blocoName(row.bloco && row.bloco.id))} · ${esc(sec.name)}: ${c.done} de ${c.total} alocados — clique para ver na lista">
+          <span class="mx-num">${c.done}<span>/${c.total}</span></span>${c.done < c.total ? `<span class="mx-miss">faltam ${c.total - c.done}</span>` : `<span class="mx-ok">${icon('check')}</span>`}</button></td>`;
+      };
+      const tot = sec => m.rows.reduce((a, r) => { const c = r.cells[sec.id]; if (c) { a.d += c.done; a.t += c.total; } return a; }, { d: 0, t: 0 });
+      const all = m.rows.reduce((a, r) => ({ d: a.d + r.done, t: a.t + r.total }), { d: 0, t: 0 });
+      box.innerHTML = `<div class="card mx-card">
+        <div class="mx-head">
+          <div><h3>${icon('box')} Mapa de blocos</h3><p class="subtle small">Cada célula mostra quantos requisitos do bloco estão alocados naquela seção. Clique numa célula ou num bloco para ver os requisitos na lista.</p></div>
+          <div class="mx-legend"><span><i class="mx-sw full"></i>Completo</span><span><i class="mx-sw part"></i>Parcial</span><span><i class="mx-sw none"></i>Nada alocado</span><span><i class="mx-sw na"></i>Não se aplica</span></div>
+        </div>
+        <div class="table-wrap"><table class="mx-table">
+          <thead><tr><th class="mx-bl">Bloco <span class="subtle">· ${m.complete} de ${m.blocks} completos</span></th>
+            ${m.sections.map(sec => `<th style="--c:${sec.color}"><span class="mx-sec"><span class="dot"></span>${esc(sec.name)}</span></th>`).join('')}<th class="mx-tot">Total</th></tr></thead>
+          <tbody>${m.rows.map(row => `<tr class="${row.complete ? 'complete' : ''}">
+            <th class="mx-bl"><button class="mx-row" data-mrow="${row.bloco ? row.bloco.id : '__sem'}" style="--c:${blocoColor(row.bloco && row.bloco.id)}" title="Ver os requisitos do bloco na lista">
+              <span class="mx-row-name">${icon('box')}${esc(blocoName(row.bloco && row.bloco.id))}</span>
+              <span class="mx-row-sub">${UI.plural(row.reqs.length, 'requisito', 'requisitos')}${row.total - row.done ? ` · <b class="gap-txt">faltam ${row.total - row.done}</b>` : ' · <b class="ok-txt">completo</b>'}</span></button></th>
+            ${m.sections.map(sec => cell(row, sec)).join('')}
+            <td class="mx-tot"><span class="mx-num">${row.done}<span>/${row.total}</span></span><div class="progress"><span style="width:${row.total ? row.done / row.total * 100 : 0}%;--c:${blocoColor(row.bloco && row.bloco.id)}"></span></div></td>
+          </tr>`).join('')}</tbody>
+          <tfoot><tr><th class="mx-bl">Total por seção</th>${m.sections.map(sec => { const x = tot(sec); return `<td class="mx-tot"><span class="mx-num">${x.d}<span>/${x.t}</span></span></td>`; }).join('')}
+            <td class="mx-tot"><span class="mx-num">${all.d}<span>/${all.t}</span></span></td></tr></tfoot>
+        </table></div></div>`;
+    }
+
     function paintViewMode(root) {
-      const tree = st.view === 'tree';
-      $('#pj-listcard', root).classList.toggle('hidden', tree);
-      $('#pj-tree', root).classList.toggle('hidden', !tree);
-      $$('[data-view]', root).forEach(b => b.classList.toggle('active', b.dataset.view === st.view));
-      $('#pj-view-hint', root).textContent = tree ? 'Projeto → seções → requisitos. Clique numa caixa para abrir o requisito.' : '';
-      if (tree) paintTree(root);
+      const v = st.view;
+      $('#pj-listcard', root).classList.toggle('hidden', v !== 'list');
+      $('#pj-tree', root).classList.toggle('hidden', v !== 'tree');
+      $('#pj-matrix', root).classList.toggle('hidden', v !== 'blocks');
+      $$('.view-bar [data-view]', root).forEach(b => b.classList.toggle('active', b.dataset.view === v));
+      $('#pj-view-hint', root).textContent = v === 'tree' ? (hasBlocos() ? 'Projeto → seções → blocos → requisitos. Clique num bloco para abrir.' : 'Projeto → seções → requisitos. Clique numa caixa para abrir o requisito.')
+        : v === 'blocks' ? 'O que falta em cada bloco, por seção.' : '';
+      if (v === 'tree') paintTree(root);
+      if (v === 'blocks') paintMatrix(root);
     }
 
     const refresh = root => { paintSummary(root); paintTabs(root); paintList(root); paintViewMode(root); };
@@ -829,14 +959,31 @@
 
         // Visão em ramos: alternância, recolher/expandir, alocar pela caixa, destaque do mesmo requisito
         root.addEventListener('click', e => {
-          const fc = e.target.closest('[data-f="psec"],[data-f="tsec"]');
-          if (fc) { st.section = fchipValue(fc, st.section); refresh(root); return; }
-          const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tact],[data-tall-sec],.tn-req');
+          const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"]');
+          if (fc) { if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
+          const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tblock],[data-tact],[data-tall-sec],[data-mcell],[data-mrow],.tn-req');
           if (!t) return;
           if (t.dataset.view) { st.view = t.dataset.view; if (st.view === 'list') { paintTabs(root); paintList(root); $('#pj-q', root).value = st.q; } paintViewMode(root); return; }
           if ('tallSec' in t.dataset) { st.section = ''; sec.value = ''; refresh(root); return; }
           if (t.dataset.tsec) { const sid = t.dataset.tsec; st.collapsed.has(sid) ? st.collapsed.delete(sid) : st.collapsed.add(sid); paintTree(root); return; }
-          if (t.dataset.tcollapse) { st.collapsed = new Set(t.dataset.tcollapse === 'all' ? S.map(s => s.id) : []); paintTree(root); return; }
+          if (t.dataset.tcollapse) {
+            const fechar = t.dataset.tcollapse === 'all';
+            if (hasBlocos()) {
+              st.openBlocks = new Set();
+              if (!fechar) { st.collapsed = new Set(); Store.scopeOf(p).concat(Store.outOfScope(p)).forEach(r => r.sections.forEach(sid => st.openBlocks.add(sid + '|' + (r.bloco || '__sem')))); }
+            } else st.collapsed = new Set(fechar ? S.map(s => s.id) : []);
+            paintTree(root); return;
+          }
+          if (t.dataset.mcell || t.dataset.mrow) {
+            const [bid, sid] = (t.dataset.mcell || t.dataset.mrow + '|').split('|');
+            st.bloco = bid; st.section = sid || ''; st.view = 'list'; st.sel.clear();
+            const rowsGap = rowsFor('gap').length; st.tab = rowsGap ? 'gap' : 'alloc';
+            refresh(root); $('#pj-q', root).value = st.q;
+            $('#pj-listcard', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
+            UI.toast(`Mostrando ${blocoName(bid === '__sem' ? null : bid)}${sid ? ' em ' + Store.SECTION_MAP[sid].name : ''}`, 'info');
+            return;
+          }
+          if (t.dataset.tblock) { const k = t.dataset.tblock; st.openBlocks.has(k) ? st.openBlocks.delete(k) : st.openBlocks.add(k); paintTree(root); return; }
           if (t.dataset.tact) {
             e.stopPropagation();
             const el = t.closest('.tn-req'), rid = el.dataset.trid, sid = el.dataset.tsid, r = Store.getReq(rid);
@@ -860,6 +1007,12 @@
         root.addEventListener('mouseleave', () => { const tree = $('#pj-treeview', root); if (tree) { tree.classList.remove('hovering'); $$('.tn-req.hl', tree).forEach(x => x.classList.remove('hl')); } });
 
         root.addEventListener('change', e => {
+          if (e.target.matches('[data-pgroup]')) { st.group = e.target.checked; paintList(root); return; }
+          if (e.target.matches('[data-selblock]')) {
+            const bid = e.target.dataset.selblock === '__sem' ? null : e.target.dataset.selblock;
+            rowsFor(st.tab).filter(r => (r.bloco || null) === bid).forEach(r => e.target.checked ? st.sel.add(r.id) : st.sel.delete(r.id));
+            paintList(root); return;
+          }
           if (e.target.matches('[data-all]')) {
             rowsFor(st.tab).forEach(r => e.target.checked ? st.sel.add(r.id) : st.sel.delete(r.id));
             paintList(root);
@@ -929,6 +1082,8 @@
     if (query.has('secao')) st.section = query.get('secao');
     if (query.has('uso')) st.usage = query.get('uso');
     if (query.has('ramo')) st.ramo = query.get('ramo');
+    if (query.has('bloco')) st.bloco = query.get('bloco');
+    if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
     if (st.ramo && st.ramo !== '__geral' && !Store.getRamo(st.ramo)) st.ramo = '';
     const reqs = Store.state.requirements;
 
@@ -945,8 +1100,10 @@
               <div class="segmented" aria-label="Filtrar por uso">
                 ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
               </div></div>
+            ${Store.state.blocos.length ? `<label class="toggle"><input type="checkbox" data-lgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Agrupar por bloco</label>` : ''}
           </div>
           <div id="l-fsec"></div>
+          <div id="l-fbloco"></div>
           <div id="l-framo"></div>
           <div class="filters-foot" id="l-ffoot"></div>
         </div>
@@ -967,30 +1124,37 @@
       const used = new Set(Store.state.projects.flatMap(p => p.allocations.map(a => a.reqId)));
       const pass = (r, skip) => (skip === 'sec' || !st.section || r.sections.includes(st.section))
         && (skip === 'ramo' || ramoFilterOk(r, st.ramo))
+        && (skip === 'bloco' || blocoFilterOk(r, st.bloco))
         && (st.usage === 'all' || (st.usage === 'used' ? used.has(r.id) : !used.has(r.id)))
         && matches(r, st.q);
       const base = reqs.filter(r => pass(r, 'sec'));
       $('#l-fsec', root).innerHTML = filterBar({ key: 'sec', label: 'Seção', total: base.length, options: sectionOptions(id => base.filter(r => r.sections.includes(id)).length), value: st.section });
       const baseR = reqs.filter(r => pass(r, 'ramo'));
       $('#l-framo', root).innerHTML = Store.state.ramos.length ? filterBar({ key: 'ramo', label: 'Ramo', iconName: 'tag', all: 'Todos', total: baseR.length, options: ramoOptions(id => baseR.filter(r => ramoFilterOk(r, id)).length), value: st.ramo }) : '';
+      const baseB = reqs.filter(r => pass(r, 'bloco'));
+      $('#l-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'bloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: baseB.length, options: blocoOptions(id => baseB.filter(r => blocoFilterOk(r, id)).length), value: st.bloco }) : '';
       let rows = reqs.filter(r => pass(r)).map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
-      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.q && `“${st.q}”`].filter(Boolean);
+      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.bloco && (st.bloco === '__sem' ? 'Sem bloco' : Store.getBloco(st.bloco)?.name), st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.q && `“${st.q}”`].filter(Boolean);
       $('#l-ffoot', root).innerHTML = `<span class="subtle small"><b>${UI.plural(rows.length, 'requisito', 'requisitos')}</b>${rows.length !== reqs.length ? ` de ${reqs.length}` : ''}${active.length ? ` · filtrando por ${active.map(esc).join(', ')}` : ''}</span>
         ${active.length ? `<button class="btn btn-sm btn-ghost" data-act="clear">${icon('x')}Limpar filtros</button>` : ''}`;
       const key = st.sortKey, dir = st.sortDir;
       const val = x => key === 'name' ? x.r.name.toLowerCase() : key === 'projects' ? x.projs.length : key === 'updated' ? x.r.updatedAt : x.r.code;
-      rows.sort((a, b) => { const va = val(a), vb = val(b); return (va < vb ? -1 : va > vb ? 1 : 0) * dir; });
+      const grouped = Store.state.blocos.length > 0 && st.group;
+      rows.sort((a, b) => (grouped ? Store.blocoIndex(a.r.bloco) - Store.blocoIndex(b.r.bloco) : 0) || (() => { const va = val(a), vb = val(b); return (va < vb ? -1 : va > vb ? 1 : 0) * dir; })());
       if (!rows.length) {
         box.innerHTML = emptyState({ iconName: 'search', title: 'Nenhum requisito encontrado', text: 'Ajuste a busca ou os filtros.', actions: `<button class="btn" data-act="clear">Limpar filtros</button>` });
         return;
       }
       const th = (k, l) => `<th class="sortable" data-sort="${k}" aria-sort="${key === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${l}${key === k ? `<span class="sort-ind">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`;
       box.innerHTML = `<div class="table-wrap"><table class="table">
-        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}<th>Tipo / Seções</th>${Store.state.ramos.length ? '<th>Ramo</th>' : ''}${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
-        <tbody>${rows.map(({ r, projs }) => `
+        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}${Store.state.blocos.length && !grouped ? '<th>Bloco</th>' : ''}<th>Tipo / Seções</th>${Store.state.ramos.length ? '<th>Ramo</th>' : ''}${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
+        <tbody>${rows.map(({ r, projs }, i) => `${grouped && (i === 0 || (rows[i - 1].r.bloco || null) !== (r.bloco || null))
+          ? blocoHeaderRow(r.bloco, 6 + (Store.state.ramos.length ? 1 : 0), UI.plural(rows.filter(x => (x.r.bloco || null) === (r.bloco || null)).length, 'requisito', 'requisitos'),
+            `<a class="btn btn-ghost btn-sm" href="#/requisito/novo?bloco=${r.bloco || ''}" data-stop>${icon('plus')}Novo neste bloco</a>`) : ''}
           <tr class="clickable" data-id="${r.id}">
             <td class="mono subtle nowrap">${esc(r.code)}</td>
             <td class="req-cell"><span class="strong">${esc(r.name)}</span>${r.description ? `<div class="desc-snip">${esc(snippet(r.description))}</div>` : ''}</td>
+            ${Store.state.blocos.length && !grouped ? `<td>${UI.blocoBadge(r.bloco)}</td>` : ''}
             <td>${UI.sectionBadges(r.sections)}</td>
             ${Store.state.ramos.length ? `<td>${UI.ramoBadges(r.ramos, 'Todos')}</td>` : ''}
             <td>${projs.length ? `<span class="badge badge-outline" data-tip="${esc(projs.map(x => x.project.name).join(' · '))}">${icon('folder')}${projs.length}</span>` : '<span class="badge badge-warning">Sem projeto</span>'}</td>
@@ -1006,7 +1170,9 @@
         list(root);
         const q = $('#l-q', root);
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; list(root); }, 120));
+        root.addEventListener('change', e => { if (e.target.matches('[data-lgroup]')) { st.group = e.target.checked; list(root); } });
         root.addEventListener('click', e => {
+          if (e.target.closest('[data-stop]')) return; // link no cabeçalho do bloco
           const t = e.target.closest('[data-f],[data-usage],[data-sort],[data-menu],[data-act],tr[data-id]');
           if (!t) return;
           if (t.dataset.f === 'sec') {
@@ -1014,6 +1180,7 @@
             history.replaceState(null, '', '#/requisitos' + (st.section ? '?secao=' + st.section : '')); lastHash = location.hash;
           }
           else if (t.dataset.f === 'ramo') { st.ramo = fchipValue(t, st.ramo); list(root); }
+          else if (t.dataset.f === 'bloco') { st.bloco = fchipValue(t, st.bloco); list(root); }
           else if (t.dataset.usage) { st.usage = t.dataset.usage; $$('[data-usage]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); }
           else if (t.dataset.sort) { st.sortDir = st.sortKey === t.dataset.sort ? -st.sortDir : (t.dataset.sort === 'updated' ? -1 : 1); st.sortKey = t.dataset.sort; list(root); }
           else if (t.dataset.menu) {
@@ -1027,9 +1194,9 @@
               { icon: 'trash', label: 'Excluir', danger: true, onClick: () => deleteReqFlow(r, rerender) },
             ]);
           }
-          else if (t.dataset.act === 'new') go('#/requisito/novo' + (st.section ? '?secao=' + st.section : ''));
+          else if (t.dataset.act === 'new') go('#/requisito/novo?' + [st.section && 'secao=' + st.section, st.bloco && st.bloco !== '__sem' && 'bloco=' + st.bloco].filter(Boolean).join('&'));
           else if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
-          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.section = ''; st.ramo = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
+          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.section = ''; st.ramo = ''; st.bloco = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
           else if (t.dataset.id) go('#/requisito/' + t.dataset.id);
         });
       },
@@ -1061,7 +1228,9 @@
     const src = isNew && query.get('copia') ? Store.getReq(query.get('copia')) : null;
     const initSections = r ? r.sections : src ? src.sections : (query.get('secao') || '').split(',').filter(x => Store.SECTION_MAP[x]);
     const initRamos = r ? r.ramos : src ? src.ramos : (query.get('ramo') || '').split(',').filter(x => Store.getRamo(x));
-    const initial = { name: r?.name || '', sections: initSections.slice(), ramos: initRamos.slice(), description: r?.description || '' };
+    const initBloco = r ? r.bloco : src ? src.bloco : (Store.getBloco(query.get('bloco')) ? query.get('bloco') : null);
+    const initial = { name: r?.name || '', sections: initSections.slice(), ramos: initRamos.slice(), bloco: initBloco || null, description: r?.description || '' };
+    let blocoSel = initial.bloco;
     const prefill = src ? { name: src.name, description: src.description } : initial;
     let dirty = !!src;
 
@@ -1086,6 +1255,11 @@
               <div class="field-error hidden" id="rq-name-err">Informe o nome do requisito.</div>
               <div class="dup-error hidden" id="rq-dup-err"></div>
               <div class="hint hidden" id="rq-dup"></div>
+            </div>
+            <div class="field">
+              <div class="row" style="justify-content:space-between"><label class="label">Bloco <span class="subtle xs" style="font-weight:500">— onde o requisito fica amarrado (ex.: Nome do corretor → Dados do corretor)</span></label>
+                <a class="xs ramo-cfg" href="#/configuracoes">${icon('settings')} Gerenciar blocos</a></div>
+              <div id="rq-bloco-box">${blocoPicker(initial.bloco)}</div>
             </div>
             <div class="field">
               <label class="label">Tipo do requisito <span class="req">*</span> <span class="subtle xs" style="font-weight:500">— selecione uma ou mais seções</span></label>
@@ -1132,6 +1306,7 @@
             <dt>Criado em</dt><dd>${UI.fmtDateTime(r.createdAt)}</dd>
             <dt>Última alteração</dt><dd>${UI.fmtDateTime(r.updatedAt)}</dd>
             <dt>Seções</dt><dd>${UI.sectionBadges(r.sections)}</dd>
+            <dt>Bloco</dt><dd>${UI.blocoBadge(r.bloco)}</dd>
             <dt>Ramo</dt><dd>${UI.ramoBadges(r.ramos, 'Todos os ramos')}</dd>
           </dl>
         </div>
@@ -1161,6 +1336,10 @@
           return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div class="row row-wrap gap-1">
             ${add.map(s => `<span class="badge badge-success">+ ${esc(Store.SECTION_MAP[s]?.name)}</span>`).join('')}
             ${rem.map(s => `<span class="badge badge-danger"><s>${esc(Store.SECTION_MAP[s]?.name)}</s></span>`).join('')}</div></div>`;
+        }
+        if (c.field === 'bloco') {
+          const nm = id => id ? (Store.getBloco(id)?.name || (c.names && c.names[id]) || 'bloco excluído') : 'Sem bloco';
+          return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(nm(c.from))}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(nm(c.to))}</ins></div></div>`;
         }
         if (c.field === 'ramos') {
           const nm = id => Store.getRamo(id)?.name || (c.names && c.names[id]) || 'ramo excluído';
@@ -1207,20 +1386,20 @@
         function counter() { const t = editor.getText(); const words = t.trim() ? t.trim().split(/\s+/).length : 0; count.textContent = `${UI.plural(words, 'palavra', 'palavras')} · ${t.length} caracteres`; }
         // Se a descrição não mudou, mantém exatamente o que estava salvo (não converte texto antigo à toa)
         const descValue = () => { const h = desc.value; return h === initialDesc ? initial.description : h; };
-        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), ramos: Store.ramoOrder(readChips(root, 'rq-ramo')), description: descValue() });
+        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), ramos: Store.ramoOrder(readChips(root, 'rq-ramo')), bloco: blocoSel || null, description: descValue() });
         function check() {
           const v = values();
-          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.ramos.join() !== Store.ramoOrder(initial.ramos).join() || desc.value !== initialDesc;
+          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.ramos.join() !== Store.ramoOrder(initial.ramos).join() || (v.bloco || null) !== (initial.bloco || null) || desc.value !== initialDesc;
           flag.classList.toggle('hidden', !dirty);
         };
         // Mesmo nome + mesma seção = bloqueado. Mesmo nome em outra seção = só um aviso.
         const dupErr = $('#rq-dup-err', root);
         const dupCheck = () => {
           const v = values();
-          const conflict = Store.findNameConflict(v.name, v.sections, r?.id);
+          const conflict = Store.findNameConflict(v.name, v.sections, r?.id, v.bloco);
           dupErr.classList.toggle('hidden', !conflict);
           name.classList.toggle('is-invalid', !!conflict);
-          if (conflict) dupErr.innerHTML = `${icon('alert')}<span>Já existe <a href="#/requisito/${conflict.req.id}">${esc(conflict.req.code)}</a> com esse nome em <b>${esc(secNames(conflict.shared))}</b>. Mude pelo menos uma letra do nome ou tire ${conflict.shared.length > 1 ? 'essas seções' : 'essa seção'} do tipo.</span>`;
+          if (conflict) dupErr.innerHTML = `${icon('alert')}<span>Já existe <a href="#/requisito/${conflict.req.id}">${esc(conflict.req.code)}</a> com esse nome em <b>${esc(secNames(conflict.shared))}</b>${v.bloco || conflict.req.bloco ? `, no bloco <b>${esc(blocoName(v.bloco))}</b>` : ''}. Mude pelo menos uma letra do nome, tire ${conflict.shared.length > 1 ? 'essas seções' : 'essa seção'} do tipo ou escolha outro bloco.</span>`;
           const others = !conflict && v.name.trim() ? Store.sameNameOtherTypes(v.name, r?.id) : [];
           dupHint.classList.toggle('hidden', !others.length);
           if (others.length) dupHint.innerHTML = `${icon('info')} Há um requisito com esse nome em outro tipo: ${others.map(o => `<a href="#/requisito/${o.id}">${esc(o.code)}</a> (${esc(secNames(o.sections))})`).join(', ')}. Pode salvar.`;
@@ -1232,6 +1411,23 @@
         name.addEventListener('input', () => { $('#rq-name-err', root).classList.add('hidden'); name.classList.remove('is-invalid'); check(); dupCheck(); });
         bindChips(root, 'rq', v => { if (v.length) $('#rq-sec-err', root).classList.add('hidden'); check(); dupCheck(); });
         bindChips(root, 'rq-ramo', () => check());
+        // Bloco: escolha única + criar um bloco novo sem sair do cadastro
+        const blocoBox = $('#rq-bloco-box', root);
+        const paintBloco = () => { blocoBox.innerHTML = blocoPicker(blocoSel); };
+        blocoBox.addEventListener('click', e => {
+          const pick = e.target.closest('[data-bloco-pick]');
+          if (pick) { blocoSel = pick.dataset.blocoPick || null; paintBloco(); check(); dupCheck(); return; }
+          if (e.target.closest('[data-bloco-new]')) { const f = $('[data-bloco-form]', blocoBox); f.classList.remove('hidden'); $('[data-bloco-name]', f).focus(); return; }
+          if (e.target.closest('[data-bloco-cancel]')) { $('[data-bloco-form]', blocoBox).classList.add('hidden'); return; }
+          if (e.target.closest('[data-bloco-create]')) createBlocoInline();
+        });
+        const createBlocoInline = () => {
+          const f = $('[data-bloco-form]', blocoBox), err = $('[data-bloco-err]', f);
+          try { const b = Store.createBloco($('[data-bloco-name]', f).value); blocoSel = b.id; paintBloco(); check(); dupCheck(); UI.toast(`Bloco “${b.name}” criado`); }
+          catch (er) { err.textContent = er.message; err.classList.remove('hidden'); }
+        };
+        // Enter no nome do bloco cria o bloco (e não salva o requisito)
+        blocoBox.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-bloco-name]')) { e.preventDefault(); createBlocoInline(); } });
 
         const save = (andNew = false) => {
           const v = values();
@@ -1245,7 +1441,7 @@
             const nr = Store.createRequirement(v);
             if (src) UI.toast(`${nr.code} criado como cópia de ${src.code}`);
             UI.toast(`${nr.code} cadastrado na biblioteca`, 'success', { action: 'Alocar', onAction: () => { go('#/requisito/' + nr.id); setTimeout(() => allocModal(Store.getReq(nr.id)), 60); } });
-            if (andNew) { history.replaceState(null, '', '#/requisito/novo?secao=' + v.sections.join(',') + (v.ramos.length ? '&ramo=' + v.ramos.join(',') : '')); render(); }
+            if (andNew) { history.replaceState(null, '', '#/requisito/novo?secao=' + v.sections.join(',') + (v.ramos.length ? '&ramo=' + v.ramos.join(',') : '') + (v.bloco ? '&bloco=' + v.bloco : '')); render(); }
             else go('#/requisito/' + nr.id);
           } else {
             const res = Store.updateRequirement(r.id, v);
@@ -1287,6 +1483,7 @@
     if (query.get('b')) st.b = query.get('b');
     if (!Store.getProject(st.a)) st.a = projects[0]?.id || '';
     if (!Store.getProject(st.b) || st.b === st.a) st.b = (projects.find(p => p.id !== st.a) || {}).id || '';
+    if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
     if (st.ramo && st.ramo !== '__geral' && !Store.getRamo(st.ramo)) st.ramo = '';
 
     const head = `<div class="ds-page-head"><div><h1>Comparar projetos</h1><p>Veja o que dois projetos têm em comum, o que é exclusivo de cada um e o que da biblioteca ficou de fora.</p></div></div>`;
@@ -1310,11 +1507,12 @@
 
     function paintFilters(root) {
       const A = Store.getProject(st.a), B = Store.getProject(st.b);
-      const libOf = (sec, ramo) => (A && B ? Store.compare(A, B, sec, ramo).lib : 0);
+      const libOf = (sec, ramo, bloco = st.bloco) => (A && B ? Store.compare(A, B, sec, ramo, bloco).lib : 0);
       $('#c-filters', root).innerHTML = `
         <div class="filters-title">${icon('filter')}Filtrar a comparação</div>
         ${filterBar({ key: 'csec', label: 'Seção', total: libOf('', st.ramo), options: sectionOptions(id => libOf(id, st.ramo)), value: st.section })}
-        ${Store.state.ramos.length ? filterBar({ key: 'cramo', label: 'Ramo', iconName: 'tag', all: 'Todos', total: libOf(st.section, ''), options: ramoOptions(id => libOf(st.section, id)), value: st.ramo }) : ''}`;
+        ${Store.state.blocos.length ? filterBar({ key: 'cbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: libOf(st.section, st.ramo, ''), options: blocoOptions(id => libOf(st.section, st.ramo, id)), value: st.bloco }) : ''}
+        ${Store.state.ramos.length ? filterBar({ key: 'cramo', label: 'Ramo', iconName: 'tag', all: 'Todos', total: libOf(st.section, '', st.bloco), options: ramoOptions(id => libOf(st.section, id, st.bloco)), value: st.ramo }) : ''}`;
     }
 
     function out(root) {
@@ -1322,7 +1520,7 @@
       const A = Store.getProject(st.a), B = Store.getProject(st.b);
       const box = $('#c-out', root);
       if (st.a === st.b) { box.innerHTML = `<div class="card mt-6">${emptyState({ iconName: 'alert', title: 'Selecione projetos diferentes', text: 'Escolha dois projetos distintos para comparar.' })}</div>`; return; }
-      const res = Store.compare(A, B, st.section, st.ramo);
+      const res = Store.compare(A, B, st.section, st.ramo, st.bloco);
       const union = res.both.length + res.onlyA.length + res.onlyB.length;
       const jac = union ? res.both.length / union : 0;
       const divergent = res.both.filter(x => x.divergent).length;
@@ -1366,7 +1564,7 @@
             </tr></thead>
             <tbody>${items.map(({ req, a, b, divergent: dv }) => `<tr data-id="${req.id}">
               <td class="mono subtle nowrap">${esc(req.code)}</td>
-              <td class="req-cell"><a class="strong req-link" href="#/requisito/${req.id}">${esc(req.name)}</a>${dv ? ' <span class="badge badge-info" data-tip="As seções alocadas diferem entre A e B">Seções divergentes</span>' : ''}</td>
+              <td class="req-cell"><a class="strong req-link" href="#/requisito/${req.id}">${esc(req.name)}</a>${Store.state.blocos.length ? ` <span class="req-ramos">${UI.blocoBadge(req.bloco)}</span>` : ''}${dv ? ' <span class="badge badge-info" data-tip="As seções alocadas diferem entre A e B">Seções divergentes</span>' : ''}</td>
               ${st.group === 'both' ? `<td>${UI.sectionBadges(a.sections)}</td><td>${UI.sectionBadges(b.sections)}</td>` :
                 st.group === 'onlyA' ? `<td>${UI.sectionBadges(a.sections)}</td>` :
                   st.group === 'onlyB' ? `<td>${UI.sectionBadges(b.sections)}</td>` :
@@ -1394,10 +1592,10 @@
 
     function exportCsv() {
       const A = Store.getProject(st.a), B = Store.getProject(st.b);
-      const res = Store.compare(A, B, st.section, st.ramo);
-      const rows = [['Grupo', 'Código', 'Requisito', 'Seções do requisito', `Seções em A (${A.name})`, `Seções em B (${B.name})`]];
+      const res = Store.compare(A, B, st.section, st.ramo, st.bloco);
+      const rows = [['Grupo', 'Código', 'Requisito', 'Bloco', 'Seções do requisito', `Seções em A (${A.name})`, `Seções em B (${B.name})`]];
       [['Em ambos', res.both], ['Somente em A', res.onlyA], ['Somente em B', res.onlyB], ['Em nenhum', res.none]].forEach(([g, arr]) =>
-        arr.forEach(x => rows.push([g, x.req.code, x.req.name, secNames(x.req.sections), x.a ? secNames(x.a.sections) : '', x.b ? secNames(x.b.sections) : ''])));
+        arr.forEach(x => rows.push([g, x.req.code, x.req.name, blocoName(x.req.bloco), secNames(x.req.sections), x.a ? secNames(x.a.sections) : '', x.b ? secNames(x.b.sections) : ''])));
       UI.download(`comparacao-${fileSafe(A.name)}-x-${fileSafe(B.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
       UI.toast('CSV exportado');
     }
@@ -1414,8 +1612,8 @@
         a.addEventListener('change', () => { st.a = a.value; syncUrl(); out(root); });
         b.addEventListener('change', () => { st.b = b.value; syncUrl(); out(root); });
         root.addEventListener('click', e => {
-          const fc = e.target.closest('[data-f="csec"],[data-f="cramo"]');
-          if (fc) { if (fc.dataset.f === 'csec') st.section = fchipValue(fc, st.section); else st.ramo = fchipValue(fc, st.ramo); syncUrl(); out(root); return; }
+          const fc = e.target.closest('[data-f="csec"],[data-f="cramo"],[data-f="cbloco"]');
+          if (fc) { if (fc.dataset.f === 'csec') st.section = fchipValue(fc, st.section); else if (fc.dataset.f === 'cbloco') st.bloco = fchipValue(fc, st.bloco); else st.ramo = fchipValue(fc, st.ramo); syncUrl(); out(root); return; }
           const t = e.target.closest('[data-act],[data-group-k],[data-to]');
           if (!t) return;
           if (t.dataset.act === 'swap') { [st.a, st.b] = [st.b, st.a]; a.value = st.a; b.value = st.b; if (st.group === 'onlyA') st.group = 'onlyB'; else if (st.group === 'onlyB') st.group = 'onlyA'; syncUrl(); out(root); }
@@ -1438,106 +1636,133 @@
   /* Tela: Configurações da ferramenta (lista de ramos)                 */
   /* ------------------------------------------------------------------ */
   function SettingsView() {
+    // As duas listas da ferramenta usam a mesma tela: blocos e ramos
+    const KINDS = {
+      bloco: {
+        title: 'Blocos', iconName: 'box', one: 'bloco', many: 'blocos', list: () => Store.state.blocos,
+        get: Store.getBloco, create: Store.createBloco, update: Store.updateBloco, move: Store.moveBloco, del: Store.deleteBloco,
+        usage: Store.blocoUsage, taken: Store.blocoNameTaken, colors: Store.BLOCO_COLORS, max: 80, libParam: 'bloco',
+        placeholder: 'Nome do bloco — ex.: Dados do segurado, Coberturas…',
+        intro: 'Blocos agrupam os requisitos por assunto e se repetem entre as telas: “Nome do corretor” fica no bloco <b>Dados do corretor</b>, que aparece em Cotação, Proposta, Apólice… A ordem da lista é a ordem de exibição.',
+        sugg: ['Dados do segurado', 'Dados do corretor', 'Dados do risco', 'Dados do item', 'Coberturas', 'Prêmio e pagamento', 'Vigência e emissão', 'Beneficiários', 'Questionário de risco', 'Documentos e comunicação', 'Controles e auditoria'],
+        usageText: u => `${UI.plural(u.reqs, 'requisito', 'requisitos')} · em ${UI.plural(u.projects, 'projeto', 'projetos')}`,
+        delMsg: (x, u) => u.reqs ? `Os ${UI.plural(u.reqs, 'requisito', 'requisitos')} deste bloco ficam “Sem bloco” — nada é apagado, e o histórico registra a mudança.` : 'Nenhum requisito usa este bloco.',
+      },
+      ramo: {
+        title: 'Ramos', iconName: 'tag', one: 'ramo', many: 'ramos', list: () => Store.state.ramos,
+        get: Store.getRamo, create: Store.createRamo, update: Store.updateRamo, move: Store.moveRamo, del: Store.deleteRamo,
+        usage: Store.ramoUsage, taken: Store.ramoNameTaken, colors: Store.RAMO_COLORS, max: 60, libParam: 'ramo',
+        placeholder: 'Nome do ramo — ex.: Auto, Residencial, Vida…',
+        intro: 'Os ramos aparecem para escolha no cadastro de cada requisito e em cada projeto. Um requisito sem ramo vale para todos; um projeto considera os requisitos do seu ramo e os gerais.',
+        sugg: ['Auto', 'Residencial', 'Vida', 'Empresarial', 'Responsabilidade Civil', 'Transportes', 'Rural', 'Condomínio'],
+        usageText: u => `${UI.plural(u.reqs, 'requisito', 'requisitos')} · ${UI.plural(u.projects, 'projeto', 'projetos')}`,
+        delMsg: (x, u) => u.reqs || u.projects ? `Ele será retirado de ${UI.plural(u.reqs, 'requisito', 'requisitos')} e ${UI.plural(u.projects, 'projeto', 'projetos')}. Requisitos que ficarem sem ramo passam a valer para todos os ramos. O histórico dos requisitos registra a mudança.` : 'Nenhum requisito ou projeto usa este ramo.',
+      },
+    };
+    const card = k => { const K = KINDS[k]; return `
+        <div class="card">
+          <div class="card-head"><h3>${icon(K.iconName)} ${K.title}</h3><span class="subtle xs" id="${k}-count"></span></div>
+          <div class="card-body">
+            <p class="muted small mb-4">${K.intro}</p>
+            <form class="ramo-add" id="${k}-add" data-kind="${k}" novalidate>
+              <input class="input" id="${k}-name" maxlength="${K.max}" placeholder="${esc(K.placeholder)}" autocomplete="off">
+              <button class="btn btn-primary" type="submit">${icon('plus')}Adicionar</button>
+            </form>
+            <div class="field-error hidden mt-2" id="${k}-err"></div>
+            <div class="row row-wrap gap-1 mt-2 ramo-sugg" id="${k}-sugg"></div>
+            <ul class="ramo-list" id="${k}-list"></ul>
+          </div>
+        </div>`; };
     const html = `
       <div class="ds-page-head">
         <div><div class="eyebrow">${icon('settings')}Configurações</div><h1>Configurações da ferramenta</h1>
           <p>Valem para todos os projetos${Team.connected ? ' e para toda a equipe conectada ao arquivo' : ''}.</p></div>
       </div>
       <div class="settings-grid">
-        <div class="card">
-          <div class="card-head"><h3>${icon('tag')} Ramos</h3><span class="subtle xs" id="ramo-count"></span></div>
-          <div class="card-body">
-            <p class="muted small mb-4">Os ramos aparecem para escolha no cadastro de cada requisito e em cada projeto. Um requisito sem ramo vale para todos; um projeto considera os requisitos do seu ramo e os gerais.</p>
-            <form class="ramo-add" id="ramo-add" novalidate>
-              <input class="input" id="ramo-name" maxlength="60" placeholder="Nome do ramo — ex.: Auto, Residencial, Vida…" autocomplete="off">
-              <button class="btn btn-primary" type="submit">${icon('plus')}Adicionar</button>
-            </form>
-            <div class="field-error hidden mt-2" id="ramo-err"></div>
-            <div class="row row-wrap gap-1 mt-2 ramo-sugg" id="ramo-sugg"></div>
-            <ul class="ramo-list" id="ramo-list"></ul>
-          </div>
-        </div>
+        <div class="col gap-6">${card('bloco')}${card('ramo')}</div>
         <div class="card card-pad tip-card">
-          <div class="row gap-2 strong">${icon('info')}Como os ramos funcionam</div>
+          <div class="row gap-2 strong">${icon('info')}Como funciona</div>
           <ul>
-            <li><b>Requisito</b>: marque um ou mais ramos. Sem nenhum, ele é <b>geral</b> e vale para todos.</li>
-            <li><b>Projeto</b>: indique o ramo. O gap, a cobertura, a árvore e a edição em lote consideram os requisitos desse ramo e os gerais.</li>
-            <li><b>Filtros</b>: a biblioteca e a comparação filtram por ramo.</li>
-            <li>Renomear um ramo atualiza todos os requisitos e projetos. Excluir tira o ramo de todos eles (o histórico registra).</li>
-            <li>As seções (Cotação, Proposta…) são fixas da ferramenta.</li>
+            <li><b>Seção</b> é a tela (Cotação, Proposta…) — fixa da ferramenta.</li>
+            <li><b>Bloco</b> é o assunto dentro da tela (Dados do segurado, Coberturas…). Cada requisito fica em um bloco; o bloco aparece em todas as seções dos seus requisitos.</li>
+            <li>No projeto, a <b>Árvore</b> mostra seções → blocos → requisitos, e a visão <b>Blocos</b> mostra o que falta em cada bloco.</li>
+            <li><b>Ramo</b> (Auto, Vida…): requisito sem ramo vale para todos; o projeto considera os requisitos do seu ramo e os gerais.</li>
+            <li>Renomear atualiza tudo. Excluir tira o bloco/ramo dos requisitos (o histórico registra) — nada é apagado.</li>
           </ul>
         </div>
       </div>`;
 
-    function paint(root) {
-      const list = $('#ramo-list', root), ramos = Store.state.ramos;
-      $('#ramo-count', root).textContent = UI.plural(ramos.length, 'ramo', 'ramos');
-      const sugestoes = ['Auto', 'Residencial', 'Vida', 'Empresarial', 'Responsabilidade Civil', 'Transportes', 'Rural', 'Condomínio'].filter(n => !Store.ramoNameTaken(n));
-      $('#ramo-sugg', root).innerHTML = sugestoes.length ? `<span class="subtle xs">Sugestões:</span>${sugestoes.map(n => `<button class="btn btn-sm btn-ghost" data-suggest="${n}">${icon('plus')}${n}</button>`).join('')}` : '';
-      if (!ramos.length) {
-        list.innerHTML = `<li class="ramo-none">${icon('tag')}<div><b>Nenhum ramo cadastrado</b><br><span class="subtle small">Digite acima ou use uma das sugestões.</span></div></li>`;
+    function paint(root, k) {
+      const K = KINDS[k], list = $(`#${k}-list`, root), items = K.list();
+      $(`#${k}-count`, root).textContent = UI.plural(items.length, K.one, K.many);
+      const sugestoes = K.sugg.filter(n => !K.taken(n));
+      $(`#${k}-sugg`, root).innerHTML = sugestoes.length ? `<span class="subtle xs">Sugestões:</span>${sugestoes.map(n => `<button class="btn btn-sm btn-ghost" data-suggest="${esc(n)}" data-kind="${k}">${icon('plus')}${esc(n)}</button>`).join('')}` : '';
+      if (!items.length) {
+        list.innerHTML = `<li class="ramo-none">${icon(K.iconName)}<div><b>Nenhum ${K.one} cadastrado</b><br><span class="subtle small">Digite acima ou use uma das sugestões.</span></div></li>`;
         return;
       }
-      list.innerHTML = ramos.map((x, i) => {
-        const u = Store.ramoUsage(x.id);
-        return `<li class="ramo-item" data-rid="${x.id}" style="--c:${x.color}">
-          <span class="pop-wrap"><button class="ramo-color" data-color-of="${x.id}" title="Cor do ramo" aria-label="Cor do ramo ${esc(x.name)}"></button></span>
-          <input class="input ramo-input" value="${esc(x.name)}" data-rename="${x.id}" maxlength="60" aria-label="Nome do ramo">
-          <span class="ramo-usage subtle xs">${UI.plural(u.reqs, 'requisito', 'requisitos')} · ${UI.plural(u.projects, 'projeto', 'projetos')}</span>
-          <a class="btn btn-ghost btn-icon btn-sm" href="#/requisitos?ramo=${x.id}" data-tip="Ver requisitos do ramo">${icon('list')}</a>
+      list.innerHTML = items.map((x, i) => `<li class="cfg-item ${k}-item" data-kind="${k}" data-rid="${x.id}" style="--c:${x.color}">
+          <span class="pop-wrap"><button class="ramo-color" data-color-of="${x.id}" title="Cor do ${K.one}" aria-label="Cor do ${K.one} ${esc(x.name)}"></button></span>
+          <input class="input ramo-input" value="${esc(x.name)}" data-rename="${x.id}" maxlength="${K.max}" aria-label="Nome do ${K.one}">
+          <span class="ramo-usage subtle xs">${K.usageText(K.usage(x.id))}</span>
+          <a class="btn btn-ghost btn-icon btn-sm" href="#/requisitos?${K.libParam}=${x.id}" data-tip="Ver requisitos do ${K.one}">${icon('list')}</a>
           <button class="btn btn-ghost btn-icon btn-sm" data-move="-1" ${i === 0 ? 'disabled' : ''} data-tip="Subir">${icon('arrowUp')}</button>
-          <button class="btn btn-ghost btn-icon btn-sm" data-move="1" ${i === ramos.length - 1 ? 'disabled' : ''} data-tip="Descer">${icon('arrowDown')}</button>
+          <button class="btn btn-ghost btn-icon btn-sm" data-move="1" ${i === items.length - 1 ? 'disabled' : ''} data-tip="Descer">${icon('arrowDown')}</button>
           <button class="btn btn-ghost btn-icon btn-sm ramo-del" data-del="${x.id}" data-tip="Excluir">${icon('trash')}</button>
-        </li>`;
-      }).join('');
+        </li>`).join('');
     }
+    const paintAll = root => { paint(root, 'bloco'); paint(root, 'ramo'); };
 
     return {
       title: 'Configurações', crumbs: [{ label: 'Configurações' }],
       html,
       mount(root) {
-        paint(root);
-        const name = $('#ramo-name', root), err = $('#ramo-err', root);
-        const showErr = msg => { err.textContent = msg; err.classList.toggle('hidden', !msg); name.classList.toggle('is-invalid', !!msg); };
-        const add = n => {
-          try { const x = Store.createRamo(n); showErr(''); name.value = ''; paint(root); UI.toast(`Ramo “${x.name}” adicionado`); }
+        paintAll(root);
+        const errOf = k => { const name = $(`#${k}-name`, root), err = $(`#${k}-err`, root); return msg => { err.textContent = msg; err.classList.toggle('hidden', !msg); name.classList.toggle('is-invalid', !!msg); }; };
+        const add = (k, n) => {
+          const K = KINDS[k], showErr = errOf(k);
+          try { const x = K.create(n); showErr(''); $(`#${k}-name`, root).value = ''; paint(root, k); UI.toast(`${K.one === 'bloco' ? 'Bloco' : 'Ramo'} “${x.name}” adicionado`); }
           catch (e) { showErr(e.message); }
         };
-        $('#ramo-add', root).addEventListener('submit', e => { e.preventDefault(); add(name.value); name.focus(); });
-        name.addEventListener('input', () => showErr(''));
+        Object.keys(KINDS).forEach(k => {
+          $(`#${k}-add`, root).addEventListener('submit', e => { e.preventDefault(); add(k, $(`#${k}-name`, root).value); $(`#${k}-name`, root).focus(); });
+          $(`#${k}-name`, root).addEventListener('input', () => errOf(k)(''));
+        });
+        const kindOf = el => el.closest('[data-kind]').dataset.kind;
 
         root.addEventListener('change', e => {
           const inp = e.target.closest('[data-rename]'); if (!inp) return;
-          const x = Store.getRamo(inp.dataset.rename);
+          const K = KINDS[kindOf(inp)], x = K.get(inp.dataset.rename);
           if (!x || inp.value.trim() === x.name) { inp.value = x ? x.name : inp.value; return; }
-          try { Store.updateRamo(x.id, { name: inp.value }); UI.toast('Ramo renomeado em todos os requisitos e projetos'); paint(root); }
+          try { K.update(x.id, { name: inp.value }); UI.toast(`${K.one === 'bloco' ? 'Bloco' : 'Ramo'} renomeado em todos os requisitos${K.one === 'ramo' ? ' e projetos' : ''}`); paint(root, kindOf(inp)); }
           catch (er) { UI.toast(er.message, 'error'); inp.value = x.name; }
         });
-        root.addEventListener('keydown', e => { const inp = e.target.closest('[data-rename]'); if (inp && e.key === 'Enter') { e.preventDefault(); inp.blur(); } if (inp && e.key === 'Escape') { inp.value = Store.getRamo(inp.dataset.rename).name; inp.blur(); } });
+        root.addEventListener('keydown', e => {
+          const inp = e.target.closest('[data-rename]'); if (!inp) return;
+          if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+          if (e.key === 'Escape') { inp.value = KINDS[kindOf(inp)].get(inp.dataset.rename).name; inp.blur(); }
+        });
 
         root.addEventListener('click', async e => {
           const t = e.target.closest('[data-suggest],[data-move],[data-del],[data-color-of],[data-pick]');
           if (!t) return;
-          if (t.dataset.suggest) { add(t.dataset.suggest); return; }
-          if (t.dataset.pick) { Store.updateRamo(t.dataset.ramo, { color: t.dataset.pick }); paint(root); return; }
+          const k = kindOf(t), K = KINDS[k];
+          if (t.dataset.suggest) { add(k, t.dataset.suggest); return; }
+          if (t.dataset.pick) { K.update(t.dataset.item, { color: t.dataset.pick }); paint(root, k); return; }
           const rid = t.closest('[data-rid]').dataset.rid;
-          if (t.dataset.move) { Store.moveRamo(rid, +t.dataset.move); paint(root); return; }
+          if (t.dataset.move) { K.move(rid, +t.dataset.move); paint(root, k); return; }
           if (t.dataset.colorOf) {
             const wrap = t.parentElement; const open = wrap.querySelector('.color-pop');
             $$('.color-pop', root).forEach(x => x.remove());
             if (open) return;
-            wrap.insertAdjacentHTML('beforeend', `<div class="color-pop">${Store.RAMO_COLORS.map(c => `<button style="--sw:${c}" data-pick="${c}" data-ramo="${rid}" aria-label="Cor ${c}"></button>`).join('')}</div>`);
+            wrap.insertAdjacentHTML('beforeend', `<div class="color-pop" data-kind="${k}">${K.colors.map(c => `<button style="--sw:${c}" data-pick="${c}" data-item="${rid}" aria-label="Cor ${c}"></button>`).join('')}</div>`);
             return;
           }
           if (t.dataset.del) {
-            const x = Store.getRamo(rid), u = Store.ramoUsage(rid);
-            const ok = await UI.confirm({
-              title: `Excluir o ramo “${x.name}”?`,
-              message: u.reqs || u.projects ? `Ele será retirado de ${UI.plural(u.reqs, 'requisito', 'requisitos')} e ${UI.plural(u.projects, 'projeto', 'projetos')}. Requisitos que ficarem sem ramo passam a valer para todos os ramos. O histórico dos requisitos registra a mudança.` : 'Nenhum requisito ou projeto usa este ramo.',
-              confirmText: 'Excluir ramo', danger: true,
-            });
+            const x = K.get(rid), u = K.usage(rid);
+            const ok = await UI.confirm({ title: `Excluir o ${K.one} “${x.name}”?`, message: K.delMsg(x, u), confirmText: `Excluir ${K.one}`, danger: true });
             if (!ok) return;
-            Store.deleteRamo(rid); paint(root); UI.toast(`Ramo “${x.name}” excluído`);
+            K.del(rid); paint(root, k); UI.toast(`${K.one === 'bloco' ? 'Bloco' : 'Ramo'} “${x.name}” excluído`);
           }
         });
         document.addEventListener('mousedown', function close(ev) {
