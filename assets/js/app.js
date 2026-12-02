@@ -61,11 +61,14 @@
     document.title = (view.title ? view.title + ' · ' : '') + 'Gap Analysis';
     $$('.ds-nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === nav));
     view.mount && view.mount(content.firstElementChild);
+    stagger(content);
     window.scrollTo(0, keepScroll ? y : 0);
     lastHash = location.hash;
     $('.ds-shell').classList.remove('nav-open');
   }
   const rerender = () => render({ keepScroll: true });
+  // Entrada em cascata dos cartões (como o resumo do Roadmap)
+  const stagger = root => $$('.stagger', root).forEach(g => Array.from(g.children).forEach((el, i) => el.style.setProperty('--k', Math.min(i, 12))));
 
   window.addEventListener('hashchange', async () => {
     if (current && current.isDirty && current.isDirty()) {
@@ -248,7 +251,7 @@
     const orphans = requirements.filter(r => !allocatedAnywhere.has(r.id)).length;
 
     const stat = (ic, value, label, href, tone = '') => `
-      <a class="card stat stat-link" href="${href}">
+      <a class="card card-hover stat stat-link" href="${href}">
         <div class="stat-icon ${tone}">${icon(ic)}</div>
         <div><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div></a>`;
 
@@ -257,7 +260,7 @@
         <div><h1>Projetos</h1><p>Suas especificações e quanto cada uma cobre da biblioteca de requisitos.</p></div>
         <button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>
       </div>
-      <div class="stats-grid">
+      <div class="stats-grid stagger">
         ${stat('folder', projects.length, UI.plural(projects.length, 'projeto', 'projetos').replace(/^\d+ /, ''), '#/')}
         ${stat('list', requirements.length, 'requisitos na biblioteca', '#/requisitos')}
         ${stat('target', UI.pct(avg), 'cobertura média', '#/comparar', 'tone-success')}
@@ -289,7 +292,7 @@
         : st.sort === 'cov' ? (a, b) => b.c.pct - a.c.pct
           : (a, b) => b.p.updatedAt.localeCompare(a.p.updatedAt));
       if (!list.length) { box.innerHTML = `<div class="card">${emptyState({ iconName: 'search', title: 'Nenhum projeto encontrado', text: `Nada corresponde a “${esc(st.q)}”.` })}</div>`; return; }
-      box.innerHTML = `<div class="project-grid">${list.map(({ p, c }) => `
+      box.innerHTML = `<div class="project-grid stagger">${list.map(({ p, c }) => `
         <article class="card card-hover project-card" data-open="${p.id}" tabindex="0" aria-label="Abrir projeto ${esc(p.name)}">
           <div class="pc-top">
             <div class="grow"><h3 class="ellipsis" title="${esc(p.name)}">${esc(p.name)}</h3>
@@ -1001,19 +1004,25 @@
 
   const THEME_KEY = 'gap-analysis:theme';
   function applyTheme(t) {
-    if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme');
-    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = t;
+    const dark = t === 'dark';
     $('#theme-btn').innerHTML = `${icon(dark ? 'sun' : 'moon')}${dark ? 'Tema claro' : 'Tema escuro'}`;
   }
-  let theme = null;
-  try { theme = localStorage.getItem(THEME_KEY); } catch (e) { /* ignora */ }
-  applyTheme(theme);
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   $('#theme-btn').addEventListener('click', () => {
-    const dark = document.documentElement.getAttribute('data-theme') ? document.documentElement.getAttribute('data-theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    theme = dark ? 'light' : 'dark';
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignora */ }
     applyTheme(theme);
   });
+
+  // Brilho que acompanha o mouse nos cartões (mesmo efeito do Roadmap)
+  document.addEventListener('pointermove', e => {
+    const c = e.target.closest && e.target.closest('.card-hover');
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  }, { passive: true });
 
   $('#export-btn').addEventListener('click', () => {
     const d = new Date().toISOString().slice(0, 10);
@@ -1048,6 +1057,7 @@
     });
   }
   $('#shortcuts-btn').addEventListener('click', shortcuts);
+  $('#side-new-project').addEventListener('click', () => { $('.ds-shell').classList.remove('nav-open'); projectModal(null); });
   $('#menu-btn').addEventListener('click', () => $('.ds-shell').classList.toggle('nav-open'));
   $('#nav-scrim').addEventListener('click', () => $('.ds-shell').classList.remove('nav-open'));
 

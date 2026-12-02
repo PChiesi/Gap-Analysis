@@ -21,9 +21,14 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 
 ## Identidade visual
 
-`assets/css/design-system.css` é independente da aplicação: tokens (cores, tipografia, espaçamento, sombras),
-tema claro/escuro e componentes (botões, cards, chips, badges, tabelas, abas, modais, toasts, timeline).
-Copie esse arquivo para os próximos projetos para manter a mesma identidade.
+Mesma identidade da ferramenta [Roadmap de projetos](https://github.com/PChiesi/Roadmap-projetos):
+verde institucional (`#006729` / `#65A518`), tinta azul-petróleo (`#0B2A3C`, títulos `#003960`),
+**Bricolage Grotesque** nos títulos e **Instrument Sans** no texto, cartões de vidro, fundo "aurora",
+barra lateral verde em degradê e movimento com efeito de mola. Tema claro/escuro com a mesma paleta.
+
+`assets/css/design-system.css` + `assets/fonts/` são independentes da aplicação: tokens e componentes
+(botões, cards, chips, badges, tabelas, abas, modais, toasts, timeline). Copie os dois para os próximos
+projetos para manter a mesma identidade. As fontes ficam no próprio projeto, então funciona sem internet.
 
 ## Atalhos
 
@@ -33,7 +38,8 @@ Copie esse arquivo para os próximos projetos para manter a mesma identidade.
 
 ```
 index.html
-assets/css/design-system.css   # identidade visual reutilizável
+assets/css/design-system.css   # identidade visual reutilizável (padrão Roadmap)
+assets/fonts/                  # Bricolage Grotesque e Instrument Sans (OFL)
 assets/css/app.css             # estilos específicos da aplicação
 assets/js/store.js             # dados, regras de domínio, histórico, persistência
 assets/js/ui.js                # ícones, toasts, modais, menus, diff

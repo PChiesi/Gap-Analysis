@@ -7,13 +7,13 @@
   const STORAGE_KEY = 'gap-analysis:v1';
 
   const SECTIONS = [
-    { id: 'cotacao',   name: 'Cotação',   color: '#3461f0' },
-    { id: 'proposta',  name: 'Proposta',  color: '#7c4dff' },
-    { id: 'apolice',   name: 'Apólice',   color: '#0d9488' },
-    { id: 'endosso',   name: 'Endosso',   color: '#d97706' },
-    { id: 'renovacao', name: 'Renovação', color: '#16a34a' },
-    { id: 'impressao', name: 'Impressão', color: '#e11d74' },
-    { id: 'outros',    name: 'Outros',    color: '#64748b' },
+    { id: 'cotacao',   name: 'Cotação',   color: '#0B6FB0' },
+    { id: 'proposta',  name: 'Proposta',  color: '#6D4BC4' },
+    { id: 'apolice',   name: 'Apólice',   color: '#006729' },
+    { id: 'endosso',   name: 'Endosso',   color: '#D99100' },
+    { id: 'renovacao', name: 'Renovação', color: '#0083A9' },
+    { id: 'impressao', name: 'Impressão', color: '#D6336C' },
+    { id: 'outros',    name: 'Outros',    color: '#5B6E7A' },
   ];
   const SECTION_MAP = Object.fromEntries(SECTIONS.map(s => [s.id, s]));
   const sectionOrder = ids => SECTIONS.map(s => s.id).filter(id => ids.includes(id));
