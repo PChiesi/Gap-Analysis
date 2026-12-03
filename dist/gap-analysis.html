@@ -5571,7 +5571,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   <script>
 /* =========================================================================
    Gap Analysis — trilha de tutoriais (página #/aprender)
-   Cada tutorial tem um vídeo curto (gravado por tools/tutoriais/*.js) e os
+   Cada tutorial tem um vídeo curto (gravado por tools/tutoriais/gravar.js) e os
    passos com o segundo em que começam no vídeo: clicar num passo pula para ele.
    ========================================================================= */
 (function () {
@@ -5583,7 +5583,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   const LIST = [
     {
       id: 'criar-requisito', title: 'Criar um requisito', level: 'Primeiros passos', icon: 'file', duration: '0:51', ready: true,
-      video: 'tutoriais/criar-requisito.mp4', poster: 'tutoriais/criar-requisito.jpg',
+      video: 'tutoriais/criar-requisito.mp4', poster: 'tutoriais/criar-requisito.jpg', try: { href: '#/requisito/novo', label: 'Experimentar agora: criar um requisito' },
       summary: 'Do começo: onde ficam os requisitos, como abrir o cadastro, preencher cada campo e salvar.',
       steps: [
         { t: 0, title: 'Abra a Biblioteca de requisitos', text: 'Na barra lateral, clique em <b>Biblioteca de requisitos</b>. É ali que ficam todos os requisitos, reaproveitados por todos os projetos.' },
@@ -5596,12 +5596,88 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         { t: 40.3, title: 'Salve', text: 'Clique em <b>Salvar requisito</b> (ou <kbd>Ctrl</kbd>+<kbd>S</kbd>). Ele recebe um código <span class="mono">REQ-…</span>, entra na biblioteca e fica pronto para ser alocado nos projetos.' },
       ],
     },
-    { id: 'criar-projeto', title: 'Criar um projeto', level: 'Primeiros passos', icon: 'folder', summary: 'Nome, descrição e ramo do projeto — e o que o ramo muda no gap.' },
-    { id: 'alocar', title: 'Alocar requisitos no projeto', level: 'Primeiros passos', icon: 'link', summary: 'Abas Gap e Alocados, seções por requisito e edição em lote.' },
-    { id: 'core', title: 'Marcar o que existe no sistema core', level: 'No dia a dia', icon: 'code', summary: 'O painel Desenvolvimento: o que precisa ser desenvolvido e o que já existe.' },
-    { id: 'arvore', title: 'Ler a árvore e o mapa de blocos', level: 'No dia a dia', icon: 'tree', summary: 'Visões Árvore e Blocos, filtros e a exportação do organograma.' },
-    { id: 'exportar', title: 'Gerar a especificação e o Excel', level: 'No dia a dia', icon: 'grid', summary: 'Documento para a TI (PDF/Word) e a planilha com cores e filtros.' },
-    { id: 'equipe', title: 'Trabalhar em equipe (SharePoint)', level: 'Avançado', icon: 'refresh', summary: 'Conectar o arquivo da equipe, sincronização e conflitos.' },
+    {
+      id: 'criar-projeto', title: 'Criar um projeto', level: 'Primeiros passos', icon: 'folder', duration: '0:39', ready: true,
+      video: 'tutoriais/criar-projeto.mp4', poster: 'tutoriais/criar-projeto.jpg', try: { href: '#/', label: 'Experimentar agora: criar um projeto' },
+      summary: 'Nome, descrição e ramo do projeto — e o que o ramo muda no gap.',
+      steps: [
+        { t: 0, title: 'Clique em Novo projeto', text: 'Na tela <b>Projetos</b>, o botão fica no canto de cima, à direita. Cada projeto é uma especificação.' },
+        { t: 4.6, title: 'Dê um nome', text: 'Use o nome do produto ou da entrega (ex.: <i>Seguro de Carga Expressa</i>).' },
+        { t: 11.6, title: 'Descrição (opcional)', text: 'Objetivo, escopo, produto — o que ajuda quem vai ler a especificação.' },
+        { t: 17.6, title: 'Escolha o ramo', text: 'O gap passa a considerar os requisitos desse <b>ramo</b> e os <b>gerais</b> (sem ramo). Sem ramo marcado, vale a biblioteca toda.' },
+        { t: 21.8, title: 'Crie o projeto', text: 'Clique em <b>Criar projeto</b>. Ele abre na hora.' },
+        { t: 27.2, title: 'Projeto zerado', text: 'A <b>cobertura</b> mostra quanto da biblioteca já está no projeto — no começo, 0%.' },
+        { t: 31.1, title: 'Aba Gap', text: 'A aba <b>Gap</b> lista o que falta alocar. Nome, descrição e ramo mudam depois em <b>Editar</b>.' },
+      ],
+    },
+    {
+      id: 'alocar', title: 'Alocar requisitos no projeto', level: 'Primeiros passos', icon: 'link', duration: '0:48', ready: true,
+      video: 'tutoriais/alocar.mp4', poster: 'tutoriais/alocar.jpg', try: { href: '#/', label: 'Experimentar agora: abrir um projeto' },
+      summary: 'Abas Gap e Alocados, seções por requisito e edição em lote.',
+      steps: [
+        { t: 0, title: 'A aba Gap', text: 'Mostra os requisitos que ainda não estão no projeto, com as seções de cada um.' },
+        { t: 2.3, title: 'Alocar um requisito', text: 'O botão <b>Alocar</b> traz o requisito em <b>todas as seções</b> dele.' },
+        { t: 7.4, title: 'Ligar e desligar seções', text: 'Na aba <b>Alocados</b>, clique numa seção do requisito para ligar ou desligar só ela.' },
+        { t: 17, title: 'Vários de uma vez', text: 'Marque a caixa do <b>bloco</b> (ou de cada linha) e use <b>Alocar em todas as seções</b> na barra que aparece.' },
+        { t: 26.8, title: 'Edição em lote', text: '<b>Editar em lote</b> (atalho <kbd>E</kbd>) abre a matriz requisito × seção.' },
+        { t: 30.8, title: 'Aplique as alterações', text: 'Marque e desmarque à vontade: nada é salvo até <b>Aplicar alterações</b>.' },
+        { t: 42.3, title: 'Cobertura', text: 'A cobertura sobe a cada alocação, por requisito e por seção. Tudo fica no histórico.' },
+      ],
+    },
+    {
+      id: 'core', title: 'Marcar o que existe no sistema core', level: 'No dia a dia', icon: 'code', duration: '0:38', ready: true,
+      video: 'tutoriais/core.mp4', poster: 'tutoriais/core.jpg', try: { href: '#/', label: 'Experimentar agora: abrir um projeto' },
+      summary: 'O painel Desenvolvimento: o que precisa ser desenvolvido e o que já existe.',
+      steps: [
+        { t: 0, title: 'Painel Desenvolvimento', text: 'Dos requisitos alocados, mostra quantos são <b>a desenvolver</b>, quantos já <b>existem no core</b> e quantos não foram avaliados.' },
+        { t: 3.5, title: 'Filtre pelo indicador', text: 'Clique num indicador (ex.: <b>A desenvolver</b>) para ver só esses requisitos na lista.' },
+        { t: 8, title: 'Mude na lista', text: 'Na coluna <b>Sistema core</b>, clique na etiqueta e escolha a nova marcação. Dá para desfazer pelo aviso.' },
+        { t: 16.5, title: 'Resolva os não avaliados', text: '<b>Ver não avaliados</b> lista o que falta decidir, para marcar um a um.' },
+        { t: 26.9, title: 'Tire o filtro', text: 'O filtro ativo aparece em <b>Filtros</b>; o <b>×</b> remove.' },
+        { t: 32.3, title: 'Onde mais aparece', text: 'Os números vão para o <b>Excel</b>, a <b>especificação</b> e os cartões de <b>Projetos</b>.' },
+      ],
+    },
+    {
+      id: 'arvore', title: 'Ler a árvore e o mapa de blocos', level: 'No dia a dia', icon: 'tree', duration: '0:45', ready: true,
+      video: 'tutoriais/arvore.mp4', poster: 'tutoriais/arvore.jpg', try: { href: '#/', label: 'Experimentar agora: abrir um projeto' },
+      summary: 'Visões Árvore e Blocos e a exportação do organograma.',
+      steps: [
+        { t: 0, title: 'Visão Árvore', text: 'Acima da lista, troque a visão para <b>Árvore</b>.' },
+        { t: 6.4, title: 'Como ler', text: 'No topo, o projeto; embaixo, as <b>seções</b> e, dentro delas, os <b>blocos</b> com o progresso.' },
+        { t: 9.2, title: 'Abra um bloco', text: 'Clique no bloco para ver os requisitos. Tracejado indica <b>gap</b>.' },
+        { t: 13, title: 'Requisito em várias seções', text: 'Passe o mouse num requisito: ele acende em todas as seções em que está.' },
+        { t: 18.4, title: 'Visão Blocos', text: 'O mapa bloco × seção mostra, em cada célula, o que já está alocado e o que falta.' },
+        { t: 26.3, title: 'Exporte o organograma', text: '<b>Exportar árvore (HTML)</b> gera um arquivo com a árvore inteira, aberta até os requisitos.' },
+        { t: 33.1, title: 'Navegue no arquivo', text: 'Abre em qualquer navegador: arraste para navegar, use o zoom, <b>Ajustar à tela</b> ou imprima.' },
+      ],
+    },
+    {
+      id: 'exportar', title: 'Gerar a especificação e o Excel', level: 'No dia a dia', icon: 'grid', duration: '0:39', ready: true,
+      video: 'tutoriais/exportar.mp4', poster: 'tutoriais/exportar.jpg', try: { href: '#/', label: 'Experimentar agora: abrir um projeto' },
+      summary: 'Documento para a TI (PDF/Word/HTML) e a planilha com cores e filtros.',
+      steps: [
+        { t: 0, title: 'Abra a Especificação', text: 'No projeto, o botão <b>Especificação</b> monta o documento para a TI, organizado por bloco.' },
+        { t: 3.9, title: 'Versão, autor e anexos', text: 'Preencha <b>versão</b> e <b>elaborado por</b>; ligue ou desligue sumário, pendências e matriz. A prévia já é o documento.' },
+        { t: 9.3, title: 'PDF, Word ou HTML', text: '<b>Imprimir / salvar PDF</b>, <b>Baixar Word</b> ou <b>Baixar HTML</b>.' },
+        { t: 13.1, title: 'Volte ao projeto', text: 'Use <b>Voltar</b> para retornar ao projeto.' },
+        { t: 17.7, title: 'Excel do projeto', text: 'O botão <b>Excel</b> baixa um .xlsx com 7 abas: resumo, requisitos, alocação, pendências, mapa, produtos e biblioteca.' },
+        { t: 22, title: 'Como fica a planilha', text: 'Cores de status, <b>filtros</b> no cabeçalho e cabeçalho fixo em cada aba.' },
+        { t: 30.9, title: 'Todos os projetos', text: 'Em <b>Projetos</b>, <b>Exportar Excel</b> junta todos os projetos, a biblioteca e os produtos. O CSV do gap fica no menu <b>⋯</b> do projeto.' },
+      ],
+    },
+    {
+      id: 'equipe', title: 'Trabalhar em equipe (SharePoint)', level: 'Avançado', icon: 'refresh', duration: '0:35', ready: true,
+      video: 'tutoriais/equipe.mp4', poster: 'tutoriais/equipe.jpg', try: { href: '#/', label: 'Experimentar agora: Conectar arquivo da equipe (barra lateral)' },
+      summary: 'Conectar o arquivo da equipe numa pasta sincronizada do SharePoint.',
+      steps: [
+        { t: 0, title: 'Conectar arquivo da equipe', text: 'Todos usam <b>o mesmo arquivo</b> numa pasta do SharePoint. O botão fica na barra lateral, em <b>Equipe</b>.' },
+        { t: 5.6, title: 'Sincronize a pasta', text: 'No SharePoint, clique em <b>Sincronizar</b> para a pasta aparecer no Explorador de Arquivos. O passo a passo está na janela.' },
+        { t: 8.9, title: 'Seu nome', text: 'Ele aparece no <b>histórico</b> de cada alteração que você fizer.' },
+        { t: 15.2, title: 'Criar ou abrir', text: 'A primeira pessoa clica em <b>Criar arquivo novo</b>; os colegas, em <b>Abrir arquivo existente</b>.' },
+        { t: 19.5, title: 'Escolha a pasta', text: 'Na janela do Windows, escolha a <b>pasta sincronizada</b> e, se o navegador pedir, clique em <b>Permitir</b>. (No vídeo, a janela é uma ilustração.)' },
+        { t: 25.8, title: 'Conectado', text: 'O app grava no arquivo a cada alteração e busca o que os colegas mudaram a cada 15 s. <b>Desconectar</b> volta aos dados deste computador.' },
+      ],
+    },
   ];
 
   /** Fontes do vídeo, na ordem: ao lado do app, um nível acima (dist/) e o site publicado. */
@@ -5839,7 +5915,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const html = act.map((a, i) => `<button type="button" class="fp-chip" data-fp-clear="${i}" title="Remover este filtro"><span class="fp-k">${esc(a.label)}</span>${esc(a.value)}${icon('x')}</button>`).join('')
         + (act.length > 1 ? '<button type="button" class="fp-clear-all" data-fp-clear="all">Limpar todos</button>' : '');
       const box = fp.querySelector('.fp-active'), cnt = fp.querySelector('.fp-count');
-      if (box.innerHTML !== html) box.innerHTML = html;
+      if (box._html !== html || !box.firstChild === !!html) { box.innerHTML = html; box._html = html; }
       const c = act.length ? String(act.length) : '';
       if (cnt.textContent !== c) cnt.textContent = c;
       fp.classList.toggle('has-active', !!act.length);
@@ -7711,7 +7787,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             <ol>${cur.steps.map((st, i) => `<li><button type="button" class="lv-step" data-t="${st.t}" data-i="${i}">
                 <span class="lv-sn">${i + 1}</span><span class="lv-st"><span class="lv-stt">${esc(st.title)} <span class="lv-time">${fmt(st.t)}</span></span><span class="lv-sd">${st.text}</span></span></button></li>`).join('')}</ol>
             <div class="lv-next">${(() => { const nx = T[T.indexOf(cur) + 1];
-              return `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Experimentar agora: criar um requisito</a>
+              return `${cur.try ? `<a class="btn btn-primary" href="${cur.try.href}">${icon('plus')}${esc(cur.try.label)}</a>` : ''}
                 ${nx ? `<span class="subtle small">Próximo: <b>${esc(nx.title)}</b>${nx.ready ? '' : ' (em breve)'}</span>` : ''}`; })()}</div>
           </div>
         </section>

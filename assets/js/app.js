@@ -221,7 +221,7 @@
       const html = act.map((a, i) => `<button type="button" class="fp-chip" data-fp-clear="${i}" title="Remover este filtro"><span class="fp-k">${esc(a.label)}</span>${esc(a.value)}${icon('x')}</button>`).join('')
         + (act.length > 1 ? '<button type="button" class="fp-clear-all" data-fp-clear="all">Limpar todos</button>' : '');
       const box = fp.querySelector('.fp-active'), cnt = fp.querySelector('.fp-count');
-      if (box.innerHTML !== html) box.innerHTML = html;
+      if (box._html !== html || !box.firstChild === !!html) { box.innerHTML = html; box._html = html; }
       const c = act.length ? String(act.length) : '';
       if (cnt.textContent !== c) cnt.textContent = c;
       fp.classList.toggle('has-active', !!act.length);
@@ -2093,7 +2093,7 @@
             <ol>${cur.steps.map((st, i) => `<li><button type="button" class="lv-step" data-t="${st.t}" data-i="${i}">
                 <span class="lv-sn">${i + 1}</span><span class="lv-st"><span class="lv-stt">${esc(st.title)} <span class="lv-time">${fmt(st.t)}</span></span><span class="lv-sd">${st.text}</span></span></button></li>`).join('')}</ol>
             <div class="lv-next">${(() => { const nx = T[T.indexOf(cur) + 1];
-              return `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Experimentar agora: criar um requisito</a>
+              return `${cur.try ? `<a class="btn btn-primary" href="${cur.try.href}">${icon('plus')}${esc(cur.try.label)}</a>` : ''}
                 ${nx ? `<span class="subtle small">Próximo: <b>${esc(nx.title)}</b>${nx.ready ? '' : ' (em breve)'}</span>` : ''}`; })()}</div>
           </div>
         </section>
