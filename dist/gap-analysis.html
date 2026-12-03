@@ -33,6 +33,7 @@
   --green-l: #6F96F0;   /* verde-lima (destaques, foco, ícones na lateral) */
   --blue:    #2E3A8C;   /* azul-petróleo (títulos) */
   --teal:    #D96AA7;   /* acento rosa-nuvem (projeto B, brilho) */
+  --teal-d:  #B8458A;   /* rosa mais fundo, para texto branco por cima */
   --ok:      #2FB98A;   /* completo (menta suave) */
   --red:     #E60018;
   --amber:   #D99100;
@@ -54,8 +55,8 @@
   --ink-900: #1C2453;
 
   /* Semânticas */
-  --success-500: #16936A;  --success-50: #E2F5EE;
-  --warning-500: #B87A00;  --warning-50: #FBF1DC;
+  --success-500: #0E7A57;  --success-50: #E2F5EE;   /* texto: ≥ 4,5:1 sobre o fundo claro do selo */
+  --warning-500: #8F5E00;  --warning-50: #FBF1DC;
   --danger-500:  #C80015;  --danger-50:  #FDE7E9;
   --info-500:    #00739A;  --info-50:    #E0F1F6;
 
@@ -68,7 +69,7 @@
   --border-strong: #C8CFE7;
   --text:          #1C2453;
   --text-2:        #4A5378;
-  --text-3:        #646C8C;
+  --text-3:        #5A6282;
   --title:         #2E3A8C;
   --primary:       var(--green);
   --primary-hover: var(--green-d);
@@ -87,6 +88,7 @@
   --sidebar-muted: #D3DBFA;
   --overlay:       rgba(22,26,64,.4);
   --toast-bg:      rgba(28,36,83, .9);
+  --tone-mix:      55%;   /* quanto da cor do selo entra no texto (o resto é a cor do texto) */
 
   /* Tipografia */
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
@@ -115,7 +117,7 @@
   color-scheme: dark;
   --bg: #090B1C; --surface: #11142B; --surface-2: #161A34; --surface-sunk: #1C203D;
   --border: #272C4C; --border-strong: #353B5E;
-  --text: #ECECEE; --text-2: #A4A5AB; --text-3: #8E8F96; --title: #F4F4F5;
+  --text: #ECECEE; --text-2: #A4A5AB; --text-3: #9C9DA5; --tone-mix: 58%; --title: #F4F4F5;
   --primary: #628DEC; --primary-hover: #7AA0F5;
   --primary-soft: rgba(111,150,240,.14); --primary-text: #A9C0FF; --on-primary: #ffffff;
   --seg: #181C37; --seg-on: #2B3054;
@@ -127,7 +129,7 @@
   --danger-500: #FF6B76;  --danger-50: rgba(230,0,24,.18);
   --info-500: #5CC3E2;    --info-50: rgba(236,150,210,.24);
   --ink-300: #3A3A40; --ink-400: #55565D; --ink-900: #ECECEE;
-  --sidebar-text: #A4A5AB; --sidebar-muted: #8E8F96;
+  --sidebar-text: #B4B5BB; --sidebar-muted: #A4A5AB;
   --overlay: rgba(0, 0, 0, .55);
   --toast-bg: rgba(34,39,80,.92);
   --shadow-sm: 0 6px 14px -8px rgba(0,0,0,.8);
@@ -381,7 +383,7 @@ kbd {
   background: var(--surface-sunk); color: var(--text-2);
 }
 .badge .dot { width: 7px; height: 7px; border-radius: 2px; background: var(--c, currentColor); }
-.badge-tone { background: color-mix(in srgb, var(--c) 12%, transparent); color: color-mix(in srgb, var(--c) 80%, var(--text)); }
+.badge-tone { background: color-mix(in srgb, var(--c) 12%, transparent); color: color-mix(in srgb, var(--c) var(--tone-mix), var(--text)); }
 .badge-success { background: var(--success-50); color: var(--success-500); }
 .badge-warning { background: var(--warning-50); color: var(--warning-500); }
 .badge-danger  { background: var(--danger-50);  color: var(--danger-500); }
@@ -648,7 +650,7 @@ body.rte-lock { overflow: hidden; }
 @media (max-width: 720px) {
   .ds-page-head { flex-direction: column; align-items: stretch; }
   .ds-page-head h1.ellipsis { white-space: normal; }
-  .toast-stack { left: var(--sp-4); right: var(--sp-4); }
+  .toast-stack { left: var(--sp-4); right: var(--sp-4); transform: none; }
   .toast { min-width: 0; max-width: none; }
 }
 @media (max-width: 900px) {
@@ -740,6 +742,7 @@ body.rte-lock { overflow: hidden; }
 .w-check { width: 40px; padding-right: 0 !important; }
 .cb { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; vertical-align: middle; }
 .req-cell { min-width: 240px; max-width: 460px; }
+.sec-cell { min-width: 220px; } /* seções lado a lado: no celular a linha não fica alta com uma seção por linha */
 .req-link { color: var(--text); }
 .req-link:hover { color: var(--primary); }
 .desc-snip { font-size: var(--fs-sm); color: var(--text-3); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
@@ -818,7 +821,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 @media (max-width: 900px) { .cmp-picker { grid-template-columns: 1fr; } .cmp-swap { justify-self: center; transform: rotate(90deg); } }
 .pill-a, .pill-b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; font-size: 11px; font-weight: 800; color: #fff; flex: none; margin-right: 2px; }
 .pill-a { background: var(--green); }
-.pill-b { background: var(--teal); }
+.pill-b { background: var(--teal-d); }
 .cmp-summary { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: var(--sp-4); }
 @media (max-width: 1000px) { .cmp-summary { grid-template-columns: 1fr; } }
 .venn-card { display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -906,8 +909,8 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .tn-root .ring .val { color: #fff; }
 .tn-root-name { font: 700 17px/1.15 var(--font-display); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .tn-root .muted { color: #D9E0FB; }
-.tn-root .badge-warning { background: rgba(217,145,0,.25); color: #FFD27A; }
-.tn-root .badge-success { background: rgba(111,150,240,.3); color: #E3EAFF; }
+.tn-root .badge-warning { background: #FFE3A8; color: #6B4500; }
+.tn-root .badge-success { background: rgba(255,255,255,.18); color: #fff; }
 
 .tree-branches { display: grid; grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr)); gap: 12px; width: 100%; align-items: start; position: relative; z-index: 1; }
 .tb { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
@@ -928,7 +931,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .tn-sec.collapsed .tn-chev { transform: rotate(-90deg); }
 .tn-sec-count { font-size: 12px; color: var(--text-2); }
 .tn-sec-count b { color: var(--text); }
-.tn-sec-count .gap-txt { color: var(--warning-500); font-weight: 600; }
+.tn-sec-count .gap-txt { color: var(--warning-500); font-weight: 600; white-space: nowrap; }
 .tn-sec .progress { height: 5px; background: color-mix(in srgb, var(--c) 14%, transparent); }
 
 /* Grupo de caixas */
@@ -1089,7 +1092,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 }
 .team-mini:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.28); }
 :root[data-theme="dark"] .team-btn, :root[data-theme="dark"] .team, :root[data-theme="dark"] .team-mini { border-color: var(--border); color: var(--text-2); }
-.side-note { font-size: 12px; color: #C0CAF2; margin: 2px 4px 6px; line-height: 1.45; }
+.side-note { font-size: 12px; color: #DCE3FF; margin: 2px 4px 6px; line-height: 1.45; }
 :root[data-theme="dark"] .side-note { color: var(--text-3); }
 .team-steps { margin: 0 0 var(--sp-5); padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: 13.5px; }
 .tl-by { color: var(--primary-text); font-weight: 600; }
@@ -1099,7 +1102,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 /* ==========================================================================
    Ramos
    ========================================================================== */
-.badge-ramo { background: transparent; border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); color: color-mix(in srgb, var(--c) 80%, var(--text)); gap: 4px; }
+.badge-ramo { background: transparent; border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); color: color-mix(in srgb, var(--c) var(--tone-mix), var(--text)); gap: 4px; }
 .badge-ramo svg { width: 11px; height: 11px; }
 .badge-ramo.general { --c: var(--ink-400); border-style: dashed; color: var(--text-3); }
 .chip-ramo { border-style: dashed; }
@@ -1234,12 +1237,14 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .tn-bloco { --b: var(--ink-400); border-radius: 12px; border: 1px solid color-mix(in srgb, var(--b) 35%, var(--border)); background: var(--surface); box-shadow: inset 3px 0 0 var(--b), 0 4px 12px -10px rgba(28,36,83,.3); overflow: hidden; transition: box-shadow .2s, opacity .2s; }
 .tn-bloco.open { box-shadow: inset 3px 0 0 var(--b), 0 10px 22px -14px var(--b); }
 .tn-bloco.dim { opacity: .35; }
-.tnb-head { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 9px 10px 9px 12px; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; }
+.tnb-head { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 9px 7px 9px 11px; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; }
 .tnb-head:hover { background: color-mix(in srgb, var(--b) 6%, transparent); }
-.tnb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
-.tnb-name { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 12.5px; font-weight: 700; line-height: 1.25; color: var(--text); }
-.tnb-name svg { width: 13px; height: 13px; flex: none; color: var(--b); margin-top: 1px; }
-.tnb-chev { width: 14px; height: 14px; flex: none; color: var(--text-3); transform: rotate(-90deg); transition: transform .3s var(--spring); }
+/* Colunas estreitas (7 seções): o ícone corre junto com o texto e a seta fica no canto, para o nome do bloco não quebrar palavra por palavra */
+.tnb-top { position: relative; display: block; padding-right: 15px; }
+.tree:not(.single) .tn-group { padding: 6px; }
+.tnb-name { display: block; font-size: 12.5px; font-weight: 700; line-height: 1.25; color: var(--text); overflow-wrap: break-word; }
+.tnb-name svg { display: inline-block; width: 13px; height: 13px; color: var(--b); vertical-align: -2px; margin-right: 4px; }
+.tnb-chev { position: absolute; right: 0; top: 1px; width: 14px; height: 14px; color: var(--text-3); transform: rotate(-90deg); transition: transform .3s var(--spring); }
 .tn-bloco.open .tnb-chev { transform: none; }
 .tnb-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-2); }
 .tnb-meta b { color: var(--text); }
@@ -1332,29 +1337,34 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 /* ==========================================================================
    Paleta "Stratosphere" (azul #6F96F0 → #628DEC → #626ACE → índigo #4854B7, acento rosa-nuvem)
    ========================================================================== */
-.ds-sidebar { background: linear-gradient(180deg, #6F96F0 0%, #628DEC 33%, #626ACE 67%, #4854B7 100%); }
-.ds-sidebar::before { background: radial-gradient(circle, rgba(246, 178, 222, .38), transparent 62%); }
+/* Texto branco precisa de ≥ 4,5:1: o fundo da lateral começa no índigo da paleta (#626ACE) e os azuis-claros
+   (#6F96F0/#628DEC) ficam no brilho do canto, longe do texto */
+.ds-sidebar { background: linear-gradient(180deg, #626ACE 0%, #5560C4 45%, #4854B7 100%); }
+.ds-sidebar::before { left: auto; right: -170px; top: -150px; background: radial-gradient(circle, rgba(111, 150, 240, .55), rgba(246, 178, 222, .18) 45%, transparent 66%); }
 .ds-sidebar::after { content: ""; position: absolute; z-index: -1; right: -120px; bottom: 120px; width: 280px; height: 280px; border-radius: 50%; background: radial-gradient(circle, rgba(150, 240, 210, .16), transparent 65%); pointer-events: none; }
 :root[data-theme="dark"] .ds-sidebar { background: linear-gradient(180deg, #1E2758 0%, #171D45 45%, #0E1230 100%); }
 /* Ícones e indicadores da lateral: brancos sobre o azul */
 .ds-nav a svg, .ds-sidebar-foot button svg, .team-btn svg, .ds-btn-side svg { color: #fff; opacity: .92; }
 :root[data-theme="dark"] .ds-nav a svg, :root[data-theme="dark"] .ds-sidebar-foot button svg, :root[data-theme="dark"] .team-btn svg, :root[data-theme="dark"] .ds-btn-side svg { color: #9DB5FF; }
 .ds-nav a.active { box-shadow: inset 3px 0 0 #fff, 0 10px 22px -16px rgba(20,24,70,.8); }
-.ds-nav-label { color: rgba(255,255,255,.72); }
+.ds-nav-label { color: #fff; }
+:root[data-theme="dark"] .ds-nav-label { color: var(--sidebar-muted); }
 .ds-brand-mark { background: linear-gradient(135deg, #fff, #DCE4FF); color: #4854B7; box-shadow: 0 6px 16px -8px rgba(20,24,70,.6); }
-.ds-brand-sub, .side-note { color: rgba(255,255,255,.75); }
-.team-txt small { color: rgba(255,255,255,.75); }
+.ds-brand-sub, .side-note, .ds-btn-side small { color: #fff; }
+.team-txt small { color: #fff; }
+:root[data-theme="dark"] .ds-brand-sub, :root[data-theme="dark"] .side-note, :root[data-theme="dark"] .ds-btn-side small, :root[data-theme="dark"] .team-txt small { color: var(--text-3); }
 .team-dot { background: #7BE8C0; box-shadow: 0 0 0 3px rgba(123,232,192,.28); }
 /* Botão principal da lateral: branco com texto índigo */
 .ds-btn-new { background: #fff; color: #3A449A; box-shadow: 0 8px 20px -10px rgba(20,24,70,.7); }
 .ds-btn-new:hover { background: #F3F5FF; box-shadow: 0 12px 24px -10px rgba(20,24,70,.8); }
-:root[data-theme="dark"] .ds-btn-new { background: linear-gradient(135deg, #6F96F0, #626ACE); color: #fff; }
+:root[data-theme="dark"] .ds-btn-new { background: linear-gradient(135deg, #626ACE, #4854B7); color: #fff; }
 /* Botão primário: degradê da referência */
-.btn-primary { background: linear-gradient(135deg, #628DEC, #4854B7); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 18px -10px #4854B7; }
+.btn-primary { background: linear-gradient(135deg, #626ACE, #4854B7); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 18px -10px #4854B7; }
 .btn-primary:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 12px 22px -10px #4854B7; }
 /* Raiz da árvore com o degradê */
-.tn-root { background: linear-gradient(150deg, #6F96F0, #626ACE 55%, #4854B7); }
-.tn-root::before { background: radial-gradient(circle, rgba(246, 178, 222, .45), transparent 62%); }
+.tn-root { background: linear-gradient(150deg, #626ACE, #4854B7); }
+.tn-root::before { left: auto; right: -90px; top: -110px; background: radial-gradient(circle, rgba(111, 150, 240, .5), rgba(246, 178, 222, .2) 45%, transparent 66%); }
+.tn-root .muted { color: #fff; }
 /* "Completo" fica em menta (semântico), não na cor da marca */
 .mx-btn.full { border-color: color-mix(in srgb, var(--ok) 60%, transparent); }
 .mx-btn::before { background: color-mix(in srgb, var(--ok) 32%, transparent); }
@@ -1490,24 +1500,34 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     const okColor = v => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v);
     const arr = v => (Array.isArray(v) ? v : []);
     const okItem = x => x && okId(x.id) && typeof x.name === 'string';
-    s.requirements = arr(s.requirements).filter(r => okItem(r));
-    s.projects = arr(s.projects).filter(p => okItem(p));
-    s.ramos = arr(s.ramos).filter(okItem);
+    // Ids repetidos (arquivo editado à mão): fica só a primeira ocorrência, senão um dos itens não teria como ser editado
+    const uniq = list => { const seen = new Set(); return list.filter(x => !seen.has(x.id) && seen.add(x.id)); };
+    const okDate = v => (typeof v === 'string' && !isNaN(new Date(v).getTime()) ? v : '');
+    s.requirements = uniq(arr(s.requirements).filter(r => okItem(r)));
+    s.projects = uniq(arr(s.projects).filter(p => okItem(p)));
+    s.ramos = uniq(arr(s.ramos).filter(okItem));
     s.ramos.forEach((x, i) => { if (!okColor(x.color)) x.color = RAMO_COLORS[i % RAMO_COLORS.length]; });
-    s.blocos = arr(s.blocos).filter(okItem);
+    s.blocos = uniq(arr(s.blocos).filter(okItem));
     s.blocos.forEach((x, i) => { if (!okColor(x.color)) x.color = BLOCO_COLORS[i % BLOCO_COLORS.length]; });
     const blocoIds = new Set(s.blocos.map(x => x.id));
     s.requirements.forEach(r => {
       r.sections = sectionOrder(arr(r.sections)); r.ramos = orderBy(s.ramos, arr(r.ramos));
-      r.bloco = blocoIds.has(r.bloco) ? r.bloco : null; r.history = arr(r.history).filter(h => h && typeof h === 'object');
+      r.bloco = blocoIds.has(r.bloco) ? r.bloco : null;
+      r.history = arr(r.history).filter(h => h && typeof h === 'object').map(h => {
+        if (h.type === 'edit') h.changes = arr(h.changes).filter(c => c && typeof c === 'object').map(c => (c.field === 'sections' || c.field === 'ramos') ? Object.assign(c, { from: arr(c.from), to: arr(c.to) }) : c);
+        if (h.sections !== undefined) h.sections = sectionOrder(arr(h.sections));
+        return h;
+      });
+      r.createdAt = okDate(r.createdAt); r.updatedAt = okDate(r.updatedAt) || r.createdAt;
       r.code = String(r.code || ''); r.description = typeof r.description === 'string' ? r.description : '';
     });
     const reqIds = new Set(s.requirements.map(r => r.id));
     s.projects.forEach(p => {
       p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)) }));
       p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
+      p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
     });
-    s.seq = Math.max(s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
+    s.seq = Math.max(+s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
     return s;
   }
 
@@ -1928,7 +1948,9 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     const BLOCO_DE = ['Dados do segurado', 'Dados do segurado', 'Vigência e emissão', 'Prêmio e pagamento', 'Coberturas', 'Prêmio e pagamento', 'Documentos e comunicação',
       'Vigência e emissão', 'Dados do segurado', 'Vigência e emissão', 'Documentos e comunicação', 'Prêmio e pagamento', 'Documentos e comunicação', 'Documentos e comunicação', 'Controles e auditoria'];
     let seedIdx = 0;
-    const R = (name, sections, description) => { const i = seedIdx++; return createRequirement({ name, sections, description, ramos: RAMOS_DE[i] || [], bloco: BL[BLOCO_DE[i]] }); };
+    // Se já houver um requisito igual (mesmo nome, tipo e bloco), reaproveita em vez de parar no meio com erro
+    const mk = args => { const c = findNameConflict(args.name, args.sections, null, getBloco(args.bloco) ? args.bloco : null); return c ? c.req : createRequirement(args); };
+    const R = (name, sections, description) => { const i = seedIdx++; return mk({ name, sections, description, ramos: RAMOS_DE[i] || [], bloco: BL[BLOCO_DE[i]] }); };
     const reqs = [
       R('Campo Nome do segurado', ['cotacao', 'proposta', 'apolice', 'impressao'],
         'Campo texto obrigatório para o nome completo do segurado.\n\nRegras:\n- Mínimo de 2 palavras\n- Máximo de 120 caracteres\n- Não aceitar caracteres especiais além de acentuação, apóstrofo e hífen\n- Deve ser exibido em caixa alta na impressão'),
@@ -1961,8 +1983,8 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       R('Log de auditoria', ['outros'],
         'Registrar todas as operações de usuário (quem, quando, o quê) por no mínimo 5 anos.'),
     ];
-    createRequirement({ name: 'Vistoria prévia do veículo', sections: ['proposta'], ramos: [AU], bloco: BL['Dados do item'], description: 'Agendar vistoria do veículo antes da emissão quando o veículo não tiver seguro anterior ou estiver há mais de 30 dias sem cobertura.' });
-    createRequirement({ name: 'Declaração pessoal de saúde', sections: ['proposta'], ramos: [VI], bloco: BL['Dados do risco'], description: 'Questionário de saúde obrigatório para capitais acima do limite de aceitação automática.' });
+    mk({ name: 'Vistoria prévia do veículo', sections: ['proposta'], ramos: [AU], bloco: BL['Dados do item'], description: 'Agendar vistoria do veículo antes da emissão quando o veículo não tiver seguro anterior ou estiver há mais de 30 dias sem cobertura.' });
+    mk({ name: 'Declaração pessoal de saúde', sections: ['proposta'], ramos: [VI], bloco: BL['Dados do risco'], description: 'Questionário de saúde obrigatório para capitais acima do limite de aceitação automática.' });
     const a = createProject({ name: 'Seguro Auto 2026', description: 'Especificação do novo fluxo de emissão do produto Auto.', ramos: [AU] });
     const b = createProject({ name: 'Residencial Digital', description: 'Jornada 100% digital para o produto Residencial.', ramos: [RE] });
     [[0, 'all'], [1, 'all'], [2, 'all'], [3, 'all'], [4, ['cotacao', 'proposta']], [5, 'all'], [7, 'all'], [9, 'all'], [11, 'all'], [12, 'all']]
@@ -1970,7 +1992,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     [[0, ['cotacao', 'proposta', 'apolice']], [1, 'all'], [2, 'all'], [3, ['cotacao']], [4, 'all'], [6, 'all'], [7, 'all'], [8, 'all'], [10, 'all'], [13, 'all']]
       .forEach(([i, s]) => setAllocation(b.id, reqs[i].id, s === 'all' ? reqs[i].sections : s, { silent: true }));
     // Blocos de corretor, item e risco (alguns ainda em gap nos projetos)
-    const X = (name, sections, ramos, bloco, description) => createRequirement({ name, sections, ramos, bloco: BL[bloco], description });
+    const X = (name, sections, ramos, bloco, description) => mk({ name, sections, ramos, bloco: BL[bloco], description });
     const cor1 = X('Nome do corretor', ['cotacao', 'proposta', 'apolice', 'impressao'], [], 'Dados do corretor', 'Preenchido a partir do cadastro do corretor logado. Exibir na impressão da apólice.');
     const cor2 = X('Código SUSEP do corretor', ['cotacao', 'proposta', 'apolice'], [], 'Dados do corretor', 'Validar o código SUSEP ativo na base de corretores antes de emitir.');
     X('Percentual de comissão', ['cotacao', 'proposta'], [], 'Dados do corretor', 'Permitir ajuste da comissão dentro da faixa do produto, com reflexo no prêmio.');
@@ -2064,11 +2086,14 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   /* Datas */
   const dtf = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const df = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
-  const fmtDateTime = iso => iso ? dtf.format(new Date(iso)) : '—';
-  const fmtDate = iso => iso ? df.format(new Date(iso)) : '—';
+  // Datas vindas de backup ou do arquivo da equipe podem estar inválidas: mostra "—" em vez de quebrar a tela
+  const validDate = iso => { if (!iso) return null; const d = new Date(iso); return isNaN(d.getTime()) ? null : d; };
+  const fmtDateTime = iso => { const d = validDate(iso); return d ? dtf.format(d) : '—'; };
+  const fmtDate = iso => { const d = validDate(iso); return d ? df.format(d) : '—'; };
   function relative(iso) {
-    if (!iso) return '—';
-    const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+    const dt = validDate(iso);
+    if (!dt) return '—';
+    const diff = (Date.now() - dt.getTime()) / 1000;
     if (diff < 45) return 'agora mesmo';
     if (diff < 3600) return `há ${Math.round(diff / 60)} min`;
     if (diff < 86400) return `há ${Math.round(diff / 3600)} h`;
@@ -2150,6 +2175,17 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     return api;
   }
   document.addEventListener('keydown', e => {
+    // Tab circula só dentro do modal aberto (aria-modal): o foco não vai para a página atrás
+    if (e.key === 'Tab' && modalStack.length) {
+      const el = modalStack[modalStack.length - 1].el;
+      const f = Array.from(el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [contenteditable=true], [tabindex]:not([tabindex="-1"])')).filter(x => x.offsetParent !== null || x === document.activeElement);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (!el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      return;
+    }
     if (e.key === 'Escape' && modalStack.length) {
       const top = modalStack[modalStack.length - 1];
       if (top.dismissible) { e.preventDefault(); top.close(); }
@@ -3368,7 +3404,8 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   const fchipValue = (t, current) => t.dataset.v === (current || '') ? '' : t.dataset.v;
 
   function csv(rows) {
-    const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    // Texto que começa com = + - @ vira fórmula no Excel: um apóstrofo na frente mantém como texto
+    const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     return '﻿' + rows.map(r => r.map(cell).join(';')).join('\n');
   }
   const secNames = ids => ids.map(id => Store.SECTION_MAP[id]?.name).filter(Boolean).join(', ');
@@ -3915,7 +3952,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>
             <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${r.ramos.length ? ` <span class="req-ramos">${UI.ramoBadges(r.ramos, '')}</span>` : ''}${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
-            <td><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
+            <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
             <td class="nowrap" style="text-align:right">${a
@@ -4509,7 +4546,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     function historyItem(h) {
       const ic = h.type === 'create' ? 'plus' : h.type === 'alloc' ? 'link' : 'edit';
       let body = '';
-      if (h.type === 'edit') body = h.changes.map(c => {
+      if (h.type === 'edit') body = (Array.isArray(h.changes) ? h.changes : []).map(c => {
         if (c.field === 'name') return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(c.from)}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(c.to)}</ins></div></div>`;
         if (c.field === 'sections') {
           const add = c.to.filter(x => !c.from.includes(x)), rem = c.from.filter(x => !c.to.includes(x));

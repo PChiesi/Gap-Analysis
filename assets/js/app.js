@@ -188,7 +188,8 @@
   const fchipValue = (t, current) => t.dataset.v === (current || '') ? '' : t.dataset.v;
 
   function csv(rows) {
-    const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    // Texto que começa com = + - @ vira fórmula no Excel: um apóstrofo na frente mantém como texto
+    const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     return '﻿' + rows.map(r => r.map(cell).join(';')).join('\n');
   }
   const secNames = ids => ids.map(id => Store.SECTION_MAP[id]?.name).filter(Boolean).join(', ');
@@ -735,7 +736,7 @@
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>
             <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${r.ramos.length ? ` <span class="req-ramos">${UI.ramoBadges(r.ramos, '')}</span>` : ''}${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
-            <td><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
+            <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
             <td class="nowrap" style="text-align:right">${a
@@ -1329,7 +1330,7 @@
     function historyItem(h) {
       const ic = h.type === 'create' ? 'plus' : h.type === 'alloc' ? 'link' : 'edit';
       let body = '';
-      if (h.type === 'edit') body = h.changes.map(c => {
+      if (h.type === 'edit') body = (Array.isArray(h.changes) ? h.changes : []).map(c => {
         if (c.field === 'name') return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(c.from)}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(c.to)}</ins></div></div>`;
         if (c.field === 'sections') {
           const add = c.to.filter(x => !c.from.includes(x)), rem = c.from.filter(x => !c.to.includes(x));

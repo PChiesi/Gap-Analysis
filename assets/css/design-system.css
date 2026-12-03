@@ -20,6 +20,7 @@
   --green-l: #6F96F0;   /* verde-lima (destaques, foco, ícones na lateral) */
   --blue:    #2E3A8C;   /* azul-petróleo (títulos) */
   --teal:    #D96AA7;   /* acento rosa-nuvem (projeto B, brilho) */
+  --teal-d:  #B8458A;   /* rosa mais fundo, para texto branco por cima */
   --ok:      #2FB98A;   /* completo (menta suave) */
   --red:     #E60018;
   --amber:   #D99100;
@@ -41,8 +42,8 @@
   --ink-900: #1C2453;
 
   /* Semânticas */
-  --success-500: #16936A;  --success-50: #E2F5EE;
-  --warning-500: #B87A00;  --warning-50: #FBF1DC;
+  --success-500: #0E7A57;  --success-50: #E2F5EE;   /* texto: ≥ 4,5:1 sobre o fundo claro do selo */
+  --warning-500: #8F5E00;  --warning-50: #FBF1DC;
   --danger-500:  #C80015;  --danger-50:  #FDE7E9;
   --info-500:    #00739A;  --info-50:    #E0F1F6;
 
@@ -55,7 +56,7 @@
   --border-strong: #C8CFE7;
   --text:          #1C2453;
   --text-2:        #4A5378;
-  --text-3:        #646C8C;
+  --text-3:        #5A6282;
   --title:         #2E3A8C;
   --primary:       var(--green);
   --primary-hover: var(--green-d);
@@ -74,6 +75,7 @@
   --sidebar-muted: #D3DBFA;
   --overlay:       rgba(22,26,64,.4);
   --toast-bg:      rgba(28,36,83, .9);
+  --tone-mix:      55%;   /* quanto da cor do selo entra no texto (o resto é a cor do texto) */
 
   /* Tipografia */
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
@@ -102,7 +104,7 @@
   color-scheme: dark;
   --bg: #090B1C; --surface: #11142B; --surface-2: #161A34; --surface-sunk: #1C203D;
   --border: #272C4C; --border-strong: #353B5E;
-  --text: #ECECEE; --text-2: #A4A5AB; --text-3: #8E8F96; --title: #F4F4F5;
+  --text: #ECECEE; --text-2: #A4A5AB; --text-3: #9C9DA5; --tone-mix: 58%; --title: #F4F4F5;
   --primary: #628DEC; --primary-hover: #7AA0F5;
   --primary-soft: rgba(111,150,240,.14); --primary-text: #A9C0FF; --on-primary: #ffffff;
   --seg: #181C37; --seg-on: #2B3054;
@@ -114,7 +116,7 @@
   --danger-500: #FF6B76;  --danger-50: rgba(230,0,24,.18);
   --info-500: #5CC3E2;    --info-50: rgba(236,150,210,.24);
   --ink-300: #3A3A40; --ink-400: #55565D; --ink-900: #ECECEE;
-  --sidebar-text: #A4A5AB; --sidebar-muted: #8E8F96;
+  --sidebar-text: #B4B5BB; --sidebar-muted: #A4A5AB;
   --overlay: rgba(0, 0, 0, .55);
   --toast-bg: rgba(34,39,80,.92);
   --shadow-sm: 0 6px 14px -8px rgba(0,0,0,.8);
@@ -368,7 +370,7 @@ kbd {
   background: var(--surface-sunk); color: var(--text-2);
 }
 .badge .dot { width: 7px; height: 7px; border-radius: 2px; background: var(--c, currentColor); }
-.badge-tone { background: color-mix(in srgb, var(--c) 12%, transparent); color: color-mix(in srgb, var(--c) 80%, var(--text)); }
+.badge-tone { background: color-mix(in srgb, var(--c) 12%, transparent); color: color-mix(in srgb, var(--c) var(--tone-mix), var(--text)); }
 .badge-success { background: var(--success-50); color: var(--success-500); }
 .badge-warning { background: var(--warning-50); color: var(--warning-500); }
 .badge-danger  { background: var(--danger-50);  color: var(--danger-500); }

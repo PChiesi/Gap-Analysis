@@ -64,24 +64,34 @@
     const okColor = v => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v);
     const arr = v => (Array.isArray(v) ? v : []);
     const okItem = x => x && okId(x.id) && typeof x.name === 'string';
-    s.requirements = arr(s.requirements).filter(r => okItem(r));
-    s.projects = arr(s.projects).filter(p => okItem(p));
-    s.ramos = arr(s.ramos).filter(okItem);
+    // Ids repetidos (arquivo editado à mão): fica só a primeira ocorrência, senão um dos itens não teria como ser editado
+    const uniq = list => { const seen = new Set(); return list.filter(x => !seen.has(x.id) && seen.add(x.id)); };
+    const okDate = v => (typeof v === 'string' && !isNaN(new Date(v).getTime()) ? v : '');
+    s.requirements = uniq(arr(s.requirements).filter(r => okItem(r)));
+    s.projects = uniq(arr(s.projects).filter(p => okItem(p)));
+    s.ramos = uniq(arr(s.ramos).filter(okItem));
     s.ramos.forEach((x, i) => { if (!okColor(x.color)) x.color = RAMO_COLORS[i % RAMO_COLORS.length]; });
-    s.blocos = arr(s.blocos).filter(okItem);
+    s.blocos = uniq(arr(s.blocos).filter(okItem));
     s.blocos.forEach((x, i) => { if (!okColor(x.color)) x.color = BLOCO_COLORS[i % BLOCO_COLORS.length]; });
     const blocoIds = new Set(s.blocos.map(x => x.id));
     s.requirements.forEach(r => {
       r.sections = sectionOrder(arr(r.sections)); r.ramos = orderBy(s.ramos, arr(r.ramos));
-      r.bloco = blocoIds.has(r.bloco) ? r.bloco : null; r.history = arr(r.history).filter(h => h && typeof h === 'object');
+      r.bloco = blocoIds.has(r.bloco) ? r.bloco : null;
+      r.history = arr(r.history).filter(h => h && typeof h === 'object').map(h => {
+        if (h.type === 'edit') h.changes = arr(h.changes).filter(c => c && typeof c === 'object').map(c => (c.field === 'sections' || c.field === 'ramos') ? Object.assign(c, { from: arr(c.from), to: arr(c.to) }) : c);
+        if (h.sections !== undefined) h.sections = sectionOrder(arr(h.sections));
+        return h;
+      });
+      r.createdAt = okDate(r.createdAt); r.updatedAt = okDate(r.updatedAt) || r.createdAt;
       r.code = String(r.code || ''); r.description = typeof r.description === 'string' ? r.description : '';
     });
     const reqIds = new Set(s.requirements.map(r => r.id));
     s.projects.forEach(p => {
       p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)) }));
       p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
+      p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
     });
-    s.seq = Math.max(s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
+    s.seq = Math.max(+s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
     return s;
   }
 
@@ -502,7 +512,9 @@
     const BLOCO_DE = ['Dados do segurado', 'Dados do segurado', 'Vigência e emissão', 'Prêmio e pagamento', 'Coberturas', 'Prêmio e pagamento', 'Documentos e comunicação',
       'Vigência e emissão', 'Dados do segurado', 'Vigência e emissão', 'Documentos e comunicação', 'Prêmio e pagamento', 'Documentos e comunicação', 'Documentos e comunicação', 'Controles e auditoria'];
     let seedIdx = 0;
-    const R = (name, sections, description) => { const i = seedIdx++; return createRequirement({ name, sections, description, ramos: RAMOS_DE[i] || [], bloco: BL[BLOCO_DE[i]] }); };
+    // Se já houver um requisito igual (mesmo nome, tipo e bloco), reaproveita em vez de parar no meio com erro
+    const mk = args => { const c = findNameConflict(args.name, args.sections, null, getBloco(args.bloco) ? args.bloco : null); return c ? c.req : createRequirement(args); };
+    const R = (name, sections, description) => { const i = seedIdx++; return mk({ name, sections, description, ramos: RAMOS_DE[i] || [], bloco: BL[BLOCO_DE[i]] }); };
     const reqs = [
       R('Campo Nome do segurado', ['cotacao', 'proposta', 'apolice', 'impressao'],
         'Campo texto obrigatório para o nome completo do segurado.\n\nRegras:\n- Mínimo de 2 palavras\n- Máximo de 120 caracteres\n- Não aceitar caracteres especiais além de acentuação, apóstrofo e hífen\n- Deve ser exibido em caixa alta na impressão'),
@@ -535,8 +547,8 @@
       R('Log de auditoria', ['outros'],
         'Registrar todas as operações de usuário (quem, quando, o quê) por no mínimo 5 anos.'),
     ];
-    createRequirement({ name: 'Vistoria prévia do veículo', sections: ['proposta'], ramos: [AU], bloco: BL['Dados do item'], description: 'Agendar vistoria do veículo antes da emissão quando o veículo não tiver seguro anterior ou estiver há mais de 30 dias sem cobertura.' });
-    createRequirement({ name: 'Declaração pessoal de saúde', sections: ['proposta'], ramos: [VI], bloco: BL['Dados do risco'], description: 'Questionário de saúde obrigatório para capitais acima do limite de aceitação automática.' });
+    mk({ name: 'Vistoria prévia do veículo', sections: ['proposta'], ramos: [AU], bloco: BL['Dados do item'], description: 'Agendar vistoria do veículo antes da emissão quando o veículo não tiver seguro anterior ou estiver há mais de 30 dias sem cobertura.' });
+    mk({ name: 'Declaração pessoal de saúde', sections: ['proposta'], ramos: [VI], bloco: BL['Dados do risco'], description: 'Questionário de saúde obrigatório para capitais acima do limite de aceitação automática.' });
     const a = createProject({ name: 'Seguro Auto 2026', description: 'Especificação do novo fluxo de emissão do produto Auto.', ramos: [AU] });
     const b = createProject({ name: 'Residencial Digital', description: 'Jornada 100% digital para o produto Residencial.', ramos: [RE] });
     [[0, 'all'], [1, 'all'], [2, 'all'], [3, 'all'], [4, ['cotacao', 'proposta']], [5, 'all'], [7, 'all'], [9, 'all'], [11, 'all'], [12, 'all']]
@@ -544,7 +556,7 @@
     [[0, ['cotacao', 'proposta', 'apolice']], [1, 'all'], [2, 'all'], [3, ['cotacao']], [4, 'all'], [6, 'all'], [7, 'all'], [8, 'all'], [10, 'all'], [13, 'all']]
       .forEach(([i, s]) => setAllocation(b.id, reqs[i].id, s === 'all' ? reqs[i].sections : s, { silent: true }));
     // Blocos de corretor, item e risco (alguns ainda em gap nos projetos)
-    const X = (name, sections, ramos, bloco, description) => createRequirement({ name, sections, ramos, bloco: BL[bloco], description });
+    const X = (name, sections, ramos, bloco, description) => mk({ name, sections, ramos, bloco: BL[bloco], description });
     const cor1 = X('Nome do corretor', ['cotacao', 'proposta', 'apolice', 'impressao'], [], 'Dados do corretor', 'Preenchido a partir do cadastro do corretor logado. Exibir na impressão da apólice.');
     const cor2 = X('Código SUSEP do corretor', ['cotacao', 'proposta', 'apolice'], [], 'Dados do corretor', 'Validar o código SUSEP ativo na base de corretores antes de emitir.');
     X('Percentual de comissão', ['cotacao', 'proposta'], [], 'Dados do corretor', 'Permitir ajuste da comissão dentro da faixa do produto, com reflexo no prêmio.');

@@ -56,11 +56,14 @@
   /* Datas */
   const dtf = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const df = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
-  const fmtDateTime = iso => iso ? dtf.format(new Date(iso)) : '—';
-  const fmtDate = iso => iso ? df.format(new Date(iso)) : '—';
+  // Datas vindas de backup ou do arquivo da equipe podem estar inválidas: mostra "—" em vez de quebrar a tela
+  const validDate = iso => { if (!iso) return null; const d = new Date(iso); return isNaN(d.getTime()) ? null : d; };
+  const fmtDateTime = iso => { const d = validDate(iso); return d ? dtf.format(d) : '—'; };
+  const fmtDate = iso => { const d = validDate(iso); return d ? df.format(d) : '—'; };
   function relative(iso) {
-    if (!iso) return '—';
-    const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+    const dt = validDate(iso);
+    if (!dt) return '—';
+    const diff = (Date.now() - dt.getTime()) / 1000;
     if (diff < 45) return 'agora mesmo';
     if (diff < 3600) return `há ${Math.round(diff / 60)} min`;
     if (diff < 86400) return `há ${Math.round(diff / 3600)} h`;
@@ -142,6 +145,17 @@
     return api;
   }
   document.addEventListener('keydown', e => {
+    // Tab circula só dentro do modal aberto (aria-modal): o foco não vai para a página atrás
+    if (e.key === 'Tab' && modalStack.length) {
+      const el = modalStack[modalStack.length - 1].el;
+      const f = Array.from(el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [contenteditable=true], [tabindex]:not([tabindex="-1"])')).filter(x => x.offsetParent !== null || x === document.activeElement);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (!el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      return;
+    }
     if (e.key === 'Escape' && modalStack.length) {
       const top = modalStack[modalStack.length - 1];
       if (top.dismissible) { e.preventDefault(); top.close(); }
