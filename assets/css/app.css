@@ -1040,3 +1040,36 @@ button.dev-badge:hover { filter: brightness(.97); box-shadow: var(--shadow-xs); 
 
 .pc-dev { display: flex; flex-wrap: wrap; gap: 6px; }
 .pc-dev .dev-badge { height: 22px; font-size: 11.5px; padding: 0 8px; }
+
+/* ==========================================================================
+   Painel de filtros recolhível
+   ========================================================================== */
+.fpanel { display: flex; flex-direction: column; gap: 10px; }
+.fp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 32px; }
+.fp-toggle { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+  font: 600 13px var(--font-body, inherit); color: var(--text-2); cursor: pointer; transition: background .15s, border-color .15s; }
+.fp-toggle:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.fp-toggle svg { width: 15px; height: 15px; }
+.fp-toggle .fp-chev { width: 14px; height: 14px; color: var(--text-3); transition: transform .2s; }
+.fpanel.open .fp-toggle { background: var(--sel-bg); border-color: var(--sel-bd); color: var(--title); }
+.fpanel.open .fp-chev { transform: rotate(180deg); }
+.fp-count:empty { display: none; }
+.fp-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--primary); color: var(--on-primary); font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; }
+.fp-active { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fp-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; border-radius: 99px; border: 1px solid var(--sel-bd); background: var(--sel-bg);
+  font: 600 12.5px var(--font-body, inherit); color: var(--title); cursor: pointer; }
+.fp-chip .fp-k { font-weight: 500; color: var(--text-3); }
+.fp-chip .fp-k::after { content: ':'; }
+.fp-chip svg { width: 12px; height: 12px; color: var(--text-3); }
+.fp-chip:hover svg { color: var(--title); }
+.fp-clear-all { border: 0; background: none; font: 600 12.5px var(--font-body, inherit); color: var(--text-3); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.fp-clear-all:hover { color: var(--title); }
+.fpanel.open .fp-active { display: none; }
+.fp-body { display: none; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: 14px; background: var(--surface-2); }
+.fpanel.open .fp-body { display: flex; animation: fpIn .18s ease-out; }
+@keyframes fpIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.fp-body:empty, .fp-body > div:empty { display: none; }
+.fbar-seg { align-items: center; }
+.fbar-seg .fbar-label { padding-top: 0; }
+.fbar-seg .segmented { justify-self: start; }
+.tree-filter .fpanel { padding: 0; }

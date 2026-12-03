@@ -189,6 +189,61 @@
       <div class="fbar-chips">${chip('', all, total)}${options.map(o => chip(o.id, o.name, o.count, o.color, o.cls)).join('')}</div>
     </div>`;
   }
+  /* ----- Painel de filtros recolhível -----
+     Começa recolhido. Recolhido, mostra só os filtros ativos (com × para tirar cada um).
+     O resumo é montado a partir das barras dentro do painel, então vale para qualquer tela. */
+  const fpOpen = {};
+  function fpanel(key, inner) {
+    const open = !!fpOpen[key];
+    return `<div class="fpanel ${open ? 'open' : ''}" data-fpanel="${key}">
+      <div class="fp-head">
+        <button type="button" class="fp-toggle" data-fp-toggle aria-expanded="${open}">${icon('filter')}<span>Filtros</span><span class="fp-count"></span>${icon('chevronDown', 'fp-chev')}</button>
+        <div class="fp-active"></div>
+      </div>
+      <div class="fp-body">${inner}</div></div>`;
+  }
+  function fpSync(scope = document) {
+    $$('.fpanel', scope).forEach(fp => {
+      const body = fp.querySelector('.fp-body'); if (!body) return;
+      const act = [];
+      $$('.fbar', body).forEach(bar => {
+        const on = bar.querySelector('.fchip.on:not([data-v=""])'); if (!on) return;
+        const lbl = bar.querySelector('.fbar-label')?.childNodes; let name = '';
+        if (lbl) lbl.forEach(n => { if (n.nodeType === 3) name += n.textContent; });
+        act.push({ label: name.trim(), value: on.querySelector('span:not(.fcount):not(.fx):not(.fdot)')?.textContent || on.textContent.trim(), el: on });
+      });
+      $$('.segmented[data-fp-seg]', body).forEach(seg => {
+        const on = seg.querySelector('button.active'); if (!on || on.hasAttribute('data-fdef')) return;
+        act.push({ label: seg.dataset.fpSeg, value: on.textContent.trim(), el: seg.querySelector('[data-fdef]') });
+      });
+      fp._act = act.map(a => a.el);
+      const html = act.map((a, i) => `<button type="button" class="fp-chip" data-fp-clear="${i}" title="Remover este filtro"><span class="fp-k">${esc(a.label)}</span>${esc(a.value)}${icon('x')}</button>`).join('')
+        + (act.length > 1 ? '<button type="button" class="fp-clear-all" data-fp-clear="all">Limpar todos</button>' : '');
+      const box = fp.querySelector('.fp-active'), cnt = fp.querySelector('.fp-count');
+      if (box.innerHTML !== html) box.innerHTML = html;
+      const c = act.length ? String(act.length) : '';
+      if (cnt.textContent !== c) cnt.textContent = c;
+      fp.classList.toggle('has-active', !!act.length);
+    });
+  }
+  let fpQueued = false;
+  const fpSchedule = () => { if (fpQueued) return; fpQueued = true; requestAnimationFrame(() => { fpQueued = false; fpSync(); }); };
+  new MutationObserver(muts => { if (muts.some(m => !m.target.closest || !m.target.closest('.fp-head'))) fpSchedule(); })
+    .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('click', e => {
+    const tg = e.target.closest('[data-fp-toggle]');
+    if (tg) { const fp = tg.closest('.fpanel'); const open = !fp.classList.contains('open'); fpOpen[fp.dataset.fpanel] = open; fp.classList.toggle('open', open); tg.setAttribute('aria-expanded', open); return; }
+    const cl = e.target.closest('[data-fp-clear]');
+    if (cl) {
+      const fp = cl.closest('.fpanel'), key = fp.dataset.fpanel;
+      if (cl.dataset.fpClear !== 'all') { const el = (fp._act || [])[+cl.dataset.fpClear]; el && el.click(); return; }
+      // “Limpar todos”: cada clique pode redesenhar a tela, então tira um filtro por vez pelo estado atual
+      let guard = 12;
+      const step = () => { const now = $(`.fpanel[data-fpanel="${key}"]`); if (!now || !guard--) return; fpSync(now.parentNode); const el = (now._act || [])[0]; if (el) { el.click(); setTimeout(step, 0); } };
+      step();
+    }
+  });
+
   // Blocos: filtro ('__sem' = requisitos sem bloco), opções de chip e seletor único do cadastro
   const coreFilterOk = (r, f) => !f || (f === 'sim' ? r.core === true : f === 'nao' ? r.core === false : r.core !== true && r.core !== false);
   const blocoFilterOk = (r, f) => !f || (f === '__sem' ? !r.bloco : r.bloco === f);
@@ -470,10 +525,17 @@
       { icon: 'compare', label: 'Comparar com outro projeto', onClick: () => go('#/comparar?a=' + p.id) },
       { icon: 'file', label: 'Gerar especificação funcional', onClick: () => go('#/projeto/' + p.id + '/especificacao') },
       { icon: 'grid', label: 'Exportar para Excel (.xlsx)', onClick: () => exportExcel(p) },
+      { icon: 'tree', label: 'Exportar árvore como organograma (HTML)', onClick: () => exportTree(p) },
       { icon: 'download', label: 'Exportar gap (CSV)', onClick: () => exportProjectCsv(p) },
       '-',
       { icon: 'trash', label: 'Excluir projeto', danger: true, onClick: () => deleteProjectFlow(p, inside ? () => go('#/') : null) },
     ]);
+  }
+
+  /** Árvore inteira (projeto → seções → blocos → requisitos) num HTML autônomo. */
+  function exportTree(p, showGap = (vs.proj[p.id]?.showGap ?? true)) {
+    try { TreeExport.download(p, { showGap }); UI.toast('Árvore exportada em HTML — abra o arquivo no navegador'); }
+    catch (e) { console.error(e); UI.toast('Não foi possível gerar a árvore', 'error'); }
   }
 
   /** Excel do projeto (p) ou de todos os projetos (sem p). */
@@ -887,9 +949,7 @@
         <div class="tabs" id="pj-tabs" role="tablist" style="padding:0 var(--sp-4)"></div>
         <div class="filters">
           <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span></div>
-          <div id="pj-fsec"></div>
-          <div id="pj-fbloco"></div>
-          <div id="pj-fcore"></div>
+          ${fpanel('proj-list', '<div id="pj-fsec"></div><div id="pj-fbloco"></div><div id="pj-fcore"></div>')}
         </div>
         <div id="pj-bulk"></div>
         <div id="pj-list"></div>
@@ -1106,9 +1166,10 @@
               <label class="toggle"><input type="checkbox" id="pj-showgap" ${st.showGap ? 'checked' : ''}><span class="toggle-ui"></span>Mostrar gap</label>
               <button class="btn btn-sm btn-ghost" data-tcollapse="all">${icon('box')}${hasBlocos() ? 'Fechar blocos' : 'Recolher tudo'}</button>
               <button class="btn btn-sm btn-ghost" data-tcollapse="none">${hasBlocos() ? 'Abrir tudo' : 'Expandir tudo'}</button>
+              <button class="btn btn-sm" data-act="tree-html" title="Arquivo HTML com a árvore inteira aberta até os requisitos, como um organograma (sem limite de tamanho)">${icon('download')}Exportar árvore (HTML)</button>
             </div>
           </div>
-          <div class="tree-filter">${filterBar({ key: 'tsec', label: 'Seção', total: undefined, options: sectionOptions(), value: st.section, all: 'Todas as seções', hint: 'mostra só o ramo da árvore escolhido' })}</div>
+          <div class="tree-filter">${fpanel('proj-tree', filterBar({ key: 'tsec', label: 'Seção', total: undefined, options: sectionOptions(), value: st.section, all: 'Todas as seções', hint: 'mostra só o ramo da árvore escolhido' }))}</div>
           <div class="tree-legend">
             ${hasBlocos() ? `<span><i class="lg-bloco"></i>Bloco (clique para abrir)</span>` : ''}
             <span><i class="lg-box on"></i>Alocado</span>
@@ -1350,6 +1411,7 @@
           else if (t.dataset.act === 'edit') projectModal(p);
           else if (t.dataset.act === 'menu') projectMenu(t, p, { inside: true });
           else if (t.dataset.act === 'xlsx') exportExcel(p);
+          else if (t.dataset.act === 'tree-html') exportTree(p, st.showGap);
           else if (t.dataset.coreSet) { e.stopPropagation(); coreMenu(t, t.dataset.coreSet, () => refresh(root)); }
           else if (t.dataset.pcore) {
             const k = t.dataset.pcore;
@@ -1422,19 +1484,17 @@
         <div class="filters">
           <div class="filters-top">
             ${searchBox('l-q', st.q, 'Buscar por código, nome ou descrição…')}
-            <div class="row gap-2"><span class="fbar-label">${icon('folder')}Uso</span>
-              <div class="segmented" aria-label="Filtrar por uso">
-                ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
-              </div></div>
-            <div class="row gap-2"><span class="fbar-label">${icon('layers')}Sistema core</span>
-              <div class="segmented" aria-label="Filtrar por existir no sistema core">
-                ${[['', 'Todos'], ['sim', 'Sim'], ['nao', 'Não'], ['ni', 'Não informado']].map(([k, l]) => `<button data-core-f="${k}" class="${st.core === k ? 'active' : ''}">${l}</button>`).join('')}
-              </div></div>
             ${Store.state.blocos.length ? `<label class="toggle"><input type="checkbox" data-lgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Agrupar por bloco</label>` : ''}
           </div>
-          <div id="l-fsec"></div>
-          <div id="l-fbloco"></div>
-          <div id="l-framo"></div>
+          ${fpanel('lib', `<div id="l-fsec"></div><div id="l-fbloco"></div><div id="l-framo"></div>
+            <div class="fbar fbar-seg"><span class="fbar-label">${icon('folder')}Uso</span>
+              <div class="segmented" data-fp-seg="Uso" aria-label="Filtrar por uso">
+                ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" ${k === 'all' ? 'data-fdef' : ''} class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
+              </div></div>
+            <div class="fbar fbar-seg"><span class="fbar-label">${icon('layers')}Sistema core</span>
+              <div class="segmented" data-fp-seg="Sistema core" aria-label="Filtrar por existir no sistema core">
+                ${[['', 'Todos'], ['sim', 'Sim'], ['nao', 'Não'], ['ni', 'Não informado']].map(([k, l]) => `<button data-core-f="${k}" ${k === '' ? 'data-fdef' : ''} class="${st.core === k ? 'active' : ''}">${l}</button>`).join('')}
+              </div></div>`)}
           <div class="filters-foot" id="l-ffoot"></div>
         </div>
         <div id="l-list"></div>
@@ -1855,10 +1915,9 @@
       const A = Store.getProject(st.a), B = Store.getProject(st.b);
       const libOf = (sec, ramo, bloco = st.bloco) => (A && B ? Store.compare(A, B, sec, ramo, bloco).lib : 0);
       $('#c-filters', root).innerHTML = `
-        <div class="filters-title">${icon('filter')}Filtrar a comparação</div>
-        ${filterBar({ key: 'csec', label: 'Seção', total: libOf('', st.ramo), options: sectionOptions(id => libOf(id, st.ramo)), value: st.section })}
+        ${fpanel('compare', `${filterBar({ key: 'csec', label: 'Seção', total: libOf('', st.ramo), options: sectionOptions(id => libOf(id, st.ramo)), value: st.section })}
         ${Store.state.blocos.length ? filterBar({ key: 'cbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: libOf(st.section, st.ramo, ''), options: blocoOptions(id => libOf(st.section, st.ramo, id)), value: st.bloco }) : ''}
-        ${Store.state.ramos.length ? filterBar({ key: 'cramo', label: 'Ramo', iconName: 'tag', all: 'Todos', total: libOf(st.section, '', st.bloco), options: ramoOptions(id => libOf(st.section, id, st.bloco)), value: st.ramo }) : ''}`;
+        ${Store.state.ramos.length ? filterBar({ key: 'cramo', label: 'Ramo', iconName: 'tag', all: 'Todos', total: libOf(st.section, '', st.bloco), options: ramoOptions(id => libOf(st.section, id, st.bloco)), value: st.ramo }) : ''}`)}`;
     }
 
     function out(root) {
