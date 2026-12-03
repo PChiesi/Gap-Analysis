@@ -4650,17 +4650,24 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
     Object.entries(BLOCOS).forEach(([k, n]) => { B[k] = (st.blocos.find(x => key(x.name) === key(n)) || Store.createBloco(n)).id; });
     const REQ = {};
     let newReqs = 0;
-    // Exemplo da marcação “Existe no sistema core”: dados cadastrais e regulatórios já existem no core;
-    // regras específicas de transporte (averbação, PGR, embarque…) precisam ser desenvolvidas; alguns ficam sem avaliar.
-    const CORE_SIM = new Set(['Dados do segurado', 'Dados do corretor', 'Dados gerais da apólice', 'Prêmio, IOF e pagamento', 'Regulatório e controles']);
-    const CORE_NI = new Set(['Dados da renovação', 'Impressão e documentos']);
-    REQS.forEach(([k, bl, name, secs, ramos, desc], idx) => {
+    // Marcação “Existe no sistema core”: o que é comum a qualquer ramo (cadastro, corretor, numeração,
+    // IOF, parcelamento, endossos, renovação, impressão, regulatório) já está desenvolvido no core;
+    // o que é próprio de transporte (coberturas RC, averbação, PGR, mercadoria, viagem…) precisa ser desenvolvido.
+    // Alguns itens ficam sem avaliação, para mostrar esse caso no painel Desenvolvimento.
+    const CORE_SIM = new Set(('seg-doc seg-nome seg-end seg-contato seg-cnae seg-pep seg-benef seg-fin ' +
+      'cor-reg cor-doc cor-com cor-cocor cor-troca ger-produto ger-vig ger-moeda ger-num ger-validade ger-cosseg ger-aceite ' +
+      'ite-multi ite-import ite-local lim-pos lim-alcada pre-iof pre-min pre-pag pre-pix pre-inad cla-lista cla-benef ' +
+      'ren-anterior ren-item-ant ren-sinistr ren-auto ren-cond end-tipos end-calc end-vig end-cancel end-item ' +
+      'imp-apolice imp-proposta imp-endosso imp-boleto imp-cg imp-envio reg-sro reg-pld reg-sancoes reg-lgpd reg-ouvid reg-audit').split(' '));
+    const CORE_NI = new Set('ren-congenere end-avulsa ger-vig-avulsa mer-usada cla-usada via-transportadora imp-cert cob-despesas'.split(' '));
+    const coreOf = k => CORE_SIM.has(k) ? true : CORE_NI.has(k) ? null : false;
+    REQS.forEach(([k, bl, name, secs, ramos, desc]) => {
       const sections = [...secs].map(c => SEC[c]);
       const bloco = B[bl];
       const c = Store.findNameConflict(name, sections, null, bloco);
-      if (c) { REQ[k] = c.req; return; }
-      const bn = BLOCOS[bl], core = CORE_NI.has(bn) ? (idx % 2 ? null : false) : CORE_SIM.has(bn) ? (idx % 4 === 3 ? false : true) : (idx % 5 === 0 ? null : false);
-      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco, core });
+      // Requisito do exemplo que já existe: só preenche a marcação se ainda não foi avaliada (não sobrescreve a sua)
+      if (c) { REQ[k] = c.req; if (Store.coreValue(c.req.core) === null && coreOf(k) !== null) Store.setCore(c.req.id, coreOf(k)); return; }
+      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco, core: coreOf(k) });
       newReqs++;
     });
     const created = [], existing = [];
