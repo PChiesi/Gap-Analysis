@@ -227,6 +227,17 @@
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
   const K = isMac ? '⌘' : 'Ctrl';
 
+  /* Ouvintes no document: um só por tipo, compartilhado por todos os editores. Cada editor se registra e é
+     descartado sozinho quando sai da página (sem acumular ouvintes a cada requisito aberto). */
+  const docHandlers = { selectionchange: new Set(), mousedown: new Set() };
+  Object.keys(docHandlers).forEach(type => document.addEventListener(type, e => {
+    docHandlers[type].forEach(h => { if (!h.host.isConnected) docHandlers[type].delete(h); else h.fn(e); });
+  }));
+  const onDocument = (type, host, fn) => {
+    docHandlers[type].forEach(h => { if (!h.host.isConnected) docHandlers[type].delete(h); });
+    docHandlers[type].add({ host, fn });
+  };
+
   function mount(host, { value = '', placeholder = '', onChange } = {}) {
     host.classList.add('rte');
     host.innerHTML = `
@@ -324,7 +335,7 @@
       host.querySelector('#rte-sw').style.background = colSpan ? colSpan.style.color : '';
       bar.querySelector('[data-cmd=undo]').disabled = false;
     }
-    document.addEventListener('selectionchange', () => { if (!host.isConnected) return; const s = getSelection(); if (s.rangeCount && inEditor(s.anchorNode)) { saveSel(); refresh(); } });
+    onDocument('selectionchange', host, () => { const s = getSelection(); if (s.rangeCount && inEditor(s.anchorNode)) { saveSel(); refresh(); } });
 
     /* ----- Comandos ----- */
     // Coloca o cursor logo depois de um elemento em linha, fora dele (para o texto seguinte não herdar a formatação)
@@ -532,7 +543,7 @@
     });
     blockSel.addEventListener('mousedown', saveSel);
     blockSel.addEventListener('change', () => setBlock(blockSel.value));
-    document.addEventListener('mousedown', e => { if (!colorPop.contains(e.target) && !e.target.closest('[data-cmd=colorMenu]')) colorPop.classList.add('hidden'); });
+    onDocument('mousedown', host, e => { if (!colorPop.contains(e.target) && !e.target.closest('[data-cmd=colorMenu]')) colorPop.classList.add('hidden'); });
 
     /* ----- Teclado ----- */
     ed.addEventListener('keydown', e => {

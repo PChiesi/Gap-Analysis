@@ -668,3 +668,26 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .mx-table tfoot th, .mx-table tfoot td { background: var(--surface-2); font-weight: 700; padding: 10px 6px; }
 .mx-table tfoot th { padding-left: 20px; font-size: 12px; color: var(--text-2); }
 .mx-table tr.complete .mx-row-name::after { content: "✓"; color: var(--success-500); font-size: 13px; margin-left: 4px; }
+
+/* Espaçamento: os cartões de estatística não encostam no conteúdo de baixo */
+.stats-grid { margin-bottom: var(--sp-6); }
+
+/* Árvore: botão de alocar sempre visível, centralizado e em verde (deixa claro que dá para adicionar) */
+.tr-act { display: inline-flex !important; align-items: center; justify-content: center; padding: 0; line-height: 0; flex: none; }
+.tr-act svg { display: block; width: 13px; height: 13px; margin: 0; }
+.tr-act[data-tact=add] { opacity: 1; width: 24px; height: 24px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--green) 45%, transparent); background: color-mix(in srgb, var(--green-l) 18%, var(--surface)); color: var(--primary-text); box-shadow: 0 2px 6px -3px var(--green); }
+.tr-act[data-tact=add] svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.tr-act[data-tact=add]:hover { background: var(--green); color: #fff; border-color: var(--green); transform: scale(1.08); }
+:root[data-theme="dark"] .tr-act[data-tact=add] { background: rgba(101,165,24,.2); color: #A8E070; border-color: rgba(101,165,24,.5); }
+:root[data-theme="dark"] .tr-act[data-tact=add]:hover { background: var(--green-l); color: #06240F; }
+/* Linhas de selos/chips que quebram: mais respiro entre as linhas */
+.row-wrap.gap-1 { row-gap: 6px; }
+.ramo-sugg { row-gap: 6px; }
+/* Topo da caixa do requisito: o botão nunca sai da caixa (o código encolhe com reticências) */
+.tr-top { min-width: 0; }
+.tr-top .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tr-gap { flex: none; }
+.tree:not(.single) .tr-act[data-tact=add] { width: 22px; height: 22px; }
+/* Colunas estreitas: a borda tracejada já indica o gap (ver legenda); o código do requisito fica inteiro */
+.tree:not(.single) .tr-gap { display: none; }
+.mt-1 { margin-top: 4px; }

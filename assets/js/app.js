@@ -1402,7 +1402,7 @@
           if (conflict) dupErr.innerHTML = `${icon('alert')}<span>Já existe <a href="#/requisito/${conflict.req.id}">${esc(conflict.req.code)}</a> com esse nome em <b>${esc(secNames(conflict.shared))}</b>${v.bloco || conflict.req.bloco ? `, no bloco <b>${esc(blocoName(v.bloco))}</b>` : ''}. Mude pelo menos uma letra do nome, tire ${conflict.shared.length > 1 ? 'essas seções' : 'essa seção'} do tipo ou escolha outro bloco.</span>`;
           const others = !conflict && v.name.trim() ? Store.sameNameOtherTypes(v.name, r?.id) : [];
           dupHint.classList.toggle('hidden', !others.length);
-          if (others.length) dupHint.innerHTML = `${icon('info')} Há um requisito com esse nome em outro tipo: ${others.map(o => `<a href="#/requisito/${o.id}">${esc(o.code)}</a> (${esc(secNames(o.sections))})`).join(', ')}. Pode salvar.`;
+          if (others.length) dupHint.innerHTML = `${icon('info')} Há um requisito com esse nome em outro tipo ou bloco: ${others.map(o => `<a href="#/requisito/${o.id}">${esc(o.code)}</a> (${esc(secNames(o.sections))}${Store.state.blocos.length ? ' · ' + esc(blocoName(o.bloco)) : ''})`).join(', ')}. Pode salvar.`;
           return conflict;
         };
         counter();
@@ -1564,7 +1564,8 @@
             </tr></thead>
             <tbody>${items.map(({ req, a, b, divergent: dv }) => `<tr data-id="${req.id}">
               <td class="mono subtle nowrap">${esc(req.code)}</td>
-              <td class="req-cell"><a class="strong req-link" href="#/requisito/${req.id}">${esc(req.name)}</a>${Store.state.blocos.length ? ` <span class="req-ramos">${UI.blocoBadge(req.bloco)}</span>` : ''}${dv ? ' <span class="badge badge-info" data-tip="As seções alocadas diferem entre A e B">Seções divergentes</span>' : ''}</td>
+              <td class="req-cell"><a class="strong req-link" href="#/requisito/${req.id}">${esc(req.name)}</a>
+                ${Store.state.blocos.length || dv ? `<div class="row row-wrap gap-1 mt-1">${Store.state.blocos.length ? UI.blocoBadge(req.bloco) : ''}${dv ? '<span class="badge badge-info" data-tip="As seções alocadas diferem entre A e B">Seções divergentes</span>' : ''}</div>` : ''}</td>
               ${st.group === 'both' ? `<td>${UI.sectionBadges(a.sections)}</td><td>${UI.sectionBadges(b.sections)}</td>` :
                 st.group === 'onlyA' ? `<td>${UI.sectionBadges(a.sections)}</td>` :
                   st.group === 'onlyB' ? `<td>${UI.sectionBadges(b.sections)}</td>` :
@@ -1783,7 +1784,6 @@
   function updateCounts() {
     $('#nav-count-projects').textContent = Store.state.projects.length;
     $('#nav-count-reqs').textContent = Store.state.requirements.length;
-    $('#nav-count-ramos').textContent = Store.state.ramos.length;
   }
   Store.subscribe(updateCounts);
 

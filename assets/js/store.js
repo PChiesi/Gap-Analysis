@@ -58,15 +58,29 @@
 
   function normalize(data) {
     const s = Object.assign(empty(), data || {});
-    s.requirements = Array.isArray(s.requirements) ? s.requirements : [];
-    s.projects = Array.isArray(s.projects) ? s.projects : [];
-    s.ramos = (Array.isArray(s.ramos) ? s.ramos : []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string');
-    s.ramos.forEach((x, i) => { if (!x.color) x.color = RAMO_COLORS[i % RAMO_COLORS.length]; });
-    s.blocos = (Array.isArray(s.blocos) ? s.blocos : []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string');
-    s.blocos.forEach((x, i) => { if (!x.color) x.color = BLOCO_COLORS[i % BLOCO_COLORS.length]; });
+    // Dados podem vir de backup ou do arquivo da equipe (de outra pessoa): ids e cores vão para atributos HTML,
+    // então só valores seguros passam — o resto é descartado (ids) ou trocado pela paleta (cores).
+    const okId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
+    const okColor = v => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v);
+    const arr = v => (Array.isArray(v) ? v : []);
+    const okItem = x => x && okId(x.id) && typeof x.name === 'string';
+    s.requirements = arr(s.requirements).filter(r => okItem(r));
+    s.projects = arr(s.projects).filter(p => okItem(p));
+    s.ramos = arr(s.ramos).filter(okItem);
+    s.ramos.forEach((x, i) => { if (!okColor(x.color)) x.color = RAMO_COLORS[i % RAMO_COLORS.length]; });
+    s.blocos = arr(s.blocos).filter(okItem);
+    s.blocos.forEach((x, i) => { if (!okColor(x.color)) x.color = BLOCO_COLORS[i % BLOCO_COLORS.length]; });
     const blocoIds = new Set(s.blocos.map(x => x.id));
-    s.requirements.forEach(r => { r.sections = sectionOrder(r.sections || []); r.ramos = orderBy(s.ramos, r.ramos); r.bloco = blocoIds.has(r.bloco) ? r.bloco : null; r.history = r.history || []; });
-    s.projects.forEach(p => { p.allocations = p.allocations || []; p.ramos = orderBy(s.ramos, p.ramos); });
+    s.requirements.forEach(r => {
+      r.sections = sectionOrder(arr(r.sections)); r.ramos = orderBy(s.ramos, arr(r.ramos));
+      r.bloco = blocoIds.has(r.bloco) ? r.bloco : null; r.history = arr(r.history).filter(h => h && typeof h === 'object');
+      r.code = String(r.code || ''); r.description = typeof r.description === 'string' ? r.description : '';
+    });
+    const reqIds = new Set(s.requirements.map(r => r.id));
+    s.projects.forEach(p => {
+      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)) }));
+      p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
+    });
     s.seq = Math.max(s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
     return s;
   }
@@ -270,7 +284,10 @@
         if (a.sections.length !== before) {
           affected.push(p.name);
           p.updatedAt = now();
-          if (!a.sections.length) p.allocations = p.allocations.filter(x => x !== a);
+          if (!a.sections.length) {
+            p.allocations = p.allocations.filter(x => x !== a);
+            pushHistory(r, { type: 'alloc', summary: `Removido do projeto “${p.name}” — as seções em que estava foram retiradas do requisito`, project: p.name, sections: [] });
+          }
         }
       });
     }

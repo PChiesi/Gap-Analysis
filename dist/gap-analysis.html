@@ -1305,6 +1305,29 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .mx-table tfoot th { padding-left: 20px; font-size: 12px; color: var(--text-2); }
 .mx-table tr.complete .mx-row-name::after { content: "✓"; color: var(--success-500); font-size: 13px; margin-left: 4px; }
 
+/* Espaçamento: os cartões de estatística não encostam no conteúdo de baixo */
+.stats-grid { margin-bottom: var(--sp-6); }
+
+/* Árvore: botão de alocar sempre visível, centralizado e em verde (deixa claro que dá para adicionar) */
+.tr-act { display: inline-flex !important; align-items: center; justify-content: center; padding: 0; line-height: 0; flex: none; }
+.tr-act svg { display: block; width: 13px; height: 13px; margin: 0; }
+.tr-act[data-tact=add] { opacity: 1; width: 24px; height: 24px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--green) 45%, transparent); background: color-mix(in srgb, var(--green-l) 18%, var(--surface)); color: var(--primary-text); box-shadow: 0 2px 6px -3px var(--green); }
+.tr-act[data-tact=add] svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.tr-act[data-tact=add]:hover { background: var(--green); color: #fff; border-color: var(--green); transform: scale(1.08); }
+:root[data-theme="dark"] .tr-act[data-tact=add] { background: rgba(101,165,24,.2); color: #A8E070; border-color: rgba(101,165,24,.5); }
+:root[data-theme="dark"] .tr-act[data-tact=add]:hover { background: var(--green-l); color: #06240F; }
+/* Linhas de selos/chips que quebram: mais respiro entre as linhas */
+.row-wrap.gap-1 { row-gap: 6px; }
+.ramo-sugg { row-gap: 6px; }
+/* Topo da caixa do requisito: o botão nunca sai da caixa (o código encolhe com reticências) */
+.tr-top { min-width: 0; }
+.tr-top .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tr-gap { flex: none; }
+.tree:not(.single) .tr-act[data-tact=add] { width: 22px; height: 22px; }
+/* Colunas estreitas: a borda tracejada já indica o gap (ver legenda); o código do requisito fica inteiro */
+.tree:not(.single) .tr-gap { display: none; }
+.mt-1 { margin-top: 4px; }
+
 </style>
 </head>
 <body>
@@ -1338,7 +1361,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
         <div class="ds-nav-label">Ferramenta</div>
         <a href="#/configuracoes" data-nav="settings">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-          Configurações <span class="ds-nav-count" id="nav-count-ramos" title="Ramos cadastrados">0</span></a>
+          Configurações</a>
       </nav>
       <div class="ds-sidebar-foot">
         <div class="ds-nav-label" style="padding-top:0">Equipe</div>
@@ -1426,15 +1449,29 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 
   function normalize(data) {
     const s = Object.assign(empty(), data || {});
-    s.requirements = Array.isArray(s.requirements) ? s.requirements : [];
-    s.projects = Array.isArray(s.projects) ? s.projects : [];
-    s.ramos = (Array.isArray(s.ramos) ? s.ramos : []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string');
-    s.ramos.forEach((x, i) => { if (!x.color) x.color = RAMO_COLORS[i % RAMO_COLORS.length]; });
-    s.blocos = (Array.isArray(s.blocos) ? s.blocos : []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string');
-    s.blocos.forEach((x, i) => { if (!x.color) x.color = BLOCO_COLORS[i % BLOCO_COLORS.length]; });
+    // Dados podem vir de backup ou do arquivo da equipe (de outra pessoa): ids e cores vão para atributos HTML,
+    // então só valores seguros passam — o resto é descartado (ids) ou trocado pela paleta (cores).
+    const okId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
+    const okColor = v => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v);
+    const arr = v => (Array.isArray(v) ? v : []);
+    const okItem = x => x && okId(x.id) && typeof x.name === 'string';
+    s.requirements = arr(s.requirements).filter(r => okItem(r));
+    s.projects = arr(s.projects).filter(p => okItem(p));
+    s.ramos = arr(s.ramos).filter(okItem);
+    s.ramos.forEach((x, i) => { if (!okColor(x.color)) x.color = RAMO_COLORS[i % RAMO_COLORS.length]; });
+    s.blocos = arr(s.blocos).filter(okItem);
+    s.blocos.forEach((x, i) => { if (!okColor(x.color)) x.color = BLOCO_COLORS[i % BLOCO_COLORS.length]; });
     const blocoIds = new Set(s.blocos.map(x => x.id));
-    s.requirements.forEach(r => { r.sections = sectionOrder(r.sections || []); r.ramos = orderBy(s.ramos, r.ramos); r.bloco = blocoIds.has(r.bloco) ? r.bloco : null; r.history = r.history || []; });
-    s.projects.forEach(p => { p.allocations = p.allocations || []; p.ramos = orderBy(s.ramos, p.ramos); });
+    s.requirements.forEach(r => {
+      r.sections = sectionOrder(arr(r.sections)); r.ramos = orderBy(s.ramos, arr(r.ramos));
+      r.bloco = blocoIds.has(r.bloco) ? r.bloco : null; r.history = arr(r.history).filter(h => h && typeof h === 'object');
+      r.code = String(r.code || ''); r.description = typeof r.description === 'string' ? r.description : '';
+    });
+    const reqIds = new Set(s.requirements.map(r => r.id));
+    s.projects.forEach(p => {
+      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)) }));
+      p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
+    });
     s.seq = Math.max(s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
     return s;
   }
@@ -1638,7 +1675,10 @@ details.chg[open] summary::before { transform: rotate(90deg); }
         if (a.sections.length !== before) {
           affected.push(p.name);
           p.updatedAt = now();
-          if (!a.sections.length) p.allocations = p.allocations.filter(x => x !== a);
+          if (!a.sections.length) {
+            p.allocations = p.allocations.filter(x => x !== a);
+            pushHistory(r, { type: 'alloc', summary: `Removido do projeto “${p.name}” — as seções em que estava foram retiradas do requisito`, project: p.name, sections: [] });
+          }
         }
       });
     }
@@ -2399,6 +2439,17 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
   const K = isMac ? '⌘' : 'Ctrl';
 
+  /* Ouvintes no document: um só por tipo, compartilhado por todos os editores. Cada editor se registra e é
+     descartado sozinho quando sai da página (sem acumular ouvintes a cada requisito aberto). */
+  const docHandlers = { selectionchange: new Set(), mousedown: new Set() };
+  Object.keys(docHandlers).forEach(type => document.addEventListener(type, e => {
+    docHandlers[type].forEach(h => { if (!h.host.isConnected) docHandlers[type].delete(h); else h.fn(e); });
+  }));
+  const onDocument = (type, host, fn) => {
+    docHandlers[type].forEach(h => { if (!h.host.isConnected) docHandlers[type].delete(h); });
+    docHandlers[type].add({ host, fn });
+  };
+
   function mount(host, { value = '', placeholder = '', onChange } = {}) {
     host.classList.add('rte');
     host.innerHTML = `
@@ -2496,7 +2547,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       host.querySelector('#rte-sw').style.background = colSpan ? colSpan.style.color : '';
       bar.querySelector('[data-cmd=undo]').disabled = false;
     }
-    document.addEventListener('selectionchange', () => { if (!host.isConnected) return; const s = getSelection(); if (s.rangeCount && inEditor(s.anchorNode)) { saveSel(); refresh(); } });
+    onDocument('selectionchange', host, () => { const s = getSelection(); if (s.rangeCount && inEditor(s.anchorNode)) { saveSel(); refresh(); } });
 
     /* ----- Comandos ----- */
     // Coloca o cursor logo depois de um elemento em linha, fora dele (para o texto seguinte não herdar a formatação)
@@ -2704,7 +2755,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     });
     blockSel.addEventListener('mousedown', saveSel);
     blockSel.addEventListener('change', () => setBlock(blockSel.value));
-    document.addEventListener('mousedown', e => { if (!colorPop.contains(e.target) && !e.target.closest('[data-cmd=colorMenu]')) colorPop.classList.add('hidden'); });
+    onDocument('mousedown', host, e => { if (!colorPop.contains(e.target) && !e.target.closest('[data-cmd=colorMenu]')) colorPop.classList.add('hidden'); });
 
     /* ----- Teclado ----- */
     ed.addEventListener('keydown', e => {
@@ -2950,9 +3001,12 @@ details.chg[open] summary::before { transform: rotate(90deg); }
         reqs = mergeList(S.requirements, d.requirements, TEAM.base, conf);
         projs = mergeList(S.projects, d.projects, TEAM.base, conf);
         // Ramos e blocos: a ordem segue a do arquivo; os novos daqui vão para o fim
-        ORDERED.forEach(([k]) => {
+        ORDERED.forEach(([k, key]) => {
           const merged = mergeList(S[k], d[k], TEAM.base, conf);
-          const pos = new Map(d[k].map((x, i) => [x.id, i]));
+          // Se só eu mudei a ordem desde a última sincronização, vale a minha; senão, a do arquivo
+          const baseOrder = TEAM.base.get(key), fileOrder = J(d[k].map(x => x.id)), myOrder = J(S[k].map(x => x.id));
+          const keepMine = baseOrder !== undefined && fileOrder === baseOrder && myOrder !== baseOrder;
+          const pos = new Map((keepMine ? S[k] : d[k]).map((x, i) => [x.id, i]));
           lists[k] = merged.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 1e6) - (pos.has(b.id) ? pos.get(b.id) : 1e6));
         });
         const fx = fixCodes(reqs, new Set(d.requirements.map(r => r.id)), Math.max(seq, d.seq, maxSeq(d.requirements)));
@@ -3006,7 +3060,8 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   }
 
   /** Liga a um arquivo já escolhido. novo=true: arquivo recém-criado; copy=true: leva os dados deste computador. */
-  async function useHandle(h, { novo = false, copy = false } = {}) {
+  /** picked=true: o arquivo veio da janela de escolha (pode ser outro, diferente do da última sincronização). */
+  async function useHandle(h, { novo = false, copy = false, picked = false } = {}) {
     parse(await (await h.getFile()).text()); // valida antes de qualquer gravação
     const ok = await canWrite(h);
     const first = !TEAM.name;
@@ -3014,6 +3069,11 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       // Os dados pessoais ficam guardados à parte e voltam ao desconectar
       Store.useTeamStorage(true, copy && novo ? JSON.parse(Store.exportData()) : { requirements: [], projects: [], seq: 0 });
       TEAM.base = new Map();
+    } else if (picked) {
+      // A base era do arquivo anterior: com outro arquivo, ela faria a mescla achar que meus itens foram apagados.
+      // Sem base, nada local é descartado (no pior caso, algo apagado por um colega volta).
+      TEAM.base = new Map();
+      try { localStorage.removeItem(BASE_KEY); } catch (e) { /* ignora */ }
     }
     Object.assign(TEAM, { h, ok, seen: -1, err: '' });
     TEAM.name = h.name || 'arquivo-da-equipe.json';
@@ -3031,7 +3091,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       h = novo ? await showSaveFilePicker({ suggestedName: 'gap-analysis-equipe.json', types: TYPES })
         : (await showOpenFilePicker({ types: TYPES }))[0];
     } catch (e) { return null; } // fechou a janela sem escolher
-    return useHandle(h, { novo, copy });
+    return useHandle(h, { novo, copy, picked: true });
   }
 
   async function reconnect() {
@@ -4487,7 +4547,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
           if (conflict) dupErr.innerHTML = `${icon('alert')}<span>Já existe <a href="#/requisito/${conflict.req.id}">${esc(conflict.req.code)}</a> com esse nome em <b>${esc(secNames(conflict.shared))}</b>${v.bloco || conflict.req.bloco ? `, no bloco <b>${esc(blocoName(v.bloco))}</b>` : ''}. Mude pelo menos uma letra do nome, tire ${conflict.shared.length > 1 ? 'essas seções' : 'essa seção'} do tipo ou escolha outro bloco.</span>`;
           const others = !conflict && v.name.trim() ? Store.sameNameOtherTypes(v.name, r?.id) : [];
           dupHint.classList.toggle('hidden', !others.length);
-          if (others.length) dupHint.innerHTML = `${icon('info')} Há um requisito com esse nome em outro tipo: ${others.map(o => `<a href="#/requisito/${o.id}">${esc(o.code)}</a> (${esc(secNames(o.sections))})`).join(', ')}. Pode salvar.`;
+          if (others.length) dupHint.innerHTML = `${icon('info')} Há um requisito com esse nome em outro tipo ou bloco: ${others.map(o => `<a href="#/requisito/${o.id}">${esc(o.code)}</a> (${esc(secNames(o.sections))}${Store.state.blocos.length ? ' · ' + esc(blocoName(o.bloco)) : ''})`).join(', ')}. Pode salvar.`;
           return conflict;
         };
         counter();
@@ -4649,7 +4709,8 @@ details.chg[open] summary::before { transform: rotate(90deg); }
             </tr></thead>
             <tbody>${items.map(({ req, a, b, divergent: dv }) => `<tr data-id="${req.id}">
               <td class="mono subtle nowrap">${esc(req.code)}</td>
-              <td class="req-cell"><a class="strong req-link" href="#/requisito/${req.id}">${esc(req.name)}</a>${Store.state.blocos.length ? ` <span class="req-ramos">${UI.blocoBadge(req.bloco)}</span>` : ''}${dv ? ' <span class="badge badge-info" data-tip="As seções alocadas diferem entre A e B">Seções divergentes</span>' : ''}</td>
+              <td class="req-cell"><a class="strong req-link" href="#/requisito/${req.id}">${esc(req.name)}</a>
+                ${Store.state.blocos.length || dv ? `<div class="row row-wrap gap-1 mt-1">${Store.state.blocos.length ? UI.blocoBadge(req.bloco) : ''}${dv ? '<span class="badge badge-info" data-tip="As seções alocadas diferem entre A e B">Seções divergentes</span>' : ''}</div>` : ''}</td>
               ${st.group === 'both' ? `<td>${UI.sectionBadges(a.sections)}</td><td>${UI.sectionBadges(b.sections)}</td>` :
                 st.group === 'onlyA' ? `<td>${UI.sectionBadges(a.sections)}</td>` :
                   st.group === 'onlyB' ? `<td>${UI.sectionBadges(b.sections)}</td>` :
@@ -4868,7 +4929,6 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   function updateCounts() {
     $('#nav-count-projects').textContent = Store.state.projects.length;
     $('#nav-count-reqs').textContent = Store.state.requirements.length;
-    $('#nav-count-ramos').textContent = Store.state.ramos.length;
   }
   Store.subscribe(updateCounts);
 

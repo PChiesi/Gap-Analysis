@@ -130,9 +130,12 @@
         reqs = mergeList(S.requirements, d.requirements, TEAM.base, conf);
         projs = mergeList(S.projects, d.projects, TEAM.base, conf);
         // Ramos e blocos: a ordem segue a do arquivo; os novos daqui vão para o fim
-        ORDERED.forEach(([k]) => {
+        ORDERED.forEach(([k, key]) => {
           const merged = mergeList(S[k], d[k], TEAM.base, conf);
-          const pos = new Map(d[k].map((x, i) => [x.id, i]));
+          // Se só eu mudei a ordem desde a última sincronização, vale a minha; senão, a do arquivo
+          const baseOrder = TEAM.base.get(key), fileOrder = J(d[k].map(x => x.id)), myOrder = J(S[k].map(x => x.id));
+          const keepMine = baseOrder !== undefined && fileOrder === baseOrder && myOrder !== baseOrder;
+          const pos = new Map((keepMine ? S[k] : d[k]).map((x, i) => [x.id, i]));
           lists[k] = merged.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 1e6) - (pos.has(b.id) ? pos.get(b.id) : 1e6));
         });
         const fx = fixCodes(reqs, new Set(d.requirements.map(r => r.id)), Math.max(seq, d.seq, maxSeq(d.requirements)));
@@ -186,7 +189,8 @@
   }
 
   /** Liga a um arquivo já escolhido. novo=true: arquivo recém-criado; copy=true: leva os dados deste computador. */
-  async function useHandle(h, { novo = false, copy = false } = {}) {
+  /** picked=true: o arquivo veio da janela de escolha (pode ser outro, diferente do da última sincronização). */
+  async function useHandle(h, { novo = false, copy = false, picked = false } = {}) {
     parse(await (await h.getFile()).text()); // valida antes de qualquer gravação
     const ok = await canWrite(h);
     const first = !TEAM.name;
@@ -194,6 +198,11 @@
       // Os dados pessoais ficam guardados à parte e voltam ao desconectar
       Store.useTeamStorage(true, copy && novo ? JSON.parse(Store.exportData()) : { requirements: [], projects: [], seq: 0 });
       TEAM.base = new Map();
+    } else if (picked) {
+      // A base era do arquivo anterior: com outro arquivo, ela faria a mescla achar que meus itens foram apagados.
+      // Sem base, nada local é descartado (no pior caso, algo apagado por um colega volta).
+      TEAM.base = new Map();
+      try { localStorage.removeItem(BASE_KEY); } catch (e) { /* ignora */ }
     }
     Object.assign(TEAM, { h, ok, seen: -1, err: '' });
     TEAM.name = h.name || 'arquivo-da-equipe.json';
@@ -211,7 +220,7 @@
       h = novo ? await showSaveFilePicker({ suggestedName: 'gap-analysis-equipe.json', types: TYPES })
         : (await showOpenFilePicker({ types: TYPES }))[0];
     } catch (e) { return null; } // fechou a janela sem escolher
-    return useHandle(h, { novo, copy });
+    return useHandle(h, { novo, copy, picked: true });
   }
 
   async function reconnect() {
