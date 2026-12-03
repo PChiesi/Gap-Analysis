@@ -733,3 +733,27 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .mx-sw.full { background: color-mix(in srgb, var(--ok) 50%, var(--surface)); }
 .mx-sw.part { background: linear-gradient(90deg, color-mix(in srgb, var(--ok) 50%, var(--surface)) 50%, var(--warning-50) 50%); }
 .tn-req.hl, .tn-req.match { border-color: var(--green-l); }
+
+/* Especificação funcional: prévia em "folha" (sempre clara, como o documento impresso) */
+.spec-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-4) var(--sp-6); padding: var(--sp-4) var(--sp-5); margin-bottom: var(--sp-5); }
+.spec-fields { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.spec-fields .field { margin: 0; }
+.spec-fields #spec-ver { width: 110px; }
+.spec-fields #spec-author { width: 260px; max-width: 100%; }
+.spec-opts { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); padding-bottom: 8px; }
+.spec-paper { background: #fff; color: #1C2453; color-scheme: light; max-width: 210mm; margin: 0 auto; padding: 18mm 16mm; border-radius: 6px; box-shadow: 0 1px 0 #DCE1F1, 0 30px 60px -30px rgba(28,36,83,.45); }
+.spec-paper .sd-pb { break-before: page; height: 0; margin: 14mm -16mm; border-top: 1px dashed #C8CFE7; }
+@media (max-width: 720px) { .spec-paper { overflow-x: auto; padding: 22px 16px; border-radius: 0; margin: 0 calc(-1 * var(--sp-4)); } .spec-paper .sd-pb { margin: 24px -16px; } .spec-fields #spec-author { width: 100%; } .spec-fields { width: 100%; } .spec-fields .field:last-child { flex: 1; } }
+@media print {
+  html:has(.spec-view), body:has(.spec-view), body:has(.spec-view) .ds-main { background: #fff !important; }
+  body:has(.spec-view)::before, body:has(.spec-view)::after,
+  body:has(.spec-view) .ds-sidebar, body:has(.spec-view) .ds-topbar, body:has(.spec-view) .nav-scrim, body:has(.spec-view) .toast-stack,
+  .spec-view .spec-head, .spec-view .spec-toolbar { display: none !important; }
+  body:has(.spec-view) .ds-shell { display: block; }
+  body:has(.spec-view) .ds-content { padding: 0; max-width: none; }
+  body:has(.spec-view) .rise { animation: none; }
+  .spec-paper { box-shadow: none; padding: 0; margin: 0; max-width: none; border-radius: 0; }
+  .spec-paper .sd-pb { margin: 0; border: 0; }
+  .spec-doc .sd-req h3, .spec-doc .sd-attr { break-inside: avoid; }
+}
+.spec-paper [id] { scroll-margin-top: 76px; } /* sumário: o título não fica atrás da barra do topo */

@@ -32,6 +32,7 @@
   const routes = [
     [/^\/?$/, () => ProjectsView(), 'projects'],
     [/^\/projeto\/([^/]+)$/, m => ProjectView(m[1]), 'projects'],
+    [/^\/projeto\/([^/]+)\/especificacao$/, m => SpecView(m[1]), 'projects'],
     [/^\/requisitos$/, (m, q) => LibraryView(q), 'library'],
     [/^\/requisito\/novo$/, (m, q) => ReqView(null, q), 'library'],
     [/^\/requisito\/([^/]+)$/, (m, q) => ReqView(m[1], q), 'library'],
@@ -252,6 +253,7 @@
       { icon: 'edit', label: 'Editar nome, descrição e ramo', onClick: () => projectModal(p) },
       { icon: 'copy', label: 'Duplicar projeto', onClick: () => { const c = Store.duplicateProject(p.id); UI.toast('Projeto duplicado'); go('#/projeto/' + c.id); } },
       { icon: 'compare', label: 'Comparar com outro projeto', onClick: () => go('#/comparar?a=' + p.id) },
+      { icon: 'file', label: 'Gerar especificação funcional', onClick: () => go('#/projeto/' + p.id + '/especificacao') },
       { icon: 'download', label: 'Exportar gap (CSV)', onClick: () => exportProjectCsv(p) },
       '-',
       { icon: 'trash', label: 'Excluir projeto', danger: true, onClick: () => deleteProjectFlow(p, inside ? () => go('#/') : null) },
@@ -600,6 +602,7 @@
         </div>
         <div class="row gap-2">
           <button class="btn btn-primary" data-act="batch">${icon('layers')}Editar em lote</button>
+          <a class="btn" href="#/projeto/${p.id}/especificacao" title="Documento para enviar à TI, organizado por bloco">${icon('file')}Especificação</a>
           <button class="btn" data-act="edit">${icon('edit')}Editar</button>
           <a class="btn" href="#/comparar?a=${p.id}">${icon('compare')}Comparar</a>
           <button class="btn btn-icon" data-act="menu" aria-label="Mais ações">${icon('more')}</button>
@@ -1770,6 +1773,72 @@
         document.addEventListener('mousedown', function close(ev) {
           if (!root.isConnected) { document.removeEventListener('mousedown', close); return; }
           if (!ev.target.closest('.pop-wrap')) $$('.color-pop', root).forEach(x => x.remove());
+        });
+      },
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tela: Especificação funcional do projeto (documento para a TI)      */
+  /* ------------------------------------------------------------------ */
+  function SpecView(id) {
+    const p = Store.getProject(id);
+    if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
+    vs.spec = vs.spec || {};
+    const o = vs.spec[id] = vs.spec[id] || { version: '1.0', author: Store.author, toc: true, pend: true, matrix: true };
+    const crumbs = [{ label: 'Projetos', href: '#/' }, { label: p.name, href: '#/projeto/' + p.id }, { label: 'Especificação' }];
+    if (!p.allocations.length) {
+      return { title: 'Especificação', crumbs, html: `<div class="card">${emptyState({ iconName: 'file', title: 'Nada para especificar ainda', text: 'Aloque requisitos neste projeto e volte aqui para gerar o documento.', actions: `<a class="btn btn-primary" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>` })}</div>` };
+    }
+    // Texto do rodapé da impressão (nome do projeto) vai numa string de CSS: escapa aspas, barras e quebras
+    const cssStr = v => '"' + String(v).replace(/[\\"]/g, '\\$&').replace(/[\r\n]+/g, ' ') + '"';
+    const toggle = (k, label, hint) => `<label class="toggle"><input type="checkbox" data-opt="${k}" ${o[k] ? 'checked' : ''}><span class="toggle-ui"></span><span>${label}${hint ? ` <span class="subtle xs">${hint}</span>` : ''}</span></label>`;
+    const paint = root => { $('#spec-doc', root).innerHTML = Spec.body(p, o).html; };
+    return {
+      title: 'Especificação · ' + p.name, crumbs,
+      html: `<div class="spec-view">
+        <div class="ds-page-head spec-head">
+          <div style="min-width:0"><div class="eyebrow">${icon('file')}Especificação funcional</div>
+            <h1 class="ellipsis">${esc(p.name)}</h1>
+            <p>Documento para enviar à TI: cada bloco com as seções em que aparece, o ramo e todos os requisitos com a descrição completa.</p></div>
+          <div class="row gap-2 spec-actions">
+            <button class="btn btn-primary" data-act="print">${icon('download')}Imprimir / salvar PDF</button>
+            <button class="btn" data-act="word">${icon('file')}Baixar Word</button>
+            <button class="btn" data-act="html">${icon('download')}Baixar HTML</button>
+          </div>
+        </div>
+        <div class="card spec-toolbar">
+          <div class="spec-fields">
+            <div class="field"><label class="label" for="spec-ver">Versão</label><input class="input" id="spec-ver" value="${esc(o.version)}" maxlength="20" autocomplete="off"></div>
+            <div class="field"><label class="label" for="spec-author">Elaborado por</label><input class="input" id="spec-author" value="${esc(o.author)}" maxlength="80" placeholder="Seu nome ou da área" autocomplete="off"></div>
+          </div>
+          <div class="spec-opts">
+            ${toggle('toc', 'Sumário')}
+            ${toggle('pend', 'Pendências do escopo', '(anexo)')}
+            ${toggle('matrix', 'Matriz de rastreabilidade', '(anexo)')}
+          </div>
+        </div>
+        <style>@page { size: A4; margin: 18mm 16mm 20mm;
+          @bottom-left { content: ${cssStr('Especificação funcional · ' + p.name)}; font: 8pt Calibri, Arial, sans-serif; color: #5A6282; }
+          @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt Calibri, Arial, sans-serif; color: #5A6282; } }
+        ${Spec.CSS}</style>
+        <div class="spec-paper"><div id="spec-doc"></div></div>
+      </div>`,
+      mount(root) {
+        paint(root);
+        const upd = UI.debounce(() => paint(root), 250);
+        $('#spec-ver', root).addEventListener('input', e => { o.version = e.target.value; upd(); });
+        $('#spec-author', root).addEventListener('input', e => { o.author = e.target.value; upd(); });
+        root.addEventListener('change', e => { const k = e.target.dataset.opt; if (k) { o[k] = e.target.checked; paint(root); } });
+        root.addEventListener('click', e => {
+          // Links internos do documento (sumário): rolam até o trecho sem passar pelo roteador
+          const a = e.target.closest('#spec-doc a[href^="#sd-"]');
+          if (a) { e.preventDefault(); const t = document.getElementById(a.getAttribute('href').slice(1)); t && t.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+          const b = e.target.closest('[data-act]');
+          if (!b) return;
+          if (b.dataset.act === 'print') window.print();
+          else if (b.dataset.act === 'word') { UI.download(Spec.fileName(p, 'doc'), '\ufeff' + Spec.wordDoc(p, o), 'application/msword'); UI.toast('Documento do Word baixado'); }
+          else if (b.dataset.act === 'html') { UI.download(Spec.fileName(p, 'html'), Spec.htmlDoc(p, o), 'text/html;charset=utf-8'); UI.toast('Página HTML baixada'); }
         });
       },
     };
