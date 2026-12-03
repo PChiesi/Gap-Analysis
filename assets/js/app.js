@@ -955,7 +955,7 @@
           return groupHead(r, ri) + `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''}">
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>
-            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${r.ramos.length ? ` <span class="req-ramos">${UI.ramoBadges(r.ramos, '')}</span>` : ''}${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
+            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
             <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
@@ -1395,7 +1395,7 @@
             <td class="req-cell"><span class="strong">${esc(r.name)}</span>${r.description ? `<div class="desc-snip">${esc(snippet(r.description))}</div>` : ''}</td>
             ${Store.state.blocos.length && !grouped ? `<td>${UI.blocoBadge(r.bloco)}</td>` : ''}
             <td>${UI.sectionBadges(r.sections)}</td>
-            ${Store.state.ramos.length ? `<td>${UI.ramoBadges(r.ramos, 'Todos')}</td>` : ''}
+            ${Store.state.ramos.length ? `<td>${UI.ramoBadges(r.ramos, 'Todos', { max: 2 })}</td>` : ''}
             <td>${projs.length ? `<span class="badge badge-outline" data-tip="${esc(projs.map(x => x.project.name).join(' · '))}">${icon('folder')}${projs.length}</span>` : '<span class="badge badge-warning">Sem projeto</span>'}</td>
             <td class="nowrap"><span data-tip="${UI.fmtDateTime(r.updatedAt)}">${UI.relative(r.updatedAt)}</span></td>
             <td style="text-align:right"><button class="btn btn-ghost btn-icon btn-sm" data-menu="${r.id}" aria-label="Ações">${icon('more')}</button></td>

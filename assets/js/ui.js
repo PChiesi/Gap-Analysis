@@ -87,8 +87,14 @@
     return x ? `<span class="badge badge-ramo" style="--c:${x.color}">${TAG}${esc(x.name)}</span>` : '';
   };
   /** general: texto quando não há ramo (requisito geral / projeto sem ramo) */
-  const ramoBadges = (ids, general = 'Todos os ramos') =>
-    `<span class="row row-wrap gap-1">${(ids || []).length ? ids.map(ramoBadge).join('') : general ? `<span class="badge badge-ramo general">${TAG}${esc(general)}</span>` : ''}</span>`;
+  const ramoBadges = (ids, general = 'Todos os ramos', { max = 0 } = {}) => {
+    ids = ids || [];
+    if (!ids.length) return `<span class="row row-wrap gap-1">${general ? `<span class="badge badge-ramo general">${TAG}${esc(general)}</span>` : ''}</span>`;
+    // Com muitos ramos, mostra os primeiros e "+N" (os nomes completos ficam na dica)
+    const shown = max && ids.length > max ? ids.slice(0, max - 1) : ids;
+    const rest = ids.slice(shown.length).map(id => Store.getRamo(id)?.name).filter(Boolean);
+    return `<span class="row row-wrap gap-1">${shown.map(ramoBadge).join('')}${rest.length ? `<span class="badge badge-ramo more" title="${esc(rest.join(', '))}" aria-label="Mais ${rest.length}: ${esc(rest.join(', '))}">+${rest.length}</span>` : ''}</span>`;
+  };
 
   /* Anel de progresso */
   function ring(value, { size = 64, stroke = 7, color } = {}) {

@@ -15,7 +15,7 @@
 
   const esc = v => UI.esc(v);
   const SEC = Store.SECTION_MAP;
-  const C = { title: '#2E3A8C', accent: '#4854B7', text: '#1C2453', muted: '#5A6282', border: '#DCE1F1', soft: '#F3F5FC', ok: '#0E7A57', warn: '#8F5E00' };
+  const C = { title: '#232836', accent: '#3A404E', text: '#232836', muted: '#5E6270', border: '#E2DCD1', soft: '#F5F2EC', ok: '#2F6B4E', warn: '#85590C' };
   const longDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
   const fileSafe = s => UI.normalizeText(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'projeto';
   const ramoNames = ids => (ids || []).map(id => Store.getRamo(id)?.name).filter(Boolean).join(', ');

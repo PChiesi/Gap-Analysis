@@ -15,13 +15,13 @@
   let author = lsGet(AUTHOR_KEY) || '';
 
   const SECTIONS = [
-    { id: 'cotacao',   name: 'Cotação',   color: '#0B6FB0' },
-    { id: 'proposta',  name: 'Proposta',  color: '#6D4BC4' },
-    { id: 'apolice',   name: 'Apólice',   color: '#006729' },
-    { id: 'endosso',   name: 'Endosso',   color: '#D99100' },
-    { id: 'renovacao', name: 'Renovação', color: '#0083A9' },
-    { id: 'impressao', name: 'Impressão', color: '#D6336C' },
-    { id: 'outros',    name: 'Outros',    color: '#5B6E7A' },
+    { id: 'cotacao',   name: 'Cotação',   color: '#4F74A8' },
+    { id: 'proposta',  name: 'Proposta',  color: '#7D68A8' },
+    { id: 'apolice',   name: 'Apólice',   color: '#4E8566' },
+    { id: 'endosso',   name: 'Endosso',   color: '#B5893A' },
+    { id: 'renovacao', name: 'Renovação', color: '#4F8A96' },
+    { id: 'impressao', name: 'Impressão', color: '#A86478' },
+    { id: 'outros',    name: 'Outros',    color: '#7C808B' },
   ];
   const SECTION_MAP = Object.fromEntries(SECTIONS.map(s => [s.id, s]));
   const sectionOrder = ids => SECTIONS.map(s => s.id).filter(id => ids.includes(id));

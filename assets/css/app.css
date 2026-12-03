@@ -798,3 +798,182 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   .prod-row .input.grow { flex: 1 1 0; min-width: 0; }
   .prod-code { width: 84px; }
 }
+
+/* ==========================================================================
+   Cores mínimas
+   A cor só aparece onde tem significado:
+   - status (completo, parcial, gap) em verde/âmbar;
+   - seleção e ações na cor da marca;
+   - um ponto pequeno identifica a seção.
+   Blocos e ramos ficam neutros, identificados pelos ícones (caixa e etiqueta).
+   ========================================================================== */
+:root { --sel-bg: color-mix(in srgb, var(--primary) 9%, var(--surface)); --sel-bd: color-mix(in srgb, var(--primary) 45%, var(--border-strong)); }
+
+/* Chips de seleção (seções, ramos, blocos no cadastro e nos modais) */
+.chip.on { background: var(--sel-bg); border-color: var(--sel-bd); color: var(--title); box-shadow: none; }
+.chip .check { color: var(--primary-text); }
+.chip:hover { border-color: var(--border-strong); }
+.chip-ramo, .chip-ramo.on { border-style: solid; }
+.chip-ramo .ramo-ic, .chip-bloco .ramo-ic { color: var(--text-3); }
+.chip-ramo.on .ramo-ic, .chip-bloco.on .ramo-ic { color: var(--primary-text); }
+.chip-bloco, .chip-bloco.is-sem { border-left-width: 1px; border-left-style: solid; border-left-color: var(--border); }
+.chip-bloco.on { border-left-color: var(--sel-bd); }
+.chip-bloco.is-sem:not(.on) { border-style: dashed; }
+
+/* Seções nas linhas do projeto: alocada = preenchida neutra com ✓; não alocada = tracejada, sem cor */
+.chip-sm.on { background: var(--surface-2); border-color: var(--border-strong); color: var(--text); }
+.chip-sm.on .check { color: var(--success-500); }
+.chip-sm:not(.on) .dot { box-shadow: inset 0 0 0 1.5px var(--ink-300); }
+.chip-sm:not(.on):hover { color: var(--text); border-color: var(--primary); }
+
+/* Selos */
+.badge-tone { background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border); }
+.badge-ramo { border: 1px solid var(--border); color: var(--text-2); background: transparent; }
+.badge-ramo svg { color: var(--text-3); }
+.badge-ramo.general { border-style: dashed; color: var(--text-3); }
+.badge-ramo.more { cursor: default; color: var(--text-3); padding: 0 6px; }
+.badge-bloco { border-left: 1px solid var(--border-strong); color: var(--text-2); }
+.badge-bloco svg { color: var(--text-3); }
+.badge-bloco.sem { border-left-style: solid; border-style: dashed; }
+
+/* Filtros: ligado = destaque da marca, igual para seção, bloco e ramo */
+.fchip:hover { border-color: var(--border-strong); background: var(--surface-2); box-shadow: none; }
+.fchip.on, .fchip[data-v=""].on { background: var(--sel-bg); border-color: var(--sel-bd); color: var(--title); box-shadow: none; }
+:root[data-theme="dark"] .fchip[data-v=""].on { background: var(--sel-bg); border-color: var(--sel-bd); }
+.fchip.on .fdot { background: var(--c); }
+.fic, .fchip.on .fic { color: var(--text-3); }
+.fchip.on .fcount { background: color-mix(in srgb, var(--primary) 16%, var(--surface)); color: var(--primary-text); }
+.fchip.is-bloco, .fchip.is-bloco.on, .fchip.is-sem { border-left-width: 1px; border-left-style: solid; border-radius: 99px; }
+.fchip.is-bloco:not(.on) { border-left-color: var(--border-strong); }
+.fchip.is-bloco.on { border-left-color: var(--sel-bd); }
+.fchip.is-sem:not(.on), .fchip.is-ramo:not(.on) { border-style: dashed; }
+.fchip:focus-visible { outline-color: var(--primary); }
+
+/* Resumo do projeto: barras numa cor só; a seção é o ponto */
+.ps-sec:hover:not(:disabled) { border-color: var(--border-strong) !important; box-shadow: 0 6px 14px -12px rgba(28,36,83,.4); }
+.ps-sec.active { border-color: var(--sel-bd) !important; background: var(--sel-bg); box-shadow: none; }
+.ps-sec:hover .ps-fic, .ps-sec.active .ps-fic { color: var(--primary-text); }
+.ps-sec .progress > span, .pc-bar span, .tn-sec .progress > span, .grp-bar > span, .mx-tot .progress > span { background: var(--primary); opacity: .8; }
+.pc-bar span { opacity: .55; }
+
+/* Cabeçalhos de bloco (lista, lote) */
+.grp-row td, .table tbody tr.grp-row:hover { background: var(--surface-2); }
+.grp-in { box-shadow: none; }
+.grp-name svg { color: var(--text-3); }
+.grp-bar { background: var(--surface-sunk); }
+
+/* Mapa de blocos: cheio = discreto com ✓ verde; parcial = barra fina; nada = âmbar suave */
+.mx-row { box-shadow: none; }
+.mx-row:hover { background: var(--surface-2); }
+.mx-row-name svg { color: var(--text-3); }
+.mx-btn::before { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.mx-btn.full, .mx-btn.part { border-color: var(--border); }
+.mx-btn.full::before { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.mx-btn.none { border-color: color-mix(in srgb, var(--amber) 30%, var(--border)); }
+.mx-btn:hover { border-color: var(--primary); }
+.mx-sw.full { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); border: 1px solid var(--border); }
+.mx-sw.part { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 12%, var(--surface)) 50%, var(--surface) 50%); border: 1px solid var(--border); }
+
+/* Árvore */
+.tn-sec { background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 12px -10px rgba(28,36,83,.35); }
+.tn-sec:hover:not(:disabled) { box-shadow: 0 10px 20px -14px rgba(28,36,83,.45); border-color: var(--border-strong); }
+.tn-sec .progress { background: var(--surface-sunk); }
+.tn-group { border-color: var(--border); background: var(--glass); }
+.tn-req { box-shadow: 0 2px 8px -6px rgba(28,36,83,.3); }
+.tn-req:hover, .tn-req:focus-visible { border-color: var(--primary); box-shadow: 0 10px 20px -14px rgba(28,36,83,.45); }
+.tn-bloco, .tn-bloco.open { border-color: var(--border); box-shadow: 0 2px 8px -6px rgba(28,36,83,.3); }
+.tb::before { border-top-color: var(--border-strong); }
+
+/* Lote, produtos e configurações */
+.bm-box.on { background: var(--primary); border-color: var(--primary); }
+.bm-box.part { border-color: var(--primary); background: var(--sel-bg); }
+.bm-box.part::after { background: var(--primary); }
+.bm-box:hover { border-color: var(--primary); }
+.bm-colbtn:hover:not(:disabled) { background: var(--surface-2); }
+.prod-btn > svg { color: var(--text-3); }
+.prod-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.prod-tag { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.modal-ic { background: var(--sel-bg); color: var(--primary-text); }
+.prod-grid th.pg-b { box-shadow: inset 0 -1px 0 var(--border-strong); }
+.cfg-item, .ramo-item { box-shadow: none; }
+.tnb-head:hover { background: var(--surface-2); }
+.tnb-name svg { color: var(--text-3); }
+.tnb-bar { background: var(--surface-sunk); }
+.tnb-bar > span { background: var(--primary); opacity: .8; }
+.tnb-body { border-top-color: var(--border); }
+
+/* ==========================================================================
+   Paleta "Moon haze": grafite #3A404E · cinza-quente #A19D98 · areia #E2D8C7
+   · cinza-azulado #747883 · noite #232836. Substitui a "Stratosphere".
+   Os tokens antigos (--green, --teal…) continuam com o mesmo nome e
+   passam a apontar para a paleta nova, para não mexer em cada componente.
+   ========================================================================== */
+:root {
+  --green: #3A404E; --green-d: #232836; --green-l: #747883; --blue: #232836;
+  --teal: #A8875A; --teal-d: #7D6340; --side: #3A404E;
+  --ok: #5E9C7A; --amber: #C08A2E;
+  --brand-50: #F3EFE7; --brand-100: #E9E2D5; --brand-300: #CFC6B6; --brand-400: #A19D98; --brand-500: #747883; --brand-600: #3A404E; --brand-700: #232836;
+  --ink-300: #D6D0C6; --ink-400: #A19D98; --ink-900: #232836;
+  --success-500: #2F6B4E; --success-50: #E6F0E9;
+  --warning-500: #85590C; --warning-50: #F6EEDD;
+  --info-500: #4E5466; --info-50: #ECEAE5;
+  --bg: #F2EFE9; --surface: #FFFFFF; --surface-2: #F8F6F2; --surface-sunk: #ECE8E0;
+  --border: #E2DCD1; --border-strong: #CDC5B7;
+  --text: #232836; --text-2: #3A404E; --text-3: #5E6270; --title: #232836;
+  --primary: #3A404E; --primary-hover: #232836; --primary-soft: #EFEAE0; --primary-text: #3A404E; --on-primary: #FFFFFF;
+  --seg: #E9E4DA; --seg-on: #FFFFFF;
+  --glass: rgba(255, 255, 255, .74); --edge: rgba(255, 255, 255, .9);
+  --sh: inset 0 1px 0 rgba(255,255,255,.8), 0 12px 32px -22px rgba(35,40,54,.45), 0 2px 6px -3px rgba(35,40,54,.1);
+  --au1: rgba(226, 216, 199, .55); --au2: rgba(116, 120, 131, .14);
+  --focus-ring: 0 0 0 3px rgba(116, 120, 131, .28);
+  --sidebar-text: #EFE9DE; --sidebar-muted: #D6CEC0;
+  --overlay: rgba(35, 40, 54, .45); --toast-bg: rgba(35, 40, 54, .94);
+  --shadow-xs: 0 1px 2px rgba(35,40,54,.06); --shadow-sm: 0 6px 14px -8px rgba(35,40,54,.32);
+  --shadow-md: var(--sh), 0 22px 40px -28px rgba(35,40,54,.5); --shadow-lg: 0 30px 80px -20px rgba(35,40,54,.45);
+  --sel-bg: #F1ECE2; --sel-bd: #A19D98;
+}
+:root[data-theme="dark"] {
+  --green: #5E6270; --green-d: #4E5262; --green-l: #A19D98; --blue: #ECE7DD;
+  --teal: #C3A577; --teal-d: #7D6340;
+  --ok: #7DB596; --amber: #D6A24A;
+  --bg: #14171D; --surface: #1C1F27; --surface-2: #21252E; --surface-sunk: #272B35;
+  --border: #30353F; --border-strong: #404654;
+  --text: #ECE7DD; --text-2: #C2BDB4; --text-3: #A9A49D; --title: #F4EFE6;
+  --primary: #E2D8C7; --primary-hover: #EFE7DA; --primary-soft: rgba(226,216,199,.10); --primary-text: #E2D8C7; --on-primary: #232836;
+  --seg: #1F232B; --seg-on: #353A46;
+  --glass: rgba(30, 34, 43, .68); --edge: rgba(255, 255, 255, .06);
+  --au1: rgba(226, 216, 199, .06); --au2: rgba(116, 120, 131, .10);
+  --success-500: #8CC7A4; --success-50: rgba(94,156,122,.18);
+  --warning-500: #E5B865; --warning-50: rgba(192,138,46,.16);
+  --info-500: #C9C3B8; --info-50: rgba(161,157,152,.16);
+  --ink-300: #3E434F; --ink-400: #6B6F7B; --ink-900: #ECE7DD;
+  --sidebar-text: #DCD5C9; --sidebar-muted: #B5AFA5;
+  --overlay: rgba(0, 0, 0, .6); --toast-bg: rgba(44, 49, 61, .96);
+  --sel-bg: rgba(226,216,199,.09); --sel-bd: #8E897F;
+}
+
+/* Lateral e destaques da marca */
+.ds-sidebar { background: linear-gradient(180deg, #3A404E 0%, #2E3341 50%, #232836 100%); }
+.ds-sidebar::before { background: radial-gradient(circle, rgba(226, 216, 199, .22), rgba(161, 157, 152, .08) 45%, transparent 66%); }
+.ds-sidebar::after { background: radial-gradient(circle, rgba(161, 157, 152, .10), transparent 65%); }
+:root[data-theme="dark"] .ds-sidebar { background: linear-gradient(180deg, #23272F 0%, #1A1D23 55%, #14171C 100%); }
+:root[data-theme="dark"] .ds-nav a svg, :root[data-theme="dark"] .ds-sidebar-foot button svg, :root[data-theme="dark"] .team-btn svg, :root[data-theme="dark"] .ds-btn-side svg { color: #CFC6B6; }
+.ds-nav a.active { box-shadow: inset 3px 0 0 #E2D8C7, 0 10px 22px -16px rgba(0,0,0,.6); }
+.ds-brand-mark { background: linear-gradient(135deg, #F6F1E8, #E2D8C7); color: #232836; box-shadow: 0 6px 16px -8px rgba(0,0,0,.5); }
+.ds-btn-new { background: #F6F1E8; color: #232836; box-shadow: 0 8px 20px -10px rgba(0,0,0,.55); }
+.ds-btn-new:hover { background: #fff; box-shadow: 0 12px 24px -10px rgba(0,0,0,.6); }
+:root[data-theme="dark"] .ds-btn-new { background: #E2D8C7; color: #232836; }
+.team-dot { background: #8CC7A4; box-shadow: 0 0 0 3px rgba(140,199,164,.25); }
+
+.btn-primary { background: linear-gradient(135deg, #3A404E, #232836); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 8px 18px -10px rgba(35,40,54,.8); }
+.btn-primary:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 12px 22px -10px rgba(35,40,54,.9); }
+.btn-primary::after { background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.18) 50%, transparent 70%); }
+:root[data-theme="dark"] .btn-primary { background: linear-gradient(135deg, #EAE2D3, #D3C8B4); color: #232836; box-shadow: 0 8px 18px -10px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .btn-primary svg { color: #232836; }
+
+.tn-root { background: linear-gradient(150deg, #3A404E, #232836); }
+.tn-root::before { background: radial-gradient(circle, rgba(226, 216, 199, .28), rgba(161, 157, 152, .1) 45%, transparent 66%); }
+.tn-root .badge-warning { background: #E2D8C7; color: #3A2A08; }
+:root[data-theme="dark"] .tr-act[data-tact=add] { background: rgba(226,216,199,.12); color: #E2D8C7; border-color: rgba(226,216,199,.35); }
+:root[data-theme="dark"] .tr-act[data-tact=add]:hover { background: #E2D8C7; color: #232836; }
+.mx-btn.full::before { background: color-mix(in srgb, var(--ok) 14%, transparent); }
