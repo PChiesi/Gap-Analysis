@@ -805,23 +805,26 @@
     if (!Store.state.requirements.length) st.tab = 'all';
 
     const html = `
-      <div class="ds-page-head">
-        <div class="grow" style="min-width:0">
-          <h1 class="ellipsis">${esc(p.name)}</h1>
-          <p>${p.description ? esc(p.description) : '<span class="subtle">Sem descrição</span>'}</p>
-          <div class="proj-ramo mt-2">${UI.ramoBadges(p.ramos, 'Todos os ramos')}
-            <span class="subtle xs">${p.ramos.length ? `Gap e cobertura consideram requisitos de ${esc(ramoNames(p.ramos))} e os gerais.` : 'Sem ramo definido: considera a biblioteca toda.'}</span>
-            <button class="btn btn-ghost btn-sm" data-act="edit">${icon('tag')}${p.ramos.length ? 'Alterar ramo' : 'Definir ramo'}</button></div>
-          <div id="pj-prods"></div>
+      <header class="proj-head">
+        <div class="ph-top">
+          <h1>${esc(p.name)}</h1>
+          <div class="ph-actions">
+            <button class="btn btn-primary" data-act="batch">${icon('layers')}Editar em lote</button>
+            <a class="btn" href="#/projeto/${p.id}/especificacao" title="Documento para enviar à TI, organizado por bloco">${icon('file')}Especificação</a>
+            <button class="btn btn-icon" data-act="menu" aria-label="Mais ações: editar, duplicar, comparar, exportar" title="Editar, duplicar, comparar, exportar">${icon('more')}</button>
+          </div>
         </div>
-        <div class="row gap-2">
-          <button class="btn btn-primary" data-act="batch">${icon('layers')}Editar em lote</button>
-          <a class="btn" href="#/projeto/${p.id}/especificacao" title="Documento para enviar à TI, organizado por bloco">${icon('file')}Especificação</a>
-          <button class="btn" data-act="edit">${icon('edit')}Editar</button>
-          <a class="btn" href="#/comparar?a=${p.id}">${icon('compare')}Comparar</a>
-          <button class="btn btn-icon" data-act="menu" aria-label="Mais ações">${icon('more')}</button>
-        </div>
-      </div>
+        ${p.description ? `<p class="ph-desc">${esc(p.description)}</p>` : '<p class="ph-desc subtle">Sem descrição. <button class="link-btn" data-act="edit">Adicionar</button></p>'}
+        <dl class="ph-facts">
+          <div class="ph-fact">
+            <dt>Ramo</dt>
+            <dd>${UI.ramoBadges(p.ramos, 'Todos os ramos')}
+              <span class="th-hint" data-tip="${p.ramos.length ? `Gap e cobertura consideram requisitos de ${esc(ramoNames(p.ramos))} e os gerais.` : 'Sem ramo definido: gap e cobertura consideram a biblioteca toda.'}">${icon('info')}</span>
+              <button class="link-btn" data-act="edit">${p.ramos.length ? 'Alterar' : 'Definir ramo'}</button></dd>
+          </div>
+          <div class="ph-fact" id="pj-prods"></div>
+        </dl>
+      </header>
       <div id="pj-summary"></div>
       <div class="view-bar mt-6">
         <div class="segmented" role="tablist" aria-label="Modo de visualização">
@@ -867,8 +870,7 @@
               <div class="ps-big">${c.allocated}<span> / ${c.total}</span></div>
               <div class="muted">${p.ramos.length ? `requisitos de ${esc(ramoNames(p.ramos))} e gerais alocados` : 'requisitos da biblioteca alocados'}</div>
               <div class="row gap-2 mt-4 row-wrap">
-                <span class="badge badge-success">${icon('check')}${c.allocated} alocados</span>
-                <span class="badge badge-warning">${icon('gap')}${c.missing} em gap</span>
+                ${c.missing ? `<span class="badge badge-warning">${icon('gap')}${c.missing} em gap</span>` : c.total ? `<span class="badge badge-success">${icon('check')}Completo</span>` : ''}
                 <span class="badge" data-tip="Pares requisito × seção cobertos">${c.pairsDone}/${c.pairsTotal} itens por seção</span>
                 ${hasBlocos() ? (() => { const bm = Store.blockMatrix(p); return `<button class="badge badge-bloco-sum" data-view="blocks" data-tip="Ver o mapa de blocos">${icon('box')}${bm.complete}/${bm.blocks} blocos completos</button>`; })() : ''}
                 ${c.outOfScope ? `<span class="badge badge-info" data-tip="Alocados, mas de outro ramo: não entram na cobertura">${icon('tag')}${c.outOfScope} de outro ramo</span>` : ''}
@@ -1164,10 +1166,12 @@
     function paintProds(root) {
       const box = $('#pj-prods', root); if (!box) return;
       const all = Store.projectProdutos(p);
-      box.innerHTML = `<div class="proj-prods">${icon('tag')}<span class="subtle xs">Produtos</span>
-        ${all.length ? all.map(x => `<span class="prod-chip" title="${esc(prodLabel(x))} · ${esc(x.blocos.map(b => blocoName(b)).join(', '))}"><b>${esc(x.code)}</b> ${esc(x.name)}</span>`).join('')
-          : '<span class="subtle xs">nenhum informado — diga quais produtos cada bloco afeta</span>'}
-        <button class="btn btn-ghost btn-sm" data-prods-all>${icon(all.length ? 'grid' : 'plus')}${all.length ? 'Produtos por bloco' : 'Informar produtos'}</button></div>`;
+      const MAX = 6, shown = all.slice(0, MAX), rest = all.slice(MAX);
+      const chip = x => `<span class="prod-chip" data-tip="${esc(prodLabel(x))}: ${esc(x.blocos.map(b => blocoName(b)).join(', '))}" aria-label="${esc(prodLabel(x))}"><b>${esc(x.code)}</b><span class="pc-name">${esc(x.name)}</span></span>`;
+      box.innerHTML = `<dt>Produtos</dt><dd>
+        ${all.length ? shown.map(chip).join('') + (rest.length ? `<span class="prod-chip more" data-tip="${esc(rest.map(prodLabel).join(', '))}">+${rest.length}</span>` : '')
+          : '<span class="subtle">nenhum informado</span>'}
+        <button class="link-btn" data-prods-all>${all.length ? 'Ver por bloco' : 'Informar por bloco'}</button></dd>`;
     }
 
     const refresh = root => { paintSummary(root); paintProds(root); paintTabs(root); paintList(root); paintViewMode(root); };

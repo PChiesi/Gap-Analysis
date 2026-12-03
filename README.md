@@ -129,6 +129,8 @@ no tema escuro, os botões principais ficam em areia.
   é só tracejado, sem hachura.
 - **Pouca cor**: verde/âmbar só para status; um ponto pequeno identifica cada seção; blocos e ramos são neutros,
   reconhecidos pelos ícones (caixa e etiqueta).
+- **Topo do projeto**: título em linha inteira, só *Editar em lote*, *Especificação* e o menu ⋯ (editar, duplicar,
+  comparar, exportar); abaixo, uma ficha com o **ramo** e os **produtos** (com 4 ou mais, só o código; o nome aparece na dica).
 - Rótulos em texto normal (sem caixa-alta). Os tokens ficam no fim de `assets/css/app.css`; o padrão SVG
   `#gap-hatch` dos anéis fica no `index.html`.
 

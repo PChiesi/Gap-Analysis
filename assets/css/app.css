@@ -1019,3 +1019,34 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .pc-sections { gap: 8px; }
 .pc-bar span { background: color-mix(in srgb, var(--fill-ink) 62%, var(--surface)); }
 .pc-bar.done span { background: color-mix(in srgb, var(--ok) 75%, var(--surface)); }
+
+/* ==========================================================================
+   Topo da página do projeto
+   Título grande em linha inteira; três ações à direita (o resto no menu ⋯);
+   descrição com largura de leitura; ramo e produtos numa ficha de dados.
+   ========================================================================== */
+.proj-head { margin-bottom: var(--sp-6); }
+.ph-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4) var(--sp-6); }
+.ph-top h1 { min-width: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.ph-actions { display: flex; gap: var(--sp-2); flex: none; padding-top: 6px; }
+.ph-desc { max-width: 68ch; margin-top: 10px; color: var(--text-2); font-size: 15px; line-height: 1.55; }
+.ph-facts { display: flex; flex-wrap: wrap; margin: var(--sp-5) 0 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.ph-fact { display: flex; align-items: baseline; gap: 14px; min-width: 0; padding: 12px 0; }
+.ph-fact + .ph-fact { margin-left: 28px; padding-left: 28px; border-left: 1px solid var(--border); }
+.ph-fact dt { flex: none; font-size: 13px; font-weight: 600; color: var(--text-3); }
+.ph-fact dd { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0; min-width: 0; }
+.ph-fact .th-hint { display: inline-flex; cursor: help; }
+.ph-fact .prod-chip { gap: 6px; padding: 3px 10px; max-width: 220px; }
+.ph-fact .prod-chip .pc-name { overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.ph-fact .prod-chip.more { color: var(--text-3); }
+.link-btn { appearance: none; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-2); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; cursor: pointer; }
+.link-btn:hover { color: var(--title); text-decoration-color: currentColor; }
+.link-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; }
+/* Muitos produtos: só o código, o nome vai na dica */
+.ph-fact:has(.prod-chip:nth-of-type(4)) .prod-chip .pc-name { display: none; }
+@media (max-width: 900px) {
+  .ph-top { flex-direction: column; }
+  .ph-actions { padding-top: 0; flex-wrap: wrap; }
+  .ph-facts { flex-direction: column; }
+  .ph-fact + .ph-fact { margin-left: 0; padding-left: 0; border-left: 0; border-top: 1px solid var(--border); }
+}
