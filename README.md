@@ -15,6 +15,18 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 | **Configurações** | `#/configuracoes` | Listas da ferramenta (valem para todos os projetos): **blocos** e **ramos** — adicionar, renomear, reordenar, mudar a cor e excluir. |
 | **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, seções divergentes, filtro por seção, alocação rápida e exportação CSV. |
 
+### Exportar para Excel (.xlsx)
+
+- **No projeto**, botão *Excel* (ou menu ⋯ › *Exportar para Excel*). A planilha tem 7 abas:
+  **Resumo** (dados do projeto, indicadores, cobertura por seção, legenda), **Requisitos** (um por linha,
+  com colunas Alocado/Gap por seção), **Alocação por seção** (formato longo, bom para tabela dinâmica),
+  **Mapa de blocos** (bloco × seção, feito/total colorido), **Pendências**, **Produtos** (produto × bloco)
+  e **Descrições** (texto completo, agrupado por bloco).
+- **Em Projetos**, botão *Exportar Excel*: todos os projetos (cobertura por seção em %), alocação de todos,
+  a biblioteca completa e os produtos.
+- Toda aba de lista tem **filtro** no cabeçalho e cabeçalho **congelado**. As cores seguem o app: verde =
+  alocado/completo, âmbar = gap/parcial, cinza = não se aplica. O arquivo é gerado no navegador, sem internet.
+
 ## Trabalho em equipe (SharePoint)
 
 Igual ao Roadmap de projetos: todos usam o mesmo arquivo `.json`, guardado numa pasta do SharePoint

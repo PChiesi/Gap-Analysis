@@ -441,10 +441,20 @@
       { icon: 'copy', label: 'Duplicar projeto', onClick: () => { const c = Store.duplicateProject(p.id); UI.toast('Projeto duplicado'); go('#/projeto/' + c.id); } },
       { icon: 'compare', label: 'Comparar com outro projeto', onClick: () => go('#/comparar?a=' + p.id) },
       { icon: 'file', label: 'Gerar especificação funcional', onClick: () => go('#/projeto/' + p.id + '/especificacao') },
+      { icon: 'grid', label: 'Exportar para Excel (.xlsx)', onClick: () => exportExcel(p) },
       { icon: 'download', label: 'Exportar gap (CSV)', onClick: () => exportProjectCsv(p) },
       '-',
       { icon: 'trash', label: 'Excluir projeto', danger: true, onClick: () => deleteProjectFlow(p, inside ? () => go('#/') : null) },
     ]);
+  }
+
+  /** Excel do projeto (p) ou de todos os projetos (sem p). */
+  async function exportExcel(p) {
+    try {
+      const file = p ? Excel.project(p) : Excel.all();
+      await Excel.download(file);
+      UI.toast(p ? 'Planilha do projeto exportada' : 'Planilha de todos os projetos exportada');
+    } catch (e) { console.error(e); UI.toast('Não foi possível gerar a planilha', 'error'); }
   }
 
   function exportProjectCsv(p) {
@@ -711,6 +721,7 @@
       <div class="ds-page-head">
         <div><h1>Projetos</h1><p>Suas especificações e quanto cada uma cobre da biblioteca de requisitos.</p></div>
         <div class="row gap-2">
+          ${projects.length ? `<button class="btn" data-act="xlsx-all" title="Planilha com todos os projetos, a alocação de cada um, a biblioteca e os produtos">${icon('grid')}Exportar Excel</button>` : ''}
           ${transporteFaltando() ? `<button class="btn" data-act="seed-tr" title="Cria 4 projetos completos de seguro de transporte (RC do transportador, avulsa, anual e internacional) para demonstração">${icon('sparkles')}Exemplo de Transporte</button>` : ''}
           <button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>
         </div>
@@ -786,6 +797,7 @@
           if (t.dataset.act === 'new') projectModal(null);
           if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
           else if (t.dataset.act === 'seed-tr') loadTransporte();
+          else if (t.dataset.act === 'xlsx-all') exportExcel();
         });
         root.addEventListener('keydown', e => { const c = e.target.closest('[data-open]'); if (c && e.key === 'Enter') go('#/projeto/' + c.dataset.open); });
         const q = $('#p-q', root);
@@ -820,6 +832,7 @@
         <div class="row gap-2">
           <button class="btn btn-primary" data-act="batch">${icon('layers')}Editar em lote</button>
           <a class="btn" href="#/projeto/${p.id}/especificacao" title="Documento para enviar à TI, organizado por bloco">${icon('file')}Especificação</a>
+          <button class="btn" data-act="xlsx" title="Planilha com resumo, requisitos, alocação por seção, mapa de blocos, pendências, produtos e descrições — com cores e filtros">${icon('grid')}Excel</button>
           <button class="btn" data-act="edit">${icon('edit')}Editar</button>
           <a class="btn" href="#/comparar?a=${p.id}">${icon('compare')}Comparar</a>
           <button class="btn btn-icon" data-act="menu" aria-label="Mais ações">${icon('more')}</button>
@@ -1272,6 +1285,7 @@
           if (t.dataset.act === 'batch') batchModal(p, () => refresh(root));
           else if (t.dataset.act === 'edit') projectModal(p);
           else if (t.dataset.act === 'menu') projectMenu(t, p, { inside: true });
+          else if (t.dataset.act === 'xlsx') exportExcel(p);
           else if (t.dataset.tab) { st.tab = t.dataset.tab; st.sel.clear(); paintTabs(root); paintList(root); }
           else if (t.dataset.sec) { st.section = st.section === t.dataset.sec ? '' : t.dataset.sec; sec.value = st.section; refresh(root); }
           else if (t.dataset.toggle) {
