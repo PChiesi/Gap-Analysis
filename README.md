@@ -118,12 +118,19 @@ O mesmo nome em tipos diferentes é permitido (o sistema apenas avisa).
 ## Identidade visual
 
 Estrutura visual da ferramenta [Roadmap de projetos](https://github.com/PChiesi/Roadmap-projetos)
-(**Bricolage Grotesque** nos títulos, **Instrument Sans** no texto, cartões de vidro, fundo "aurora",
-movimento com efeito de mola) com a paleta **Moon haze**: grafite `#3A404E`, cinza-quente `#A19D98`,
-areia `#E2D8C7`, cinza-azulado `#747883` e noite `#232836` (barra lateral, raiz da árvore e botões principais
-em grafite; no tema escuro, os botões principais ficam em areia). Uso de cor mínimo: verde/âmbar só para
-status (completo, parcial, gap), um ponto pequeno identifica cada seção, e blocos e ramos são neutros,
-reconhecidos pelos ícones (caixa e etiqueta). Os tokens ficam no fim de `assets/css/app.css`.
+(**Bricolage Grotesque** nos títulos, **Instrument Sans** no texto, movimento com efeito de mola) com a paleta
+**Moon haze**: grafite `#3A404E`, cinza-quente `#A19D98`, areia `#E2D8C7`, cinza-azulado `#747883` e noite `#232836`.
+Superfícies lisas, sem degradês nem brilhos decorativos: lateral, raiz da árvore e botões principais em grafite;
+no tema escuro, os botões principais ficam em areia.
+
+- **Gap hachurado**: tudo o que falta aparece como hachura diagonal âmbar, igual em toda a ferramenta
+  (trilho dos anéis de cobertura, barras das seções e dos blocos, células do mapa de blocos, borda dos
+  requisitos em gap na árvore). O que está alocado é grafite liso; completo fica verde. "Não se aplica"
+  é só tracejado, sem hachura.
+- **Pouca cor**: verde/âmbar só para status; um ponto pequeno identifica cada seção; blocos e ramos são neutros,
+  reconhecidos pelos ícones (caixa e etiqueta).
+- Rótulos em texto normal (sem caixa-alta). Os tokens ficam no fim de `assets/css/app.css`; o padrão SVG
+  `#gap-hatch` dos anéis fica no `index.html`.
 
 `assets/css/design-system.css` + `assets/fonts/` são independentes da aplicação: tokens e componentes
 (botões, cards, chips, badges, tabelas, abas, modais, toasts, timeline). Copie os dois para os próximos

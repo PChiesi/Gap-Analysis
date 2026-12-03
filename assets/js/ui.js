@@ -100,8 +100,8 @@
   function ring(value, { size = 64, stroke = 7, color } = {}) {
     const r = (size - stroke) / 2, c = 2 * Math.PI * r;
     const v = Math.max(0, Math.min(1, value));
-    const col = color || (v >= .8 ? 'var(--green-l)' : v >= .5 ? 'var(--green)' : v > 0 ? 'var(--warning-500)' : 'var(--ink-300)');
-    return `<div class="ring" style="--size:${size}px;--stroke:${stroke}px;--c:${col}">
+    // Cor: tinta grafite; completo = verde. O trilho (o que falta) é hachurado via CSS.
+    return `<div class="ring${v >= 1 ? ' done' : ''}" style="--size:${size}px;--stroke:${stroke}px${color ? `;--c:${color}` : ''}">
       <svg viewBox="0 0 ${size} ${size}"><circle class="track" cx="${size / 2}" cy="${size / 2}" r="${r}"/>
       <circle class="bar" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v)}"/></svg>
       <div class="val" style="font-size:${Math.max(11, size / 4.4)}px">${pct(v)}</div></div>`;

@@ -690,7 +690,7 @@
     }
     const res = SeedTransporte.run();
     if (!res.created.length) { UI.toast('O exemplo de Transporte já está carregado'); go('#/'); rerender(); return; }
-    UI.toast(`${UI.plural(res.created.length, 'projeto', 'projetos')} de Transporte criado${res.created.length === 1 ? '' : 's'} · ${UI.plural(res.newReqs, 'requisito novo', 'requisitos novos')}`);
+    UI.toast(`${UI.plural(res.created.length, 'projeto', 'projetos')} de Transporte criado${res.created.length === 1 ? '' : 's'}, ${UI.plural(res.newReqs, 'requisito novo', 'requisitos novos')}`);
     if (location.hash === '#/' || location.hash === '') rerender(); else go('#/');
   }
 
@@ -702,10 +702,8 @@
     const allocatedAnywhere = new Set(projects.flatMap(p => p.allocations.map(a => a.reqId)));
     const orphans = requirements.filter(r => !allocatedAnywhere.has(r.id)).length;
 
-    const stat = (ic, value, label, href, tone = '') => `
-      <a class="card card-hover stat stat-link" href="${href}">
-        <div class="stat-icon ${tone}">${icon(ic)}</div>
-        <div><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div></a>`;
+    const stat = (value, label, href, cls = '') => `
+      <a class="stat ${cls}" href="${href}"><div class="stat-value">${value}</div><div class="stat-label">${label}</div></a>`;
 
     const html = `
       <div class="ds-page-head">
@@ -715,11 +713,11 @@
           <button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>
         </div>
       </div>
-      <div class="stats-grid stagger">
-        ${stat('folder', projects.length, UI.plural(projects.length, 'projeto', 'projetos').replace(/^\d+ /, ''), '#/')}
-        ${stat('list', requirements.length, 'requisitos na biblioteca', '#/requisitos')}
-        ${stat('target', UI.pct(avg), 'cobertura média', '#/comparar', 'tone-success')}
-        ${stat('gap', orphans, 'requisitos sem projeto', '#/requisitos?uso=sem', 'tone-warning')}
+      <div class="card stats-strip rise">
+        ${stat(projects.length, UI.plural(projects.length, 'projeto', 'projetos').replace(/^\d+ /, ''), '#/')}
+        ${stat(requirements.length, 'requisitos na biblioteca', '#/requisitos')}
+        ${stat(UI.pct(avg), 'cobertura média dos projetos', '#/comparar')}
+        ${stat(orphans, orphans === 1 ? 'requisito sem projeto' : 'requisitos sem projeto', '#/requisitos?uso=sem', orphans ? 'is-gap' : '')}
       </div>
       ${projects.length ? `
       <div class="toolbar">
@@ -763,7 +761,7 @@
           </div>
           <div class="pc-sections" aria-label="Cobertura por seção">
             ${c.bySection.map(s => `<div class="pc-sec" data-tip="${esc(s.section.name)}: ${s.done}/${s.total}">
-              <div class="pc-bar"><span style="--c:${s.section.color};height:${s.total ? Math.max(4, s.pct * 100) : 0}%"></span></div>
+              <div class="pc-bar${!s.total ? ' na' : s.pct >= 1 ? ' done' : ''}"><span style="height:${s.total ? Math.max(4, s.pct * 100) : 0}%"></span></div>
               <span class="pc-lbl">${esc(s.section.name.slice(0, 3))}</span></div>`).join('')}
           </div>
           <div class="pc-foot">${icon('clock')}Atualizado ${UI.relative(p.updatedAt)}</div>
@@ -809,7 +807,6 @@
     const html = `
       <div class="ds-page-head">
         <div class="grow" style="min-width:0">
-          <div class="eyebrow">${icon('folder')}Projeto</div>
           <h1 class="ellipsis">${esc(p.name)}</h1>
           <p>${p.description ? esc(p.description) : '<span class="subtle">Sem descrição</span>'}</p>
           <div class="proj-ramo mt-2">${UI.ramoBadges(p.ramos, 'Todos os ramos')}
@@ -909,7 +906,7 @@
     function paintTabs(root) {
       paintSecBar(root);
       const n = t => rowsFor(t).length;
-      $('#pj-tabs', root).innerHTML = [['gap', 'Gap · não alocados', 'gap'], ['alloc', 'Alocados', 'check'], ['all', 'Todos', 'list']]
+      $('#pj-tabs', root).innerHTML = [['gap', 'Gap (não alocados)', 'gap'], ['alloc', 'Alocados', 'check'], ['all', 'Todos', 'list']]
         .map(([k, l, ic]) => `<button class="tab ${st.tab === k ? 'active' : ''}" data-tab="${k}" role="tab">${icon(ic)}${l}<span class="count">${n(k)}</span></button>`).join('');
       $$('.tab svg', root).forEach(s => { s.style.width = '15px'; s.style.height = '15px'; });
     }
@@ -1057,7 +1054,7 @@
                   return `<div class="tb ${!lib.length ? 'empty' : ''}" style="--c:${s.color}" data-tb="${s.id}">
                     <button class="tn-sec ${col ? 'collapsed' : ''}" data-tsec="${s.id}" aria-expanded="${!col}" ${!lib.length ? 'disabled' : ''}>
                       <div class="row" style="justify-content:space-between;gap:8px"><span class="tn-sec-name"><span class="dot"></span>${esc(s.name)}</span>${lib.length ? icon('chevronDown', 'tn-chev') : ''}</div>
-                      <div class="tn-sec-count"><b>${inS.length}</b> de ${lib.length} alocados${gap.length ? ` · <span class="gap-txt">${gap.length} gap</span>` : ''}</div>
+                      <div class="tn-sec-count"><b>${inS.length}</b> de ${lib.length} alocados${gap.length ? `, <span class="gap-txt">${gap.length} gap</span>` : ''}</div>
                       <div class="progress"><span style="width:${pctS * 100}%"></span></div>
                     </button>
                     <div class="tn-group ${col ? 'collapsed' : ''}">
@@ -1137,12 +1134,12 @@
           <div class="mx-legend"><span><i class="mx-sw full"></i>Completo</span><span><i class="mx-sw part"></i>Parcial</span><span><i class="mx-sw none"></i>Nada alocado</span><span><i class="mx-sw na"></i>Não se aplica</span></div>
         </div>
         <div class="table-wrap"><table class="mx-table">
-          <thead><tr><th class="mx-bl">Bloco <span class="subtle">· ${m.complete} de ${m.blocks} completos</span></th>
+          <thead><tr><th class="mx-bl">Bloco <span class="subtle">(${m.complete} de ${m.blocks} completos)</span></th>
             ${m.sections.map(sec => `<th style="--c:${sec.color}"><span class="mx-sec"><span class="dot"></span>${esc(sec.name)}</span></th>`).join('')}<th class="mx-tot">Total</th></tr></thead>
           <tbody>${m.rows.map(row => `<tr class="${row.complete ? 'complete' : ''}">
             <th class="mx-bl"><button class="mx-row" data-mrow="${row.bloco ? row.bloco.id : '__sem'}" style="--c:${blocoColor(row.bloco && row.bloco.id)}" title="Ver os requisitos do bloco na lista">
               <span class="mx-row-name">${icon('box')}${esc(blocoName(row.bloco && row.bloco.id))}</span>
-              <span class="mx-row-sub">${UI.plural(row.reqs.length, 'requisito', 'requisitos')}${row.total - row.done ? ` · <b class="gap-txt">faltam ${row.total - row.done}</b>` : ' · <b class="ok-txt">completo</b>'}</span></button>
+              <span class="mx-row-sub">${UI.plural(row.reqs.length, 'requisito', 'requisitos')}${row.total - row.done ? `, <b class="gap-txt">faltam ${row.total - row.done}</b>` : ', <b class="ok-txt">completo</b>'}</span></button>
               ${prodButton(p, row.bloco ? row.bloco.id : '__sem', { compact: true })}</th>
             ${m.sections.map(sec => cell(row, sec)).join('')}
             <td class="mx-tot"><span class="mx-num">${row.done}<span>/${row.total}</span></span><div class="progress"><span style="width:${row.total ? row.done / row.total * 100 : 0}%;--c:${blocoColor(row.bloco && row.bloco.id)}"></span></div></td>
@@ -1915,7 +1912,7 @@
         </div>`; };
     const html = `
       <div class="ds-page-head">
-        <div><div class="eyebrow">${icon('settings')}Configurações</div><h1>Configurações da ferramenta</h1>
+        <div><h1>Configurações da ferramenta</h1>
           <p>Valem para todos os projetos${Team.connected ? ' e para toda a equipe conectada ao arquivo' : ''}.</p></div>
       </div>
       <div class="settings-grid">
@@ -2045,7 +2042,7 @@
       title: 'Especificação · ' + p.name, crumbs,
       html: `<div class="spec-view">
         <div class="ds-page-head spec-head">
-          <div style="min-width:0"><div class="eyebrow">${icon('file')}Especificação funcional</div>
+          <div style="min-width:0"><div class="eyebrow">Especificação funcional</div>
             <h1 class="ellipsis">${esc(p.name)}</h1>
             <p>Documento para enviar à TI: cada bloco com as seções em que aparece, o ramo e todos os requisitos com a descrição completa.</p></div>
           <div class="row gap-2 spec-actions">
