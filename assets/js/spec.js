@@ -148,6 +148,7 @@
         ${row('Seção', 'Etapa do ciclo do seguro em que o requisito é implementado: ' + Store.SECTIONS.map(s => esc(s.name)).join(', ') + '. O mesmo requisito pode valer para várias seções.')}
         ${row('Ramo', 'Linha de produto a que o requisito se aplica. Requisito sem ramo é <b>geral</b> e vale para todos os ramos.')}
         ${d.produtos.length ? row('Produto afetado', 'Produto comercial (código – nome) impactado pelas regras do bloco neste projeto. É informação do projeto: não faz parte do cadastro do bloco nem do requisito.') : ''}
+        ${row('Existe no sistema core', '<b>Sim</b>: o requisito já é atendido pelo sistema core. <b>Não</b>: precisa ser desenvolvido. <b>Não informado</b>: ainda não foi avaliado.')}
         ${row('Código', 'Identificador único do requisito na biblioteca (REQ-…). Use-o nas histórias, testes e dúvidas.')}
       </table>`;
 
@@ -172,6 +173,7 @@
             ${row('Seções neste projeto', secList(x.secs))}
             ${row('Ramo', ramoText(x.r.ramos))}
             ${row('Bloco', blocoTitle(g))}
+            ${row('Existe no sistema core', x.r.core === true ? '<b>Sim</b>' : x.r.core === false ? '<b>Não</b>' : '<span class="sd-muted">Não informado</span>')}
             ${x.outside.length ? row('Fora deste projeto', `${secList(x.outside)} <span class="sd-muted">— o requisito existe nessas seções na biblioteca, mas não faz parte deste projeto</span>`) : ''}
             ${x.outOfScope ? row('Atenção', '<span class="sd-warn">Requisito de outro ramo, alocado neste projeto.</span>') : ''}
           </table>

@@ -96,6 +96,7 @@
     s.requirements.forEach(r => {
       r.sections = sectionOrder(arr(r.sections)); r.ramos = orderBy(s.ramos, arr(r.ramos));
       r.bloco = blocoIds.has(r.bloco) ? r.bloco : null;
+      r.core = coreValue(r.core);
       r.history = arr(r.history).filter(h => h && typeof h === 'object').map(h => {
         if (h.type === 'edit') h.changes = arr(h.changes).filter(c => c && typeof c === 'object').map(c => (c.field === 'sections' || c.field === 'ramos') ? Object.assign(c, { from: arr(c.from), to: arr(c.to) }) : c);
         if (h.sections !== undefined) h.sections = sectionOrder(arr(h.sections));
@@ -257,7 +258,11 @@
   const sameNameOtherTypes = (name, excludeId) => state.requirements.filter(r => r.id !== excludeId && nameKey(r.name) === nameKey(name));
 
   /* ----- Requisitos ----- */
-  function createRequirement({ name, sections, description, ramos, bloco }) {
+  /** “Existe no sistema core”: true = Sim, false = Não, null = não informado. */
+  function coreValue(v) { return v === true || v === 'sim' ? true : v === false || v === 'nao' ? false : null; }
+  const coreLabel = v => v === true ? 'Sim' : v === false ? 'Não' : 'Não informado';
+
+  function createRequirement({ name, sections, description, ramos, bloco, core }) {
     bloco = getBloco(bloco) ? bloco : null;
     if (findNameConflict(name, sections, null, bloco)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
     state.seq += 1;
@@ -268,6 +273,7 @@
       sections: sectionOrder(sections),
       ramos: ramoOrder(ramos || []),
       bloco,
+      core: coreValue(core),
       description: description || '',
       createdAt: now(),
       updatedAt: now(),
@@ -279,7 +285,7 @@
     return r;
   }
 
-  function updateRequirement(id, { name, sections, description, ramos, bloco }) {
+  function updateRequirement(id, { name, sections, description, ramos, bloco, core }) {
     const r = getReq(id);
     if (!r) return null;
     const changes = [];
@@ -291,10 +297,13 @@
     const nextRamos = ramos === undefined ? r.ramos : ramoOrder(ramos);
     if (nextRamos.join() !== r.ramos.join()) changes.push({ field: 'ramos', label: 'Ramo', from: r.ramos.slice(), to: nextRamos });
     if ((nextBloco || null) !== (r.bloco || null)) changes.push({ field: 'bloco', label: 'Bloco', from: r.bloco || null, to: nextBloco || null, names: { [r.bloco]: getBloco(r.bloco)?.name, [nextBloco]: getBloco(nextBloco)?.name } });
+    const nextCore = core === undefined ? coreValue(r.core) : coreValue(core);
+    if (nextCore !== coreValue(r.core)) changes.push({ field: 'core', label: 'Existe no sistema core', from: coreLabel(coreValue(r.core)), to: coreLabel(nextCore) });
     if ((description || '') !== (r.description || '')) changes.push({ field: 'description', label: 'Descrição', from: r.description || '', to: description || '' });
     if (!changes.length) return { req: r, changed: false };
     r.ramos = nextRamos;
     r.bloco = nextBloco || null;
+    r.core = nextCore;
 
     r.name = name.trim();
     r.description = description || '';
@@ -334,7 +343,7 @@
   function duplicateRequirement(id) {
     const r = getReq(id);
     if (!r) return null;
-    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description, ramos: r.ramos, bloco: r.bloco });
+    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description, ramos: r.ramos, bloco: r.bloco, core: r.core });
   }
 
   /* ----- Projetos ----- */
@@ -626,7 +635,7 @@
   }
 
   window.Store = {
-    SECTIONS, SECTION_MAP, sectionOrder,
+    SECTIONS, SECTION_MAP, sectionOrder, coreValue, coreLabel,
     get state() { return state; },
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
     getReq, getProject, projectsOfReq, allocOf, coverage, compare,

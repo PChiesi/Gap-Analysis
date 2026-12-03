@@ -1617,6 +1617,10 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 :root[data-theme="dark"] .tr-act[data-tact=add]:hover { background: #E2D8C7; color: #232836; }
 .mx-btn.full::before { background: color-mix(in srgb, var(--ok) 14%, transparent); }
 
+/* Marcação “Existe no sistema core” */
+.core-yes svg { width: 12px; height: 12px; }
+.core-no { color: var(--text-2); }
+
 </style>
 </head>
 <body>
@@ -1777,6 +1781,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     s.requirements.forEach(r => {
       r.sections = sectionOrder(arr(r.sections)); r.ramos = orderBy(s.ramos, arr(r.ramos));
       r.bloco = blocoIds.has(r.bloco) ? r.bloco : null;
+      r.core = coreValue(r.core);
       r.history = arr(r.history).filter(h => h && typeof h === 'object').map(h => {
         if (h.type === 'edit') h.changes = arr(h.changes).filter(c => c && typeof c === 'object').map(c => (c.field === 'sections' || c.field === 'ramos') ? Object.assign(c, { from: arr(c.from), to: arr(c.to) }) : c);
         if (h.sections !== undefined) h.sections = sectionOrder(arr(h.sections));
@@ -1938,7 +1943,11 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   const sameNameOtherTypes = (name, excludeId) => state.requirements.filter(r => r.id !== excludeId && nameKey(r.name) === nameKey(name));
 
   /* ----- Requisitos ----- */
-  function createRequirement({ name, sections, description, ramos, bloco }) {
+  /** “Existe no sistema core”: true = Sim, false = Não, null = não informado. */
+  function coreValue(v) { return v === true || v === 'sim' ? true : v === false || v === 'nao' ? false : null; }
+  const coreLabel = v => v === true ? 'Sim' : v === false ? 'Não' : 'Não informado';
+
+  function createRequirement({ name, sections, description, ramos, bloco, core }) {
     bloco = getBloco(bloco) ? bloco : null;
     if (findNameConflict(name, sections, null, bloco)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
     state.seq += 1;
@@ -1949,6 +1958,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       sections: sectionOrder(sections),
       ramos: ramoOrder(ramos || []),
       bloco,
+      core: coreValue(core),
       description: description || '',
       createdAt: now(),
       updatedAt: now(),
@@ -1960,7 +1970,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     return r;
   }
 
-  function updateRequirement(id, { name, sections, description, ramos, bloco }) {
+  function updateRequirement(id, { name, sections, description, ramos, bloco, core }) {
     const r = getReq(id);
     if (!r) return null;
     const changes = [];
@@ -1972,10 +1982,13 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     const nextRamos = ramos === undefined ? r.ramos : ramoOrder(ramos);
     if (nextRamos.join() !== r.ramos.join()) changes.push({ field: 'ramos', label: 'Ramo', from: r.ramos.slice(), to: nextRamos });
     if ((nextBloco || null) !== (r.bloco || null)) changes.push({ field: 'bloco', label: 'Bloco', from: r.bloco || null, to: nextBloco || null, names: { [r.bloco]: getBloco(r.bloco)?.name, [nextBloco]: getBloco(nextBloco)?.name } });
+    const nextCore = core === undefined ? coreValue(r.core) : coreValue(core);
+    if (nextCore !== coreValue(r.core)) changes.push({ field: 'core', label: 'Existe no sistema core', from: coreLabel(coreValue(r.core)), to: coreLabel(nextCore) });
     if ((description || '') !== (r.description || '')) changes.push({ field: 'description', label: 'Descrição', from: r.description || '', to: description || '' });
     if (!changes.length) return { req: r, changed: false };
     r.ramos = nextRamos;
     r.bloco = nextBloco || null;
+    r.core = nextCore;
 
     r.name = name.trim();
     r.description = description || '';
@@ -2015,7 +2028,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   function duplicateRequirement(id) {
     const r = getReq(id);
     if (!r) return null;
-    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description, ramos: r.ramos, bloco: r.bloco });
+    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description, ramos: r.ramos, bloco: r.bloco, core: r.core });
   }
 
   /* ----- Projetos ----- */
@@ -2307,7 +2320,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   }
 
   window.Store = {
-    SECTIONS, SECTION_MAP, sectionOrder,
+    SECTIONS, SECTION_MAP, sectionOrder, coreValue, coreLabel,
     get state() { return state; },
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
     getReq, getProject, projectsOfReq, allocOf, coverage, compare,
@@ -3669,6 +3682,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
         ${row('Seção', 'Etapa do ciclo do seguro em que o requisito é implementado: ' + Store.SECTIONS.map(s => esc(s.name)).join(', ') + '. O mesmo requisito pode valer para várias seções.')}
         ${row('Ramo', 'Linha de produto a que o requisito se aplica. Requisito sem ramo é <b>geral</b> e vale para todos os ramos.')}
         ${d.produtos.length ? row('Produto afetado', 'Produto comercial (código – nome) impactado pelas regras do bloco neste projeto. É informação do projeto: não faz parte do cadastro do bloco nem do requisito.') : ''}
+        ${row('Existe no sistema core', '<b>Sim</b>: o requisito já é atendido pelo sistema core. <b>Não</b>: precisa ser desenvolvido. <b>Não informado</b>: ainda não foi avaliado.')}
         ${row('Código', 'Identificador único do requisito na biblioteca (REQ-…). Use-o nas histórias, testes e dúvidas.')}
       </table>`;
 
@@ -3693,6 +3707,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
             ${row('Seções neste projeto', secList(x.secs))}
             ${row('Ramo', ramoText(x.r.ramos))}
             ${row('Bloco', blocoTitle(g))}
+            ${row('Existe no sistema core', x.r.core === true ? '<b>Sim</b>' : x.r.core === false ? '<b>Não</b>' : '<span class="sd-muted">Não informado</span>')}
             ${x.outside.length ? row('Fora deste projeto', `${secList(x.outside)} <span class="sd-muted">— o requisito existe nessas seções na biblioteca, mas não faz parte deste projeto</span>`) : ''}
             ${x.outOfScope ? row('Atenção', '<span class="sd-warn">Requisito de outro ramo, alocado neste projeto.</span>') : ''}
           </table>
@@ -4884,6 +4899,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   };
   const statusStyle = s => ({ 'Completo': 'stOk', 'Parcial': 'stPart', 'Não alocado': 'stGap', 'Outro ramo': 'stOut' }[s] || 'cell');
   const c = (v, s) => ({ v, s });
+  const core = r => c(Store.coreLabel(Store.coreValue(r.core)), r.core === true || r.core === false ? 'cell' : 'na');
 
   /** Situação do requisito no projeto (mesma regra da tela). */
   function reqStatus(p, r, inScope) {
@@ -4928,6 +4944,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     kvRow('Descrição', p.description || '—');
     kvRow('Ramo', p.ramos.length ? ramoNames(p.ramos) + ' (e requisitos gerais)' : 'Todos os ramos');
     kvRow('Produtos', prods.length ? prods.map(prodLabel).join('; ') : 'Nenhum informado');
+    const nCore = v => reqs.filter(r => Store.coreValue(r.core) === v).length;
+    kvRow('Existe no sistema core', `Sim: ${nCore(true)} · Não: ${nCore(false)} · Não informado: ${nCore(null)}`);
     kvRow('Criado em', fmtDate(p.createdAt));
     kvRow('Última alteração', fmtDate(p.updatedAt));
     R.push([]);
@@ -4965,20 +4983,20 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     sheets.push({ name: 'Resumo', tab: GRAPH, active: true, grid: false, cols: [26, 18, 18, 18, 18, 22], rows: R, merges, heights: Object.assign(tall, { 0: 28, [kpiRow]: 30, [kpiRow + 1]: 30, [secHead]: 20, [R.length - 1]: 30 }) });
 
     /* --- Requisitos --- */
-    const head = ['Código', 'Requisito', 'Bloco', 'Produtos (bloco)', 'Ramo', 'Status', ...S.map(s => s.name), 'Seções alocadas', 'Seções em gap', 'Nº de seções em gap', 'Descrição (resumo)', 'Última alteração'];
+    const head = ['Código', 'Requisito', 'Bloco', 'Produtos (bloco)', 'Ramo', 'Existe no core', 'Status', ...S.map(s => s.name), 'Seções alocadas', 'Seções em gap', 'Nº de seções em gap', 'Descrição (resumo)', 'Última alteração'];
     const rows = reqs.map(r => {
       const i = info.get(r.id);
       const desc = plain(r.description).replace(/\s+/g, ' ');
       return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'),
-        c(Store.produtosOf(p, r.bloco || '__sem').map(x => x.code || x.name).join(', '), 'cell'), c(ramoText(r.ramos), 'cell'), c(i.status, statusStyle(i.status)),
+        c(Store.produtosOf(p, r.bloco || '__sem').map(x => x.code || x.name).join(', '), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), c(i.status, statusStyle(i.status)),
         ...S.map(s => !r.sections.includes(s.id) ? c('—', 'na') : i.al.includes(s.id) ? c('Alocado', 'ok') : c('Gap', 'gap')),
         c(secNames(i.al), 'cell'), c(secNames(i.gap), i.gap.length ? 'cell' : 'cell'), c(i.gap.length, i.gap.length ? 'gap' : 'num'),
         c(desc.length > 300 ? desc.slice(0, 297) + '…' : desc, 'cell'), c(fmtDate(r.updatedAt), 'cell')];
     });
     sheets.push(listSheet({
       name: 'Requisitos', tab: '#747883', head, rows, freezeCol: 2,
-      widths: [11, 44, 24, 18, 26, 14, ...S.map(() => 12), 32, 28, 11, 60, 16],
-      headStyles: Object.fromEntries(S.map((s, k) => [6 + k, 'headC']).concat([[S.length + 8, 'headC']])),
+      widths: [11, 44, 24, 18, 26, 13, 14, ...S.map(() => 12), 32, 28, 11, 60, 16],
+      headStyles: Object.fromEntries(S.map((s, k) => [7 + k, 'headC']).concat([[S.length + 9, 'headC'], [5, 'headC']])),
       pre: intro('Requisitos do projeto', `${p.name} · ${reqs.length} requisitos · filtre pelo cabeçalho (ex.: Status = Parcial, ou uma seção = Gap)`),
     }));
 
@@ -4988,13 +5006,13 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const i = info.get(r.id);
       r.sections.forEach(sid => {
         const on = i.al.includes(sid);
-        long.push([c(r.code, 'code'), c(r.name, 'cell'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), c(secName(sid), 'cell'),
+        long.push([c(r.code, 'code'), c(r.name, 'cell'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), c(secName(sid), 'cell'),
           c(on ? 'Alocado' : 'Gap', on ? 'ok' : 'gap'), c(i.status, statusStyle(i.status)), c(on ? 1 : 0, 'num')]);
       });
     });
     sheets.push(listSheet({
-      name: 'Alocação por seção', tab: '#A19D98', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Seção', 'Situação na seção', 'Status do requisito', 'Alocado (1/0)'],
-      rows: long, widths: [11, 44, 24, 26, 14, 16, 18, 12], freezeCol: 2, headStyles: { 5: 'headC', 7: 'headC' },
+      name: 'Alocação por seção', tab: '#A19D98', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Existe no core', 'Seção', 'Situação na seção', 'Status do requisito', 'Alocado (1/0)'],
+      rows: long, widths: [11, 44, 24, 26, 13, 14, 16, 18, 12], freezeCol: 2, headStyles: { 4: 'headC', 6: 'headC', 8: 'headC' },
       pre: intro('Alocação por seção', 'Uma linha por requisito em cada seção da biblioteca. Some a coluna "Alocado (1/0)" numa tabela dinâmica para ter a cobertura.'),
     }));
 
@@ -5018,10 +5036,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     /* --- Pendências --- */
     const pend = reqs.filter(r => { const i = info.get(r.id); return i.status === 'Parcial' || i.status === 'Não alocado'; });
     sheets.push(listSheet({
-      name: 'Pendências', tab: '#C08A2E', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Status', 'Seções em gap', 'Nº de seções em gap', 'Seções já alocadas', 'Produtos afetados (bloco)'],
-      rows: pend.map(r => { const i = info.get(r.id); return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), c(i.status, statusStyle(i.status)),
+      name: 'Pendências', tab: '#C08A2E', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Existe no core', 'Status', 'Seções em gap', 'Nº de seções em gap', 'Seções já alocadas', 'Produtos afetados (bloco)'],
+      rows: pend.map(r => { const i = info.get(r.id); return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), c(i.status, statusStyle(i.status)),
         c(secNames(i.gap), 'cellW'), c(i.gap.length, 'gap'), c(secNames(i.al) || '—', 'cell'), c(Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), 'cell')]; }),
-      widths: [11, 44, 24, 26, 14, 36, 11, 32, 34], freezeCol: 2, headStyles: { 6: 'headC' },
+      widths: [11, 44, 24, 26, 13, 14, 36, 11, 32, 34], freezeCol: 2, headStyles: { 4: 'headC', 7: 'headC' },
       pre: intro('Pendências do escopo', pend.length ? `${pend.length} requisitos do escopo com gap. Filtre por bloco ou status para distribuir o trabalho.` : 'Nenhuma pendência: todo o escopo está alocado.'),
     }));
 
@@ -5085,29 +5103,29 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         const i = reqStatus(p, r, scopeIds.has(r.id));
         r.sections.forEach(sid => {
           const on = i.al.includes(sid);
-          L.push([c(p.name, 'cell'), c(r.code, 'code'), c(r.name, 'cell'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), c(secName(sid), 'cell'),
+          L.push([c(p.name, 'cell'), c(r.code, 'code'), c(r.name, 'cell'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), c(secName(sid), 'cell'),
             c(on ? 'Alocado' : 'Gap', on ? 'ok' : 'gap'), c(i.status, statusStyle(i.status)), c(on ? 1 : 0, 'num')]);
         });
       });
     });
     sheets.push(listSheet({
-      name: 'Alocação', tab: '#A19D98', head: ['Projeto', 'Código', 'Requisito', 'Bloco', 'Ramo', 'Seção', 'Situação na seção', 'Status do requisito', 'Alocado (1/0)'],
-      rows: L, widths: [32, 11, 42, 24, 26, 14, 16, 18, 12], freezeCol: 3, headStyles: { 6: 'headC', 8: 'headC' },
+      name: 'Alocação', tab: '#A19D98', head: ['Projeto', 'Código', 'Requisito', 'Bloco', 'Ramo', 'Existe no core', 'Seção', 'Situação na seção', 'Status do requisito', 'Alocado (1/0)'],
+      rows: L, widths: [32, 11, 42, 24, 26, 13, 14, 16, 18, 12], freezeCol: 3, headStyles: { 5: 'headC', 7: 'headC', 9: 'headC' },
       pre: intro('Alocação de todos os projetos', 'Uma linha por projeto × requisito × seção. Use filtros ou uma tabela dinâmica (Projeto nas colunas, Seção nas linhas, soma de "Alocado").'),
     }));
 
     // Biblioteca
     const B = st.requirements.slice().sort(Store.byBloco).map(r => {
       const used = st.projects.filter(p => Store.allocOf(p, r.id));
-      return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'),
+      return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), core(r),
         ...S.map(s => r.sections.includes(s.id) ? c('Sim', 'ok') : c('—', 'na')),
         c(used.length, used.length ? 'num' : 'gap'), c(used.map(p => p.name).join('; '), 'cell'),
         c(plain(r.description).replace(/\s+/g, ' ').slice(0, 300), 'cell'), c(fmtDate(r.createdAt), 'cell'), c(fmtDate(r.updatedAt), 'cell')];
     });
     sheets.push(listSheet({
-      name: 'Biblioteca', tab: '#747883', head: ['Código', 'Requisito', 'Bloco', 'Ramo', ...S.map(s => s.name), 'Nº de projetos', 'Projetos', 'Descrição (resumo)', 'Criado em', 'Última alteração'],
-      rows: B, widths: [11, 44, 24, 26, ...S.map(() => 11), 11, 40, 60, 16, 16], freezeCol: 2,
-      headStyles: Object.fromEntries(S.map((s, k) => [4 + k, 'headC']).concat([[4 + S.length, 'headC']])),
+      name: 'Biblioteca', tab: '#747883', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Existe no core', ...S.map(s => s.name), 'Nº de projetos', 'Projetos', 'Descrição (resumo)', 'Criado em', 'Última alteração'],
+      rows: B, widths: [11, 44, 24, 26, 13, ...S.map(() => 11), 11, 40, 60, 16, 16], freezeCol: 2,
+      headStyles: Object.fromEntries(S.map((s, k) => [5 + k, 'headC']).concat([[5 + S.length, 'headC'], [4, 'headC']])),
       pre: intro('Biblioteca de requisitos', `${st.requirements.length} requisitos · colunas de seção: Sim = o requisito existe naquela seção.`),
     }));
 
@@ -5148,7 +5166,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* Estado de interface (filtros, abas) mantido entre navegações */
   const vs = {
     projects: { q: '', sort: 'recent' },
-    lib: { section: '', q: '', usage: 'all', ramo: '', bloco: '', group: true, sortKey: 'code', sortDir: 1 },
+    lib: { section: '', q: '', usage: 'all', core: '', ramo: '', bloco: '', group: true, sortKey: 'code', sortDir: 1 },
     proj: {},   // por id de projeto: { tab, section, q, sel:Set }
     cmp: { a: '', b: '', section: '', ramo: '', bloco: '', group: 'both', q: '' },
     hist: 'all',
@@ -5323,6 +5341,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     </div>`;
   }
   // Blocos: filtro ('__sem' = requisitos sem bloco), opções de chip e seletor único do cadastro
+  const coreFilterOk = (r, f) => !f || (f === 'sim' ? r.core === true : f === 'nao' ? r.core === false : r.core !== true && r.core !== false);
   const blocoFilterOk = (r, f) => !f || (f === '__sem' ? !r.bloco : r.bloco === f);
   const blocoOptions = countFn => Store.state.blocos.map(x => ({ id: x.id, name: x.name, color: x.color, cls: 'is-bloco', count: countFn ? countFn(x.id) : undefined }))
     .concat([{ id: '__sem', name: 'Sem bloco', cls: 'is-bloco is-sem', count: countFn ? countFn('__sem') : undefined }]);
@@ -5358,6 +5377,12 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     return '﻿' + rows.map(r => r.map(cell).join(';')).join('\n');
   }
+  /** Marcação “Existe no sistema core” (true / false / null). */
+  const coreBadge = v => v === true ? `<span class="badge badge-outline core-yes" data-tip="Existe no sistema core">${icon('check')}Sim</span>`
+    : v === false ? '<span class="badge badge-outline core-no" data-tip="Não existe no sistema core">Não</span>'
+    : '<span class="subtle xs" data-tip="Não informado se existe no sistema core">—</span>';
+  const corePicker = v => `<div class="segmented" id="rq-core" role="radiogroup" aria-label="Existe no sistema core">
+      ${[['sim', 'Sim', true], ['nao', 'Não', false]].map(([k, l, val]) => `<button type="button" data-core="${k}" role="radio" aria-checked="${v === val}" class="${v === val ? 'active' : ''}">${l}</button>`).join('')}</div>`;
   const secNames = ids => ids.map(id => Store.SECTION_MAP[id]?.name).filter(Boolean).join(', ');
   const fileSafe = s => UI.normalizeText(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'arquivo';
 
@@ -5591,14 +5616,14 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   }
 
   function exportProjectCsv(p) {
-    const rows = [['Código', 'Requisito', 'Bloco', 'Produtos afetados (bloco)', 'Ramo', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
+    const rows = [['Código', 'Requisito', 'Bloco', 'Produtos afetados (bloco)', 'Ramo', 'Existe no sistema core', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
     const inScope = new Set(Store.scopeOf(p).map(r => r.id));
     Store.state.requirements.slice().sort(Store.byBloco).forEach(r => {
       const a = Store.allocOf(p, r.id);
       if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -6486,6 +6511,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
               <div class="segmented" aria-label="Filtrar por uso">
                 ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
               </div></div>
+            <div class="row gap-2"><span class="fbar-label">${icon('layers')}Sistema core</span>
+              <div class="segmented" aria-label="Filtrar por existir no sistema core">
+                ${[['', 'Todos'], ['sim', 'Sim'], ['nao', 'Não'], ['ni', 'Não informado']].map(([k, l]) => `<button data-core-f="${k}" class="${st.core === k ? 'active' : ''}">${l}</button>`).join('')}
+              </div></div>
             ${Store.state.blocos.length ? `<label class="toggle"><input type="checkbox" data-lgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Agrupar por bloco</label>` : ''}
           </div>
           <div id="l-fsec"></div>
@@ -6512,6 +6541,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         && (skip === 'ramo' || ramoFilterOk(r, st.ramo))
         && (skip === 'bloco' || blocoFilterOk(r, st.bloco))
         && (st.usage === 'all' || (st.usage === 'used' ? used.has(r.id) : !used.has(r.id)))
+        && coreFilterOk(r, st.core)
         && matches(r, st.q);
       const base = reqs.filter(r => pass(r, 'sec'));
       $('#l-fsec', root).innerHTML = filterBar({ key: 'sec', label: 'Seção', total: base.length, options: sectionOptions(id => base.filter(r => r.sections.includes(id)).length), value: st.section });
@@ -6520,7 +6550,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const baseB = reqs.filter(r => pass(r, 'bloco'));
       $('#l-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'bloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: baseB.length, options: blocoOptions(id => baseB.filter(r => blocoFilterOk(r, id)).length), value: st.bloco }) : '';
       let rows = reqs.filter(r => pass(r)).map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
-      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.bloco && (st.bloco === '__sem' ? 'Sem bloco' : Store.getBloco(st.bloco)?.name), st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.q && `“${st.q}”`].filter(Boolean);
+      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.bloco && (st.bloco === '__sem' ? 'Sem bloco' : Store.getBloco(st.bloco)?.name), st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.core && ({ sim: 'Existe no core', nao: 'Não existe no core', ni: 'Core não informado' })[st.core], st.q && `“${st.q}”`].filter(Boolean);
       $('#l-ffoot', root).innerHTML = `<span class="subtle small"><b>${UI.plural(rows.length, 'requisito', 'requisitos')}</b>${rows.length !== reqs.length ? ` de ${reqs.length}` : ''}${active.length ? ` · filtrando por ${active.map(esc).join(', ')}` : ''}</span>
         ${active.length ? `<button class="btn btn-sm btn-ghost" data-act="clear">${icon('x')}Limpar filtros</button>` : ''}`;
       const key = st.sortKey, dir = st.sortDir;
@@ -6533,9 +6563,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       }
       const th = (k, l) => `<th class="sortable" data-sort="${k}" aria-sort="${key === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${l}${key === k ? `<span class="sort-ind">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`;
       box.innerHTML = `<div class="table-wrap"><table class="table">
-        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}${Store.state.blocos.length && !grouped ? '<th>Bloco</th>' : ''}<th>Tipo / Seções</th>${Store.state.ramos.length ? '<th>Ramo</th>' : ''}${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
+        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}${Store.state.blocos.length && !grouped ? '<th>Bloco</th>' : ''}<th>Tipo / Seções</th>${Store.state.ramos.length ? '<th>Ramo</th>' : ''}<th>Core</th>${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
         <tbody>${rows.map(({ r, projs }, i) => `${grouped && (i === 0 || (rows[i - 1].r.bloco || null) !== (r.bloco || null))
-          ? blocoHeaderRow(r.bloco, 6 + (Store.state.ramos.length ? 1 : 0), UI.plural(rows.filter(x => (x.r.bloco || null) === (r.bloco || null)).length, 'requisito', 'requisitos'),
+          ? blocoHeaderRow(r.bloco, 7 + (Store.state.ramos.length ? 1 : 0), UI.plural(rows.filter(x => (x.r.bloco || null) === (r.bloco || null)).length, 'requisito', 'requisitos'),
             `<a class="btn btn-ghost btn-sm" href="#/requisito/novo?bloco=${r.bloco || ''}" data-stop>${icon('plus')}Novo neste bloco</a>`) : ''}
           <tr class="clickable" data-id="${r.id}">
             <td class="mono subtle nowrap">${esc(r.code)}</td>
@@ -6543,6 +6573,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             ${Store.state.blocos.length && !grouped ? `<td>${UI.blocoBadge(r.bloco)}</td>` : ''}
             <td>${UI.sectionBadges(r.sections)}</td>
             ${Store.state.ramos.length ? `<td>${UI.ramoBadges(r.ramos, 'Todos', { max: 2 })}</td>` : ''}
+            <td>${coreBadge(r.core)}</td>
             <td>${projs.length ? `<span class="badge badge-outline" data-tip="${esc(projs.map(x => x.project.name).join(' · '))}">${icon('folder')}${projs.length}</span>` : '<span class="badge badge-warning">Sem projeto</span>'}</td>
             <td class="nowrap"><span data-tip="${UI.fmtDateTime(r.updatedAt)}">${UI.relative(r.updatedAt)}</span></td>
             <td style="text-align:right"><button class="btn btn-ghost btn-icon btn-sm" data-menu="${r.id}" aria-label="Ações">${icon('more')}</button></td>
@@ -6559,7 +6590,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         root.addEventListener('change', e => { if (e.target.matches('[data-lgroup]')) { st.group = e.target.checked; list(root); } });
         root.addEventListener('click', e => {
           if (e.target.closest('[data-stop]')) return; // link no cabeçalho do bloco
-          const t = e.target.closest('[data-f],[data-usage],[data-sort],[data-menu],[data-act],tr[data-id]');
+          const t = e.target.closest('[data-f],[data-usage],[data-core-f],[data-sort],[data-menu],[data-act],tr[data-id]');
           if (!t) return;
           if (t.dataset.f === 'sec') {
             st.section = fchipValue(t, st.section); list(root);
@@ -6567,6 +6598,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           }
           else if (t.dataset.f === 'ramo') { st.ramo = fchipValue(t, st.ramo); list(root); }
           else if (t.dataset.f === 'bloco') { st.bloco = fchipValue(t, st.bloco); list(root); }
+          else if (t.dataset.coreF !== undefined) { st.core = t.dataset.coreF; $$('[data-core-f]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); }
           else if (t.dataset.usage) { st.usage = t.dataset.usage; $$('[data-usage]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); }
           else if (t.dataset.sort) { st.sortDir = st.sortKey === t.dataset.sort ? -st.sortDir : (t.dataset.sort === 'updated' ? -1 : 1); st.sortKey = t.dataset.sort; list(root); }
           else if (t.dataset.menu) {
@@ -6582,7 +6614,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           }
           else if (t.dataset.act === 'new') go('#/requisito/novo?' + [st.section && 'secao=' + st.section, st.bloco && st.bloco !== '__sem' && 'bloco=' + st.bloco].filter(Boolean).join('&'));
           else if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
-          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.section = ''; st.ramo = ''; st.bloco = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
+          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.core = ''; st.section = ''; st.ramo = ''; st.bloco = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
           else if (t.dataset.id) go('#/requisito/' + t.dataset.id);
         });
       },
@@ -6615,8 +6647,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const initSections = r ? r.sections : src ? src.sections : (query.get('secao') || '').split(',').filter(x => Store.SECTION_MAP[x]);
     const initRamos = r ? r.ramos : src ? src.ramos : (query.get('ramo') || '').split(',').filter(x => Store.getRamo(x));
     const initBloco = r ? r.bloco : src ? src.bloco : (Store.getBloco(query.get('bloco')) ? query.get('bloco') : null);
-    const initial = { name: r?.name || '', sections: initSections.slice(), ramos: initRamos.slice(), bloco: initBloco || null, description: r?.description || '' };
-    let blocoSel = initial.bloco;
+    const initial = { name: r?.name || '', sections: initSections.slice(), ramos: initRamos.slice(), bloco: initBloco || null, core: r ? Store.coreValue(r.core) : src ? Store.coreValue(src.core) : null, description: r?.description || '' };
+    let blocoSel = initial.bloco, coreSel = initial.core;
     const prefill = src ? { name: src.name, description: src.description } : initial;
     let dirty = !!src;
 
@@ -6653,6 +6685,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
               <div class="field-error hidden" id="rq-sec-err">Selecione ao menos uma seção.</div>
             </div>
             ${ramoField(initial.ramos, { name: 'rq-ramo', hint: 'Deixe sem marcar para o requisito valer para <b>todos os ramos</b> (requisito geral).' })}
+            <div class="field">
+              <label class="label">Existe no sistema core? <span class="subtle xs" style="font-weight:500">— o requisito já está atendido pelo sistema core</span></label>
+              <div class="row gap-2 row-wrap">${corePicker(initial.core)}<span class="subtle xs" id="rq-core-hint">${initial.core === null ? 'Não informado' : 'Clique de novo na opção marcada para deixar sem informar'}</span></div>
+            </div>
             <div class="field">
               <div class="row" style="justify-content:space-between"><label class="label" id="rq-desc-label">Descrição do requisito</label><span class="subtle xs" id="rq-count"></span></div>
               <div id="rq-desc" aria-labelledby="rq-desc-label"></div>
@@ -6694,6 +6730,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             <dt>Seções</dt><dd>${UI.sectionBadges(r.sections)}</dd>
             <dt>Bloco</dt><dd>${UI.blocoBadge(r.bloco)}</dd>
             <dt>Ramo</dt><dd>${UI.ramoBadges(r.ramos, 'Todos os ramos')}</dd>
+            <dt>Sistema core</dt><dd>${r.core === null || r.core === undefined ? '<span class="subtle">Não informado</span>' : coreBadge(r.core)}</dd>
           </dl>
         </div>
         <div class="card">
@@ -6716,7 +6753,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const ic = h.type === 'create' ? 'plus' : h.type === 'alloc' ? 'link' : 'edit';
       let body = '';
       if (h.type === 'edit') body = (Array.isArray(h.changes) ? h.changes : []).map(c => {
-        if (c.field === 'name') return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(c.from)}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(c.to)}</ins></div></div>`;
+        if (c.field === 'name' || c.field === 'core') return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(c.from)}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(c.to)}</ins></div></div>`;
         if (c.field === 'sections') {
           const add = c.to.filter(x => !c.from.includes(x)), rem = c.from.filter(x => !c.to.includes(x));
           return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div class="row row-wrap gap-1">
@@ -6772,10 +6809,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         function counter() { const t = editor.getText(); const words = t.trim() ? t.trim().split(/\s+/).length : 0; count.textContent = `${UI.plural(words, 'palavra', 'palavras')} · ${t.length} caracteres`; }
         // Se a descrição não mudou, mantém exatamente o que estava salvo (não converte texto antigo à toa)
         const descValue = () => { const h = desc.value; return h === initialDesc ? initial.description : h; };
-        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), ramos: Store.ramoOrder(readChips(root, 'rq-ramo')), bloco: blocoSel || null, description: descValue() });
+        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), ramos: Store.ramoOrder(readChips(root, 'rq-ramo')), bloco: blocoSel || null, core: coreSel, description: descValue() });
         function check() {
           const v = values();
-          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.ramos.join() !== Store.ramoOrder(initial.ramos).join() || (v.bloco || null) !== (initial.bloco || null) || desc.value !== initialDesc;
+          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.ramos.join() !== Store.ramoOrder(initial.ramos).join() || (v.bloco || null) !== (initial.bloco || null) || v.core !== initial.core || desc.value !== initialDesc;
           flag.classList.toggle('hidden', !dirty);
         };
         // Mesmo nome + mesma seção = bloqueado. Mesmo nome em outra seção = só um aviso.
@@ -6797,6 +6834,14 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         name.addEventListener('input', () => { $('#rq-name-err', root).classList.add('hidden'); name.classList.remove('is-invalid'); check(); dupCheck(); });
         bindChips(root, 'rq', v => { if (v.length) $('#rq-sec-err', root).classList.add('hidden'); check(); dupCheck(); });
         bindChips(root, 'rq-ramo', () => check());
+        $('#rq-core', root).addEventListener('click', e => {
+          const b = e.target.closest('[data-core]'); if (!b) return;
+          const val = b.dataset.core === 'sim';
+          coreSel = coreSel === val ? null : val;
+          $$('[data-core]', root).forEach(x => { const on = (x.dataset.core === 'sim') === coreSel && coreSel !== null; x.classList.toggle('active', on); x.setAttribute('aria-checked', on); });
+          $('#rq-core-hint', root).textContent = coreSel === null ? 'Não informado' : 'Clique de novo na opção marcada para deixar sem informar';
+          check();
+        });
         // Bloco: escolha única + criar um bloco novo sem sair do cadastro
         const blocoBox = $('#rq-bloco-box', root);
         const paintBloco = () => { blocoBox.innerHTML = blocoPicker(blocoSel); };
