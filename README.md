@@ -113,10 +113,11 @@ O mesmo nome em tipos diferentes é permitido (o sistema apenas avisa).
 
 ## Identidade visual
 
-Mesma identidade da ferramenta [Roadmap de projetos](https://github.com/PChiesi/Roadmap-projetos):
-verde institucional (`#006729` / `#65A518`), tinta azul-petróleo (`#0B2A3C`, títulos `#003960`),
-**Bricolage Grotesque** nos títulos e **Instrument Sans** no texto, cartões de vidro, fundo "aurora",
-barra lateral verde em degradê e movimento com efeito de mola. Tema claro/escuro com a mesma paleta.
+Estrutura visual da ferramenta [Roadmap de projetos](https://github.com/PChiesi/Roadmap-projetos)
+(**Bricolage Grotesque** nos títulos, **Instrument Sans** no texto, cartões de vidro, fundo "aurora",
+movimento com efeito de mola) com a paleta **Stratosphere**: degradê `#6F96F0` → `#628DEC` → `#626ACE` →
+`#4854B7` (barra lateral, raiz da árvore, botões principais), acento rosa-nuvem `#D96AA7`, menta `#2FB98A`
+para "completo" e tinta índigo `#1C2453` (títulos `#2E3A8C`). Tema claro/escuro com a mesma paleta.
 
 `assets/css/design-system.css` + `assets/fonts/` são independentes da aplicação: tokens e componentes
 (botões, cards, chips, badges, tabelas, abas, modais, toasts, timeline). Copie os dois para os próximos
