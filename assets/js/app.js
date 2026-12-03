@@ -58,6 +58,7 @@
     const y = window.scrollY;
     current = view;
     content.innerHTML = `<div class="rise">${view.html}</div>`;
+    paintBack(view);
     crumbsEl.innerHTML = (view.crumbs || []).map((c, i, a) =>
       i === a.length - 1 ? `<span class="current">${esc(c.label)}</span>` : `<a href="${c.href}">${esc(c.label)}</a>${icon('chevronRight')}`).join('');
     document.title = (view.title ? view.title + ' · ' : '') + 'Gap Analysis';
@@ -69,6 +70,36 @@
     $('.ds-shell').classList.remove('nav-open');
   }
   const rerender = () => render({ keepScroll: true });
+
+  /* ----- Voltar: volta para a tela de onde veio; se abriu direto pelo endereço, sobe um nível no caminho -----
+     Cada entrada do histórico do navegador ganha um número (gaIdx): > 0 = há uma tela do app para onde voltar. */
+  const backBtn = $('#back-btn');
+  let backTarget = null, navIdx = 0;
+  const nativeReplace = history.replaceState.bind(history);
+  // As telas que reescrevem o endereço (filtros) mantêm o número da entrada
+  history.replaceState = (state, title, url) => nativeReplace(state || { gaIdx: navIdx }, title, url);
+  try { const st0 = history.state; if (st0 && typeof st0.gaIdx === 'number') navIdx = st0.gaIdx; else nativeReplace({ gaIdx: 0 }, ''); } catch (e) { /* sem histórico */ }
+  let upNav = false;
+  function trackNav() {
+    if (upNav) { upNav = false; nativeReplace({ gaIdx: navIdx }, ''); return; } // subiu um nível: substitui a entrada
+    const st = history.state;
+    if (st && typeof st.gaIdx === 'number') navIdx = st.gaIdx; // voltou/avançou para uma entrada conhecida
+    else { navIdx += 1; nativeReplace({ gaIdx: navIdx }, ''); }
+  }
+  function paintBack(view) {
+    const parent = (view.crumbs || []).filter(c => c.href).pop();
+    const canBack = navIdx > 0;
+    backTarget = canBack ? 'history' : parent ? parent.href : null;
+    backBtn.classList.toggle('hidden', !backTarget);
+    const label = canBack ? 'Voltar à tela anterior' : `Voltar para ${parent ? parent.label : ''}`;
+    backBtn.title = label + ' (Alt + ←)';
+    backBtn.setAttribute('aria-label', label);
+  }
+  function goBack() {
+    if (backTarget === 'history') history.back();
+    else if (backTarget) { upNav = true; location.replace(location.href.split('#')[0] + backTarget); }
+  }
+  backBtn.addEventListener('click', goBack);
   // Entrada em cascata dos cartões (como o resumo do Roadmap)
   const stagger = root => $$('.stagger', root).forEach(g => Array.from(g.children).forEach((el, i) => el.style.setProperty('--k', Math.min(i, 12))));
 
@@ -82,6 +113,7 @@
       location.hash = target;
       return;
     }
+    trackNav();
     render();
   });
   window.addEventListener('beforeunload', e => { if (current && current.isDirty && current.isDirty()) { e.preventDefault(); e.returnValue = ''; } });
@@ -235,6 +267,161 @@
     });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Produtos afetados por bloco (vale só dentro do projeto)             */
+  /* ------------------------------------------------------------------ */
+  const prodLabel = x => [x.code, x.name].filter(Boolean).join(' – ');
+  /** "953 - RCTR-C", "953 – RCTR-C", "953: RCTR-C" ou "953 RCTR-C" → { code, name } */
+  function parseProduto(txt) {
+    const s = String(txt || '').trim().replace(/\s+/g, ' ');
+    if (!s) return null;
+    let m = s.match(/^(\S+?)\s*[-–—:|]\s+(.+)$/) || s.match(/^(\S+?)\s+[-–—:|]\s*(.+)$/) || s.match(/^(\d[\w./]*)\s*[-–—:|]\s*(.+)$/);
+    if (!m && /\d/.test(s.split(' ')[0]) && s.includes(' ')) m = s.match(/^(\S+)\s+(.+)$/);
+    return m ? { code: m[1].trim(), name: m[2].trim() } : { code: '', name: s };
+  }
+  /** Etiquetas compactas (só o código; o nome vai no title). */
+  function prodTags(list, max = 4) {
+    if (!list.length) return '';
+    const shown = list.slice(0, max).map(x => `<span class="prod-tag" title="${esc(prodLabel(x))}">${esc(x.code || x.name)}</span>`).join('');
+    return shown + (list.length > max ? `<span class="prod-tag more" title="${esc(list.slice(max).map(prodLabel).join('\n'))}">+${list.length - max}</span>` : '');
+  }
+  /** Botão que abre o editor de produtos do bloco (lista, cabeçalho de grupo e mapa de blocos). */
+  function prodButton(p, blocoKey, { compact = false } = {}) {
+    const list = Store.produtosOf(p, blocoKey);
+    const name = blocoName(blocoKey === '__sem' ? null : blocoKey);
+    return `<button type="button" class="prod-btn ${list.length ? '' : 'empty'} ${compact ? 'compact' : ''}" data-prod="${blocoKey || '__sem'}"
+        title="${list.length ? `Produtos afetados em ${esc(name)}:\n${esc(list.map(prodLabel).join('\n'))}\n\nClique para alterar` : `Informar os produtos afetados em ${esc(name)}`}"
+        aria-label="Produtos afetados em ${esc(name)}${list.length ? ': ' + esc(list.map(prodLabel).join(', ')) : ' (nenhum)'}">
+      ${icon('tag')}${list.length ? prodTags(list, compact ? 3 : 4) : '<span>Produtos</span>'}</button>`;
+  }
+
+  function produtosModal(p, blocoKey, after) {
+    const key = blocoKey || '__sem';
+    const bName = blocoName(key === '__sem' ? null : key);
+    let list = Store.produtosOf(p, key).map(x => Object.assign({}, x));
+    const ownKey = x => UI.normalizeText(x.code || x.name);
+    UI.modal({
+      title: `Produtos afetados — ${bName}`,
+      subtitle: `Vale só para o projeto <b>${esc(p.name)}</b>: não altera o bloco nem os requisitos da biblioteca.`,
+      iconHtml: `<span class="modal-ic" style="--c:${blocoColor(key === '__sem' ? null : key)}">${icon('tag')}</span>`,
+      body: `<div class="prod-edit">
+          <div class="prod-list" id="pd-list"></div>
+          <div class="field mb-0"><label class="label" for="pd-new">Adicionar produto</label>
+            <div class="prod-add">
+              <input class="input prod-code" id="pd-code" maxlength="20" placeholder="Código" aria-label="Código do produto" autofocus>
+              <input class="input grow" id="pd-name" maxlength="120" placeholder="Nome do produto" aria-label="Nome do produto">
+              <button type="button" class="btn" id="pd-add">${icon('plus')}Adicionar</button>
+            </div>
+            <p class="hint">Dica: digite tudo no código, como <b>953 - RCTR-C</b>, e tecle Enter — o sistema separa o código do nome.</p>
+            <div class="field-error hidden" id="pd-err"></div></div>
+          <div id="pd-quick"></div>
+        </div>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-save>${icon('save')}Salvar produtos</button>`,
+      onMount(m) {
+        const code = $('#pd-code', m.el), name = $('#pd-name', m.el), err = $('#pd-err', m.el);
+        const paint = () => {
+          $('#pd-list', m.el).innerHTML = list.length ? list.map((x, i) => `<div class="prod-row">
+              <input class="input prod-code" data-i="${i}" data-k="code" maxlength="20" value="${esc(x.code)}" aria-label="Código do produto ${i + 1}">
+              <input class="input grow" data-i="${i}" data-k="name" maxlength="120" value="${esc(x.name)}" aria-label="Nome do produto ${i + 1}">
+              <button type="button" class="btn btn-ghost btn-icon btn-sm" data-rm="${i}" aria-label="Remover ${esc(prodLabel(x))}" title="Remover">${icon('trash')}</button></div>`).join('')
+            : `<p class="subtle small prod-none">${icon('info')} Nenhum produto informado para este bloco.</p>`;
+          // Atalho: produtos já usados em outros blocos do projeto
+          const have = new Set(list.map(ownKey));
+          const others = Store.projectProdutos(p).filter(x => !have.has(ownKey(x)));
+          $('#pd-quick', m.el).innerHTML = others.length ? `<div class="prod-quick"><span class="label">Usados em outros blocos deste projeto</span>
+              <div class="row row-wrap gap-2">${others.map((x, i) => `<button type="button" class="chip" data-pick="${i}">${icon('plus')}${esc(prodLabel(x))}</button>`).join('')}
+              ${others.length > 1 ? `<button type="button" class="chip chip-new" data-pick-all>${icon('check')}Usar todos</button>` : ''}</div></div>` : '';
+          $$('[data-pick]', m.el).forEach(b => b.addEventListener('click', () => { const x = others[+b.dataset.pick]; list.push({ code: x.code, name: x.name }); paint(); }));
+          const pa = $('[data-pick-all]', m.el); if (pa) pa.addEventListener('click', () => { others.forEach(x => list.push({ code: x.code, name: x.name })); paint(); });
+        };
+        const showErr = msg => { err.textContent = msg; err.classList.remove('hidden'); };
+        const add = () => {
+          let c = code.value.trim(), n = name.value.trim();
+          if (c && !n) { const pr = parseProduto(c); if (pr.code) { c = pr.code; n = pr.name; } }
+          if (!c && n) { const pr = parseProduto(n); if (pr.code) { c = pr.code; n = pr.name; } }
+          if (!c) { showErr('Informe o código do produto (ex.: 953).'); code.focus(); return; }
+          if (!n) { showErr('Informe o nome do produto.'); name.focus(); return; }
+          if (list.some(x => ownKey(x) === UI.normalizeText(c))) { showErr(`O produto ${c} já está na lista.`); code.focus(); return; }
+          list.push({ code: c.slice(0, 20), name: n.slice(0, 120) });
+          code.value = ''; name.value = ''; err.classList.add('hidden'); paint(); code.focus();
+        };
+        [code, name].forEach(inp => {
+          inp.addEventListener('input', () => err.classList.add('hidden'));
+          inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+        });
+        $('#pd-add', m.el).addEventListener('click', add);
+        $('#pd-list', m.el).addEventListener('input', e => { const t = e.target; if (t.dataset.k) list[+t.dataset.i][t.dataset.k] = t.value; });
+        $('#pd-list', m.el).addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { list.splice(+b.dataset.rm, 1); paint(); } });
+        $('[data-save]', m.el).addEventListener('click', () => {
+          // Algo digitado e não adicionado entra também (com as mesmas validações)
+          if (code.value.trim() || name.value.trim()) { const before = list.length; add(); if (list.length === before) return; }
+          const bad = list.find(x => !String(x.code).trim() || !String(x.name).trim());
+          if (bad) { showErr('Todo produto precisa de código e nome.'); return; }
+          Store.setBlocoProdutos(p.id, key, list);
+          m.close();
+          UI.toast(list.length ? `${UI.plural(list.length, 'produto', 'produtos')} em ${bName}` : `Produtos removidos de ${bName}`);
+          after ? after() : rerender();
+        });
+        paint();
+      },
+    });
+  }
+
+  /** Visão geral: produtos × blocos do projeto, marcando onde cada produto é afetado. */
+  function produtosGridModal(p, after) {
+    const blocos = Store.blockMatrix(p).rows.map(r => (r.bloco ? r.bloco.id : '__sem'));
+    Object.keys(p.produtos || {}).forEach(k => { if (!blocos.includes(k)) blocos.push(k); });
+    let prods = Store.projectProdutos(p).map(x => ({ code: x.code, name: x.name, on: new Set(x.blocos.map(b => b || '__sem')) }));
+    UI.modal({
+      title: 'Produtos afetados por bloco',
+      subtitle: `Marque em quais blocos do projeto <b>${esc(p.name)}</b> cada produto é afetado.`,
+      iconHtml: `<span class="modal-ic">${icon('tag')}</span>`,
+      size: 'modal-lg',
+      body: `<div class="table-wrap prod-grid-wrap"><table class="table prod-grid" id="pg-t"></table></div>
+        <div class="field mb-0 mt-3"><label class="label" for="pg-code">Novo produto</label>
+          <div class="prod-add">
+            <input class="input prod-code" id="pg-code" maxlength="20" placeholder="Código" aria-label="Código do produto">
+            <input class="input grow" id="pg-name" maxlength="120" placeholder="Nome do produto" aria-label="Nome do produto">
+            <button type="button" class="btn" id="pg-add">${icon('plus')}Adicionar em todos os blocos</button>
+          </div><div class="field-error hidden" id="pg-err"></div></div>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-save>${icon('save')}Salvar</button>`,
+      onMount(m) {
+        const err = $('#pg-err', m.el), code = $('#pg-code', m.el), name = $('#pg-name', m.el);
+        const paint = () => {
+          $('#pg-t', m.el).innerHTML = !prods.length ? `<tbody><tr><td class="subtle small">${icon('info')} Nenhum produto ainda. Adicione abaixo — ele entra em todos os blocos, e você desmarca onde não se aplica.</td></tr></tbody>`
+            : `<thead><tr><th>Produto</th>${blocos.map(k => `<th class="pg-b" style="--c:${blocoColor(k === '__sem' ? null : k)}"><span>${esc(blocoName(k === '__sem' ? null : k))}</span></th>`).join('')}<th></th></tr></thead>
+            <tbody>${prods.map((x, i) => `<tr><th class="pg-p"><b>${esc(x.code)}</b> <span>${esc(x.name)}</span></th>
+              ${blocos.map(k => `<td class="pg-c"><input type="checkbox" class="cb" data-pi="${i}" data-pk="${k}" ${x.on.has(k) ? 'checked' : ''} aria-label="${esc(prodLabel(x))} em ${esc(blocoName(k === '__sem' ? null : k))}"></td>`).join('')}
+              <td><button type="button" class="btn btn-ghost btn-icon btn-sm" data-prm="${i}" aria-label="Remover ${esc(prodLabel(x))} do projeto" title="Remover do projeto">${icon('trash')}</button></td></tr>`).join('')}</tbody>`;
+        };
+        $('#pg-t', m.el).addEventListener('change', e => { const t = e.target; if (t.dataset.pk) { const s = prods[+t.dataset.pi].on; t.checked ? s.add(t.dataset.pk) : s.delete(t.dataset.pk); } });
+        $('#pg-t', m.el).addEventListener('click', e => { const b = e.target.closest('[data-prm]'); if (b) { prods.splice(+b.dataset.prm, 1); paint(); } });
+        const add = () => {
+          let c = code.value.trim(), n = name.value.trim();
+          if (c && !n) { const pr = parseProduto(c); if (pr.code) { c = pr.code; n = pr.name; } }
+          if (!c || !n) { err.textContent = !c ? 'Informe o código do produto (ex.: 953).' : 'Informe o nome do produto.'; err.classList.remove('hidden'); (!c ? code : name).focus(); return; }
+          if (prods.some(x => UI.normalizeText(x.code) === UI.normalizeText(c))) { err.textContent = `O produto ${c} já está no projeto.`; err.classList.remove('hidden'); return; }
+          prods.push({ code: c, name: n, on: new Set(blocos) }); code.value = name.value = ''; err.classList.add('hidden'); paint(); code.focus();
+        };
+        [code, name].forEach(inp => { inp.addEventListener('input', () => err.classList.add('hidden')); inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }); });
+        $('#pg-add', m.el).addEventListener('click', add);
+        $('[data-save]', m.el).addEventListener('click', () => {
+          if (code.value.trim()) { const n0 = prods.length; add(); if (prods.length === n0) return; }
+          blocos.forEach(k => {
+            // Mantém a ordem que o bloco já tinha; novos entram no fim
+            const cur = Store.produtosOf(p, k), wanted = prods.filter(x => x.on.has(k));
+            const key = x => UI.normalizeText(x.code || x.name);
+            const order = cur.map(key);
+            const next = wanted.slice().sort((a, b) => { const ia = order.indexOf(key(a)), ib = order.indexOf(key(b)); return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib); }).map(x => ({ code: x.code, name: x.name }));
+            if (JSON.stringify(next) !== JSON.stringify(cur.map(x => ({ code: x.code, name: x.name })))) Store.setBlocoProdutos(p.id, k, next);
+          });
+          m.close(); UI.toast('Produtos atualizados'); after ? after() : rerender();
+        });
+        paint();
+      },
+    });
+  }
+
   async function deleteProjectFlow(p, after) {
     const ok = await UI.confirm({
       title: `Excluir “${p.name}”?`,
@@ -261,14 +448,14 @@
   }
 
   function exportProjectCsv(p) {
-    const rows = [['Código', 'Requisito', 'Bloco', 'Ramo', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
+    const rows = [['Código', 'Requisito', 'Bloco', 'Produtos afetados (bloco)', 'Ramo', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
     const inScope = new Set(Store.scopeOf(p).map(r => r.id));
     Store.state.requirements.slice().sort(Store.byBloco).forEach(r => {
       const a = Store.allocOf(p, r.id);
       if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, blocoName(r.bloco), ramoNames(r.ramos) || 'Todos (geral)', secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -482,6 +669,31 @@
   /* ------------------------------------------------------------------ */
   /* Tela: Projetos                                                      */
   /* ------------------------------------------------------------------ */
+  /* ----- Exemplo grande de Transporte (para apresentação) ----- */
+  const transporteFaltando = () => !SeedTransporte.PROJECT_NAMES.every(n => Store.state.projects.some(p => UI.normalizeText(p.name) === UI.normalizeText(n)));
+  async function loadTransporte({ fresh = false } = {}) {
+    if (fresh) {
+      const ok = await UI.confirm({
+        title: 'Começar do zero com o exemplo de Transporte?',
+        message: `Todos os projetos, requisitos, blocos e ramos ${Team.connected ? '<b>do arquivo da equipe</b> ' : ''}serão apagados e trocados pelo exemplo. Exporte um backup antes se quiser guardar o que existe hoje.`,
+        confirmText: 'Apagar e carregar o exemplo', danger: true,
+      });
+      if (!ok) return;
+      Store.resetAll();
+    } else if (Team.connected) {
+      const ok = await UI.confirm({
+        title: 'Carregar o exemplo no arquivo da equipe?',
+        message: 'Você está conectado ao arquivo da equipe: os 4 projetos de exemplo, com seus requisitos, blocos e ramos, vão aparecer para todos. Nada do que já existe é apagado.',
+        confirmText: 'Carregar para a equipe',
+      });
+      if (!ok) return;
+    }
+    const res = SeedTransporte.run();
+    if (!res.created.length) { UI.toast('O exemplo de Transporte já está carregado'); go('#/'); rerender(); return; }
+    UI.toast(`${UI.plural(res.created.length, 'projeto', 'projetos')} de Transporte criado${res.created.length === 1 ? '' : 's'} · ${UI.plural(res.newReqs, 'requisito novo', 'requisitos novos')}`);
+    if (location.hash === '#/' || location.hash === '') rerender(); else go('#/');
+  }
+
   function ProjectsView() {
     const st = vs.projects;
     const { projects, requirements } = Store.state;
@@ -498,7 +710,10 @@
     const html = `
       <div class="ds-page-head">
         <div><h1>Projetos</h1><p>Suas especificações e quanto cada uma cobre da biblioteca de requisitos.</p></div>
-        <button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>
+        <div class="row gap-2">
+          ${transporteFaltando() ? `<button class="btn" data-act="seed-tr" title="Cria 4 projetos completos de seguro de transporte (RC do transportador, avulsa, anual e internacional) para demonstração">${icon('sparkles')}Exemplo de Transporte</button>` : ''}
+          <button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>
+        </div>
       </div>
       <div class="stats-grid stagger">
         ${stat('folder', projects.length, UI.plural(projects.length, 'projeto', 'projetos').replace(/^\d+ /, ''), '#/')}
@@ -522,7 +737,7 @@
           iconName: 'folder', title: 'Crie seu primeiro projeto',
           text: 'Um projeto representa uma especificação. Você aloca nele os requisitos da biblioteca e acompanha o que está faltando.',
           actions: `<button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>` +
-            (!requirements.length ? `<button class="btn" data-act="seed">${icon('sparkles')}Carregar dados de exemplo</button>` : ''),
+            (!requirements.length ? `<button class="btn" data-act="seed">${icon('sparkles')}Carregar dados de exemplo</button>` : '') + `<button class="btn" data-act="seed-tr">${icon('sparkles')}Exemplo de Transporte</button>`,
         })}</div>`;
         return;
       }
@@ -570,6 +785,7 @@
           if (t.dataset.open) { go('#/projeto/' + t.dataset.open); return; }
           if (t.dataset.act === 'new') projectModal(null);
           if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
+          else if (t.dataset.act === 'seed-tr') loadTransporte();
         });
         root.addEventListener('keydown', e => { const c = e.target.closest('[data-open]'); if (c && e.key === 'Enter') go('#/projeto/' + c.dataset.open); });
         const q = $('#p-q', root);
@@ -599,6 +815,7 @@
           <div class="proj-ramo mt-2">${UI.ramoBadges(p.ramos, 'Todos os ramos')}
             <span class="subtle xs">${p.ramos.length ? `Gap e cobertura consideram requisitos de ${esc(ramoNames(p.ramos))} e os gerais.` : 'Sem ramo definido: considera a biblioteca toda.'}</span>
             <button class="btn btn-ghost btn-sm" data-act="edit">${icon('tag')}${p.ramos.length ? 'Alterar ramo' : 'Definir ramo'}</button></div>
+          <div id="pj-prods"></div>
         </div>
         <div class="row gap-2">
           <button class="btn btn-primary" data-act="batch">${icon('layers')}Editar em lote</button>
@@ -721,7 +938,7 @@
         const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
         const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
         return blocoHeaderRow(r.bloco, 6, `${al} de ${UI.plural(inB.length, 'requisito', 'requisitos')} alocados`,
-          `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
+          prodButton(p, r.bloco || '__sem', { compact: true }) + `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
           `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
       };
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
@@ -925,7 +1142,8 @@
           <tbody>${m.rows.map(row => `<tr class="${row.complete ? 'complete' : ''}">
             <th class="mx-bl"><button class="mx-row" data-mrow="${row.bloco ? row.bloco.id : '__sem'}" style="--c:${blocoColor(row.bloco && row.bloco.id)}" title="Ver os requisitos do bloco na lista">
               <span class="mx-row-name">${icon('box')}${esc(blocoName(row.bloco && row.bloco.id))}</span>
-              <span class="mx-row-sub">${UI.plural(row.reqs.length, 'requisito', 'requisitos')}${row.total - row.done ? ` · <b class="gap-txt">faltam ${row.total - row.done}</b>` : ' · <b class="ok-txt">completo</b>'}</span></button></th>
+              <span class="mx-row-sub">${UI.plural(row.reqs.length, 'requisito', 'requisitos')}${row.total - row.done ? ` · <b class="gap-txt">faltam ${row.total - row.done}</b>` : ' · <b class="ok-txt">completo</b>'}</span></button>
+              ${prodButton(p, row.bloco ? row.bloco.id : '__sem', { compact: true })}</th>
             ${m.sections.map(sec => cell(row, sec)).join('')}
             <td class="mx-tot"><span class="mx-num">${row.done}<span>/${row.total}</span></span><div class="progress"><span style="width:${row.total ? row.done / row.total * 100 : 0}%;--c:${blocoColor(row.bloco && row.bloco.id)}"></span></div></td>
           </tr>`).join('')}</tbody>
@@ -946,7 +1164,16 @@
       if (v === 'blocks') paintMatrix(root);
     }
 
-    const refresh = root => { paintSummary(root); paintTabs(root); paintList(root); paintViewMode(root); };
+    function paintProds(root) {
+      const box = $('#pj-prods', root); if (!box) return;
+      const all = Store.projectProdutos(p);
+      box.innerHTML = `<div class="proj-prods">${icon('tag')}<span class="subtle xs">Produtos</span>
+        ${all.length ? all.map(x => `<span class="prod-chip" title="${esc(prodLabel(x))} · ${esc(x.blocos.map(b => blocoName(b)).join(', '))}"><b>${esc(x.code)}</b> ${esc(x.name)}</span>`).join('')
+          : '<span class="subtle xs">nenhum informado — diga quais produtos cada bloco afeta</span>'}
+        <button class="btn btn-ghost btn-sm" data-prods-all>${icon(all.length ? 'grid' : 'plus')}${all.length ? 'Produtos por bloco' : 'Informar produtos'}</button></div>`;
+    }
+
+    const refresh = root => { paintSummary(root); paintProds(root); paintTabs(root); paintList(root); paintViewMode(root); };
 
     let mountedRoot = null;
     return {
@@ -957,6 +1184,14 @@
       mount(root) {
         mountedRoot = root;
         refresh(root);
+        // Produtos afetados por bloco: tratado antes dos outros cliques (o botão fica dentro de linhas clicáveis)
+        root.addEventListener('click', e => {
+          const t = e.target.closest('[data-prod],[data-prods-all]');
+          if (!t) return;
+          e.preventDefault(); e.stopImmediatePropagation();
+          if (t.dataset.prod) produtosModal(p, t.dataset.prod, () => refresh(root));
+          else produtosGridModal(p, () => refresh(root));
+        }, true);
         const q = $('#pj-q', root);
         const sec = { set value(v) { /* a barra de seção é redesenhada pelo refresh */ } };
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; paintTabs(root); paintList(root); }, 120));
@@ -1685,6 +1920,7 @@
       </div>
       <div class="settings-grid">
         <div class="col gap-6">${card('bloco')}${card('ramo')}</div>
+        <div class="col gap-6 side-col">
         <div class="card card-pad tip-card">
           <div class="row gap-2 strong">${icon('info')}Como funciona</div>
           <ul>
@@ -1694,6 +1930,16 @@
             <li><b>Ramo</b> (Auto, Vida…): requisito sem ramo vale para todos; o projeto considera os requisitos do seu ramo e os gerais.</li>
             <li>Renomear atualiza tudo. Excluir tira o bloco/ramo dos requisitos (o histórico registra) — nada é apagado.</li>
           </ul>
+        </div>
+        <div class="card card-pad tip-card demo-card">
+          <div class="row gap-2 strong">${icon('sparkles')}Dados de exemplo</div>
+          <p class="small muted">Para apresentações: 4 projetos completos de <b>seguro de transporte</b> — RC do transportador (RCTR-C, RC-DC, RC-V…), cotador de apólice avulsa, transporte nacional anual com averbação e internacional — com mais de 100 requisitos em 16 blocos, produtos afetados e alguns gaps de propósito para comparar.</p>
+          <div class="col gap-2">
+            <button class="btn" data-demo="add">${icon('plus')}Carregar exemplo de Transporte</button>
+            <button class="btn btn-ghost" data-demo="fresh">${icon('refresh')}Começar do zero com o exemplo</button>
+          </div>
+          <p class="subtle xs">“Carregar” só acrescenta (o que já existe continua). “Começar do zero” apaga tudo antes.</p>
+        </div>
         </div>
       </div>`;
 
@@ -1722,6 +1968,7 @@
       title: 'Configurações', crumbs: [{ label: 'Configurações' }],
       html,
       mount(root) {
+        root.addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (b) loadTransporte({ fresh: b.dataset.demo === 'fresh' }); });
         paintAll(root);
         const errOf = k => { const name = $(`#${k}-name`, root), err = $(`#${k}-err`, root); return msg => { err.textContent = msg; err.classList.toggle('hidden', !msg); name.classList.toggle('is-invalid', !!msg); }; };
         const add = (k, n) => {
@@ -1802,6 +2049,7 @@
             <h1 class="ellipsis">${esc(p.name)}</h1>
             <p>Documento para enviar à TI: cada bloco com as seções em que aparece, o ramo e todos os requisitos com a descrição completa.</p></div>
           <div class="row gap-2 spec-actions">
+            <a class="btn btn-ghost" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
             <button class="btn btn-primary" data-act="print">${icon('download')}Imprimir / salvar PDF</button>
             <button class="btn" data-act="word">${icon('file')}Baixar Word</button>
             <button class="btn" data-act="html">${icon('download')}Baixar HTML</button>

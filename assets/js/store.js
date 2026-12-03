@@ -37,6 +37,7 @@
      Também é uma lista da ferramenta; a ordem dela é a ordem de exibição. Cada requisito tem no máximo um bloco. */
   const BLOCO_COLORS = ['#1864AB', '#2B8A3E', '#E67700', '#862E9C', '#0B7285', '#C2255C', '#5F3DC4', '#A61E4D', '#364FC7', '#087F5B', '#D9480F', '#495057'];
 
+  const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   let state = load();
   const listeners = new Set();
 
@@ -54,6 +55,24 @@
       try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) localStorage.setItem(STORAGE_KEY + ':copia-de-seguranca-' + Date.now(), raw); } catch (e2) { /* ignora */ }
       return empty();
     }
+  }
+
+  /** { [blocoId|'__sem']: [{ code, name }] } — chaves de blocos inexistentes saem; código repetido no mesmo bloco fica só uma vez. */
+  function cleanProdutos(v, blocoIds) {
+    const out = {};
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+    Object.keys(v).forEach(k => {
+      if (k !== '__sem' && !blocoIds.has(k)) return;
+      const list = cleanProdList(v[k]);
+      if (list.length) out[k] = list;
+    });
+    return out;
+  }
+  function cleanProdList(list) {
+    const seen = new Set();
+    return (Array.isArray(list) ? list : []).filter(x => x && typeof x === 'object')
+      .map(x => ({ code: String(x.code == null ? '' : x.code).trim().slice(0, 20), name: String(x.name == null ? '' : x.name).trim().slice(0, 120) }))
+      .filter(x => (x.code || x.name) && !seen.has(nameKey(x.code || x.name)) && seen.add(nameKey(x.code || x.name)));
   }
 
   function normalize(data) {
@@ -90,6 +109,8 @@
       p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)) }));
       p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
       p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
+      // Produtos afetados por bloco (só dentro do projeto). Só mexe se o campo existir, para não reescrever dados válidos.
+      if (p.produtos !== undefined) p.produtos = cleanProdutos(p.produtos, blocoIds);
     });
     s.seq = Math.max(+s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
     return s;
@@ -222,7 +243,6 @@
      ("Nome" em Dados do segurado e "Nome" em Dados do corretor são requisitos diferentes).
      A comparação ignora maiúsculas/minúsculas, acentos e espaços extras: precisa
      haver ao menos uma letra (ou número/símbolo) de diferença. */
-  const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   function findNameConflict(name, sections, excludeId, bloco = null) {
     const key = nameKey(name);
     if (!key) return null;
@@ -342,6 +362,7 @@
     if (!src) return null;
     const p = createProject({ name: src.name + ' (cópia)', description: src.description, ramos: src.ramos });
     p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now() }));
+    if (src.produtos && Object.keys(src.produtos).length) p.produtos = JSON.parse(JSON.stringify(src.produtos));
     p.allocations.forEach(a => { const r = getReq(a.reqId); r && pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: a.sections }); });
     persist();
     return p;
@@ -489,7 +510,39 @@
       pushHistory(r, { type: 'edit', summary: `Bloco “${x.name}” excluído da configuração`, changes: [{ field: 'bloco', label: 'Bloco', from: id, to: null, names: { [id]: x.name } }] });
     });
     state.blocos = state.blocos.filter(y => y.id !== id);
+    state.projects.forEach(p => {
+      if (!p.produtos || !p.produtos[id]) return;
+      // Os produtos do bloco excluído passam para "Sem bloco", junto com os requisitos dele
+      p.produtos.__sem = cleanProdList((p.produtos.__sem || []).concat(p.produtos[id]));
+      delete p.produtos[id]; p.updatedAt = now();
+    });
     persist();
+  }
+
+  /* ----- Produtos afetados (por bloco, dentro do projeto) ----- */
+  const produtosOf = (p, blocoKey) => (p && p.produtos && p.produtos[blocoKey || '__sem']) || [];
+  function setBlocoProdutos(projectId, blocoKey, list) {
+    const p = getProject(projectId); if (!p) return;
+    const key = blocoKey || '__sem';
+    if (key !== '__sem' && !getBloco(key)) return;
+    const clean = cleanProdList(list);
+    p.produtos = Object.assign({}, p.produtos || {});
+    if (clean.length) p.produtos[key] = clean; else delete p.produtos[key];
+    p.updatedAt = now();
+    persist();
+  }
+  /** Produtos usados no projeto (sem repetir), na ordem dos blocos, com os blocos em que aparecem. */
+  function projectProdutos(p) {
+    const map = new Map();
+    if (!p || !p.produtos) return [];
+    const keys = state.blocos.map(b => b.id).concat('__sem').filter(k => p.produtos[k]);
+    keys.forEach(k => p.produtos[k].forEach(x => {
+      const key = nameKey(x.code || x.name);
+      if (!map.has(key)) map.set(key, { code: x.code, name: x.name, blocos: [] });
+      const m = map.get(key); if (!m.name && x.name) m.name = x.name;
+      m.blocos.push(k === '__sem' ? null : k);
+    }));
+    return [...map.values()].sort((a, b) => String(a.code).localeCompare(String(b.code), 'pt-BR', { numeric: true }));
   }
 
   /* ----- Backup ----- */
@@ -580,6 +633,7 @@
     createRequirement, updateRequirement, deleteRequirement, duplicateRequirement, findNameConflict, sameNameOtherTypes,
     createProject, updateProject, duplicateProject, deleteProject,
     setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
+    produtosOf, setBlocoProdutos, projectProdutos,
     exportData, importData, resetAll, seed,
     replaceData, useTeamStorage, setAuthor,
     getRamo, ramoOrder, appliesTo, scopeOf, outOfScope, createRamo, updateRamo, moveRamo, deleteRamo, ramoUsage, ramoNameTaken, RAMO_COLORS,

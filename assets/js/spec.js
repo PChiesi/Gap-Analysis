@@ -35,6 +35,7 @@
       g.sections = Store.sectionOrder([...new Set(g.items.flatMap(x => x.secs))]);
       g.ramos = Store.ramoOrder([...new Set(g.items.flatMap(x => x.r.ramos))]);
       g.hasGeneral = g.items.some(x => !x.r.ramos.length);
+      g.produtos = Store.produtosOf(p, g.bloco ? g.bloco.id : '__sem');
     });
     const sections = Store.SECTIONS.filter(s => reqs.some(r => Store.allocOf(p, r.id).sections.includes(s.id)));
     // Pendências: do escopo do projeto (ramo), com alguma seção da biblioteca ainda fora do projeto
@@ -42,7 +43,10 @@
       const a = Store.allocOf(p, r.id), al = a ? a.sections : [];
       return { r, missing: r.sections.filter(s => !al.includes(s)), allocated: !!a };
     }).filter(x => x.missing.length).sort((a, b) => Store.byBloco(a.r, b.r));
-    return { reqs, groups, sections, pend, cov: Store.coverage(p) };
+    // Produtos afetados: só os dos blocos que entram no documento
+    const inDoc = new Set(groups.map(g => (g.bloco ? g.bloco.id : null)));
+    const produtos = Store.projectProdutos(p).map(x => Object.assign({}, x, { blocos: x.blocos.filter(b => inDoc.has(b)) })).filter(x => x.blocos.length);
+    return { reqs, groups, sections, pend, produtos, cov: Store.coverage(p) };
   }
 
   /* ----- Pedaços de HTML ----- */
@@ -53,6 +57,14 @@
   const blocoRamos = g => {
     if (!g.ramos.length) return 'Todos os ramos (requisitos gerais)';
     return esc(ramoNames(g.ramos)) + (g.hasGeneral ? ' e requisitos gerais (todos os ramos)' : '');
+  };
+  const prodText = x => `<b>${esc(x.code)}</b> – ${esc(x.name)}`;
+  /** Coluna Ramo da lista: até 2 nomes; acima disso, o ramo do projeto e "+N" (a lista completa fica no requisito). */
+  const ramoShort = (ids, p) => {
+    if (!ids.length) return 'Geral';
+    if (ids.length <= 2) return esc(ramoNames(ids));
+    const first = ids.filter(id => p.ramos.includes(id)).concat(ids.filter(id => !p.ramos.includes(id))).slice(0, 1);
+    return `${esc(ramoNames(first))} <span class="sd-muted">+${ids.length - 1}</span>`;
   };
   const row = (k, v) => `<tr><th class="sd-k">${k}</th><td class="sd-v">${v}</td></tr>`;
 
@@ -86,6 +98,7 @@
       ${p.description ? `<p class="sd-lead">${esc(p.description)}</p>` : ''}
       <table class="sd-meta" cellspacing="0" cellpadding="0">
         ${row('Ramo', p.ramos.length ? esc(ramoNames(p.ramos)) : 'Todos os ramos')}
+        ${d.produtos.length ? row('Produtos', d.produtos.map(prodText).join('<br>')) : ''}
         ${row('Versão', esc(opts.version || '1.0'))}
         ${row('Data', today)}
         ${opts.author ? row('Elaborado por', esc(opts.author)) : ''}
@@ -115,6 +128,12 @@
         ${row('Cobertura do escopo', `${d.cov.allocated} de ${d.cov.total} requisitos do escopo alocados (${UI.pct(d.cov.pct)}) · ${d.cov.pairsDone} de ${d.cov.pairsTotal} itens por seção (${UI.pct(d.cov.pairsPct)})`)}
         ${d.pend.length ? row('Pendências', `${UI.plural(d.pend.length, 'requisito do escopo ainda não está', 'requisitos do escopo ainda não estão')} completo${d.pend.length === 1 ? '' : 's'} neste projeto${opts.pend ? ' — ver Anexo A' : ''}`) : ''}
       </table>
+      ${d.produtos.length ? `<h3 class="sd-h3">Produtos do projeto</h3>
+      <p class="sd-muted">Produtos afetados por este projeto e os blocos em que cada um é impactado.</p>
+      <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
+        <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh" style="width:32%">Produto</th><th class="sd-lh">Blocos afetados</th></tr>
+        ${d.produtos.map(x => `<tr><td class="sd-lc sd-code">${esc(x.code)}</td><td class="sd-lc">${esc(x.name)}</td><td class="sd-lc">${x.blocos.length === d.groups.length && d.groups.length > 1 ? 'Todos os blocos do projeto' : x.blocos.map(b => { const i = d.groups.findIndex(g => (g.bloco ? g.bloco.id : null) === b); return `${n0 + i}.&nbsp;${blocoTitle(d.groups[i])}`; }).join(' · ')}</td></tr>`).join('')}
+      </table>` : ''}
       <h3 class="sd-h3">Mapa de blocos por seção</h3>
       <p class="sd-muted">Quantidade de requisitos de cada bloco em cada seção deste projeto.</p>
       <table class="sd-grid" width="100%" cellspacing="0" cellpadding="5">
@@ -128,6 +147,7 @@
         ${row('Bloco', 'Agrupamento funcional que se repete entre as telas (ex.: Dados do segurado). Cada requisito pertence a um bloco.')}
         ${row('Seção', 'Etapa do ciclo do seguro em que o requisito é implementado: ' + Store.SECTIONS.map(s => esc(s.name)).join(', ') + '. O mesmo requisito pode valer para várias seções.')}
         ${row('Ramo', 'Linha de produto a que o requisito se aplica. Requisito sem ramo é <b>geral</b> e vale para todos os ramos.')}
+        ${d.produtos.length ? row('Produto afetado', 'Produto comercial (código – nome) impactado pelas regras do bloco neste projeto. É informação do projeto: não faz parte do cadastro do bloco nem do requisito.') : ''}
         ${row('Código', 'Identificador único do requisito na biblioteca (REQ-…). Use-o nas histórias, testes e dúvidas.')}
       </table>`;
 
@@ -138,11 +158,12 @@
         <table class="sd-meta" cellspacing="0" cellpadding="0">
           ${row('Seções em que o bloco aparece', secList(g.sections))}
           ${row('Ramo', blocoRamos(g))}
+          ${g.produtos.length ? row('Produtos afetados', g.produtos.map(prodText).join('<br>')) : d.produtos.length ? row('Produtos afetados', '<span class="sd-muted">Nenhum produto informado para este bloco</span>') : ''}
           ${row('Requisitos', String(g.items.length))}
         </table>
         <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
           <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:36%">Seções neste projeto</th><th class="sd-lh" style="width:18%">Ramo</th></tr>
-          ${g.items.map(x => `<tr><td class="sd-lc sd-code">${esc(x.r.code)}</td><td class="sd-lc"><a href="#sd-r-${x.r.id}">${esc(x.r.name)}</a></td><td class="sd-lc">${secList(x.secs)}</td><td class="sd-lc">${x.r.ramos.length ? esc(ramoNames(x.r.ramos)) : 'Geral'}</td></tr>`).join('')}
+          ${g.items.map(x => `<tr><td class="sd-lc sd-code">${esc(x.r.code)}</td><td class="sd-lc"><a href="#sd-r-${x.r.id}">${esc(x.r.name)}</a></td><td class="sd-lc">${secList(x.secs)}</td><td class="sd-lc">${ramoShort(x.r.ramos, p)}</td></tr>`).join('')}
         </table>`;
       g.items.forEach((x, j) => {
         out += `<div class="sd-req">

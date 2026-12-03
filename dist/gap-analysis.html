@@ -1397,6 +1397,47 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 }
 .spec-paper [id] { scroll-margin-top: 76px; } /* sumário: o título não fica atrás da barra do topo */
 
+/* Botão Voltar no topo */
+.back-btn { flex: none; gap: 6px; padding-left: 8px; padding-right: 11px; }
+.back-btn svg { width: 15px; height: 15px; transition: transform .2s var(--spring); }
+.back-btn:hover svg { transform: translateX(-2px); }
+@media (max-width: 560px) { .back-btn span { display: none; } .back-btn { padding: 0 8px; } }
+
+/* Produtos afetados por bloco (dentro do projeto) */
+.proj-prods { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
+.proj-prods > svg { width: 14px; height: 14px; color: var(--text-3); }
+.prod-chip { display: inline-flex; align-items: baseline; gap: 5px; max-width: 280px; padding: 3px 10px; border-radius: var(--r-full); border: 1px solid var(--border); background: var(--surface); font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prod-chip b { color: var(--title); font-variant-numeric: tabular-nums; }
+.prod-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; flex: none; transition: border-color .15s, background .15s; }
+.prod-btn > svg { width: 13px; height: 13px; color: var(--c, var(--primary)); flex: none; }
+.prod-btn:hover { border-color: var(--c, var(--primary)); background: color-mix(in srgb, var(--c, var(--primary)) 8%, var(--surface)); }
+.prod-btn.empty { border-style: dashed; color: var(--text-3); }
+.prod-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.prod-tag { display: inline-block; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--c, var(--primary)) 14%, var(--surface)); color: var(--text); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.prod-tag.more { background: none; color: var(--text-3); padding: 1px 2px; }
+.mx-bl .prod-btn { margin: 2px 0 6px 14px; }
+.prod-edit { display: flex; flex-direction: column; gap: 16px; }
+.prod-list { display: flex; flex-direction: column; gap: 8px; }
+.prod-row, .prod-add { display: flex; gap: 8px; align-items: center; }
+.prod-code { width: 110px; flex: none; font-variant-numeric: tabular-nums; }
+.prod-none { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 10px; }
+.prod-none svg { width: 15px; height: 15px; }
+.prod-quick { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.modal-ic { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 12px; background: color-mix(in srgb, var(--c, var(--primary)) 14%, var(--surface)); color: var(--c, var(--primary)); }
+.modal-ic svg { width: 19px; height: 19px; }
+.prod-grid th.pg-b { min-width: 92px; font-size: 11.5px; line-height: 1.25; vertical-align: bottom; text-align: center; box-shadow: inset 0 -3px 0 var(--c); white-space: normal; }
+.prod-grid th.pg-p { min-width: 200px; text-align: left; font-weight: 500; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.prod-grid th.pg-p b { font-variant-numeric: tabular-nums; }
+.prod-grid td.pg-c { text-align: center; }
+.prod-grid-wrap { max-height: 52vh; }
+@media (max-width: 560px) {
+  .prod-row, .prod-add { flex-wrap: wrap; }
+  .prod-add .input.grow { flex: 1 1 100%; order: 2; }
+  .prod-add .btn { order: 3; width: 100%; justify-content: center; }
+  .prod-row .input.grow { flex: 1 1 0; min-width: 0; }
+  .prod-code { width: 84px; }
+}
+
 </style>
 </head>
 <body>
@@ -1451,6 +1492,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
         <button class="btn btn-ghost btn-icon ds-menu-btn" id="menu-btn" aria-label="Abrir menu">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
+        <button class="btn btn-sm back-btn hidden" id="back-btn" type="button" title="Voltar à tela anterior (Alt + ←)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Voltar</span></button>
         <nav class="ds-crumbs" id="crumbs" aria-label="Você está em"></nav>
       </header>
       <main class="ds-content" id="view" tabindex="-1"></main>
@@ -1497,6 +1539,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
      Também é uma lista da ferramenta; a ordem dela é a ordem de exibição. Cada requisito tem no máximo um bloco. */
   const BLOCO_COLORS = ['#1864AB', '#2B8A3E', '#E67700', '#862E9C', '#0B7285', '#C2255C', '#5F3DC4', '#A61E4D', '#364FC7', '#087F5B', '#D9480F', '#495057'];
 
+  const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   let state = load();
   const listeners = new Set();
 
@@ -1514,6 +1557,24 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) localStorage.setItem(STORAGE_KEY + ':copia-de-seguranca-' + Date.now(), raw); } catch (e2) { /* ignora */ }
       return empty();
     }
+  }
+
+  /** { [blocoId|'__sem']: [{ code, name }] } — chaves de blocos inexistentes saem; código repetido no mesmo bloco fica só uma vez. */
+  function cleanProdutos(v, blocoIds) {
+    const out = {};
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+    Object.keys(v).forEach(k => {
+      if (k !== '__sem' && !blocoIds.has(k)) return;
+      const list = cleanProdList(v[k]);
+      if (list.length) out[k] = list;
+    });
+    return out;
+  }
+  function cleanProdList(list) {
+    const seen = new Set();
+    return (Array.isArray(list) ? list : []).filter(x => x && typeof x === 'object')
+      .map(x => ({ code: String(x.code == null ? '' : x.code).trim().slice(0, 20), name: String(x.name == null ? '' : x.name).trim().slice(0, 120) }))
+      .filter(x => (x.code || x.name) && !seen.has(nameKey(x.code || x.name)) && seen.add(nameKey(x.code || x.name)));
   }
 
   function normalize(data) {
@@ -1550,6 +1611,8 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)) }));
       p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
       p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
+      // Produtos afetados por bloco (só dentro do projeto). Só mexe se o campo existir, para não reescrever dados válidos.
+      if (p.produtos !== undefined) p.produtos = cleanProdutos(p.produtos, blocoIds);
     });
     s.seq = Math.max(+s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
     return s;
@@ -1682,7 +1745,6 @@ details.chg[open] summary::before { transform: rotate(90deg); }
      ("Nome" em Dados do segurado e "Nome" em Dados do corretor são requisitos diferentes).
      A comparação ignora maiúsculas/minúsculas, acentos e espaços extras: precisa
      haver ao menos uma letra (ou número/símbolo) de diferença. */
-  const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   function findNameConflict(name, sections, excludeId, bloco = null) {
     const key = nameKey(name);
     if (!key) return null;
@@ -1802,6 +1864,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     if (!src) return null;
     const p = createProject({ name: src.name + ' (cópia)', description: src.description, ramos: src.ramos });
     p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now() }));
+    if (src.produtos && Object.keys(src.produtos).length) p.produtos = JSON.parse(JSON.stringify(src.produtos));
     p.allocations.forEach(a => { const r = getReq(a.reqId); r && pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: a.sections }); });
     persist();
     return p;
@@ -1949,7 +2012,39 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       pushHistory(r, { type: 'edit', summary: `Bloco “${x.name}” excluído da configuração`, changes: [{ field: 'bloco', label: 'Bloco', from: id, to: null, names: { [id]: x.name } }] });
     });
     state.blocos = state.blocos.filter(y => y.id !== id);
+    state.projects.forEach(p => {
+      if (!p.produtos || !p.produtos[id]) return;
+      // Os produtos do bloco excluído passam para "Sem bloco", junto com os requisitos dele
+      p.produtos.__sem = cleanProdList((p.produtos.__sem || []).concat(p.produtos[id]));
+      delete p.produtos[id]; p.updatedAt = now();
+    });
     persist();
+  }
+
+  /* ----- Produtos afetados (por bloco, dentro do projeto) ----- */
+  const produtosOf = (p, blocoKey) => (p && p.produtos && p.produtos[blocoKey || '__sem']) || [];
+  function setBlocoProdutos(projectId, blocoKey, list) {
+    const p = getProject(projectId); if (!p) return;
+    const key = blocoKey || '__sem';
+    if (key !== '__sem' && !getBloco(key)) return;
+    const clean = cleanProdList(list);
+    p.produtos = Object.assign({}, p.produtos || {});
+    if (clean.length) p.produtos[key] = clean; else delete p.produtos[key];
+    p.updatedAt = now();
+    persist();
+  }
+  /** Produtos usados no projeto (sem repetir), na ordem dos blocos, com os blocos em que aparecem. */
+  function projectProdutos(p) {
+    const map = new Map();
+    if (!p || !p.produtos) return [];
+    const keys = state.blocos.map(b => b.id).concat('__sem').filter(k => p.produtos[k]);
+    keys.forEach(k => p.produtos[k].forEach(x => {
+      const key = nameKey(x.code || x.name);
+      if (!map.has(key)) map.set(key, { code: x.code, name: x.name, blocos: [] });
+      const m = map.get(key); if (!m.name && x.name) m.name = x.name;
+      m.blocos.push(k === '__sem' ? null : k);
+    }));
+    return [...map.values()].sort((a, b) => String(a.code).localeCompare(String(b.code), 'pt-BR', { numeric: true }));
   }
 
   /* ----- Backup ----- */
@@ -2040,6 +2135,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
     createRequirement, updateRequirement, deleteRequirement, duplicateRequirement, findNameConflict, sameNameOtherTypes,
     createProject, updateProject, duplicateProject, deleteProject,
     setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
+    produtosOf, setBlocoProdutos, projectProdutos,
     exportData, importData, resetAll, seed,
     replaceData, useTeamStorage, setAuthor,
     getRamo, ramoOrder, appliesTo, scopeOf, outOfScope, createRamo, updateRamo, moveRamo, deleteRamo, ramoUsage, ramoNameTaken, RAMO_COLORS,
@@ -3275,6 +3371,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       g.sections = Store.sectionOrder([...new Set(g.items.flatMap(x => x.secs))]);
       g.ramos = Store.ramoOrder([...new Set(g.items.flatMap(x => x.r.ramos))]);
       g.hasGeneral = g.items.some(x => !x.r.ramos.length);
+      g.produtos = Store.produtosOf(p, g.bloco ? g.bloco.id : '__sem');
     });
     const sections = Store.SECTIONS.filter(s => reqs.some(r => Store.allocOf(p, r.id).sections.includes(s.id)));
     // Pendências: do escopo do projeto (ramo), com alguma seção da biblioteca ainda fora do projeto
@@ -3282,7 +3379,10 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       const a = Store.allocOf(p, r.id), al = a ? a.sections : [];
       return { r, missing: r.sections.filter(s => !al.includes(s)), allocated: !!a };
     }).filter(x => x.missing.length).sort((a, b) => Store.byBloco(a.r, b.r));
-    return { reqs, groups, sections, pend, cov: Store.coverage(p) };
+    // Produtos afetados: só os dos blocos que entram no documento
+    const inDoc = new Set(groups.map(g => (g.bloco ? g.bloco.id : null)));
+    const produtos = Store.projectProdutos(p).map(x => Object.assign({}, x, { blocos: x.blocos.filter(b => inDoc.has(b)) })).filter(x => x.blocos.length);
+    return { reqs, groups, sections, pend, produtos, cov: Store.coverage(p) };
   }
 
   /* ----- Pedaços de HTML ----- */
@@ -3293,6 +3393,14 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   const blocoRamos = g => {
     if (!g.ramos.length) return 'Todos os ramos (requisitos gerais)';
     return esc(ramoNames(g.ramos)) + (g.hasGeneral ? ' e requisitos gerais (todos os ramos)' : '');
+  };
+  const prodText = x => `<b>${esc(x.code)}</b> – ${esc(x.name)}`;
+  /** Coluna Ramo da lista: até 2 nomes; acima disso, o ramo do projeto e "+N" (a lista completa fica no requisito). */
+  const ramoShort = (ids, p) => {
+    if (!ids.length) return 'Geral';
+    if (ids.length <= 2) return esc(ramoNames(ids));
+    const first = ids.filter(id => p.ramos.includes(id)).concat(ids.filter(id => !p.ramos.includes(id))).slice(0, 1);
+    return `${esc(ramoNames(first))} <span class="sd-muted">+${ids.length - 1}</span>`;
   };
   const row = (k, v) => `<tr><th class="sd-k">${k}</th><td class="sd-v">${v}</td></tr>`;
 
@@ -3326,6 +3434,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       ${p.description ? `<p class="sd-lead">${esc(p.description)}</p>` : ''}
       <table class="sd-meta" cellspacing="0" cellpadding="0">
         ${row('Ramo', p.ramos.length ? esc(ramoNames(p.ramos)) : 'Todos os ramos')}
+        ${d.produtos.length ? row('Produtos', d.produtos.map(prodText).join('<br>')) : ''}
         ${row('Versão', esc(opts.version || '1.0'))}
         ${row('Data', today)}
         ${opts.author ? row('Elaborado por', esc(opts.author)) : ''}
@@ -3355,6 +3464,12 @@ details.chg[open] summary::before { transform: rotate(90deg); }
         ${row('Cobertura do escopo', `${d.cov.allocated} de ${d.cov.total} requisitos do escopo alocados (${UI.pct(d.cov.pct)}) · ${d.cov.pairsDone} de ${d.cov.pairsTotal} itens por seção (${UI.pct(d.cov.pairsPct)})`)}
         ${d.pend.length ? row('Pendências', `${UI.plural(d.pend.length, 'requisito do escopo ainda não está', 'requisitos do escopo ainda não estão')} completo${d.pend.length === 1 ? '' : 's'} neste projeto${opts.pend ? ' — ver Anexo A' : ''}`) : ''}
       </table>
+      ${d.produtos.length ? `<h3 class="sd-h3">Produtos do projeto</h3>
+      <p class="sd-muted">Produtos afetados por este projeto e os blocos em que cada um é impactado.</p>
+      <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
+        <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh" style="width:32%">Produto</th><th class="sd-lh">Blocos afetados</th></tr>
+        ${d.produtos.map(x => `<tr><td class="sd-lc sd-code">${esc(x.code)}</td><td class="sd-lc">${esc(x.name)}</td><td class="sd-lc">${x.blocos.length === d.groups.length && d.groups.length > 1 ? 'Todos os blocos do projeto' : x.blocos.map(b => { const i = d.groups.findIndex(g => (g.bloco ? g.bloco.id : null) === b); return `${n0 + i}.&nbsp;${blocoTitle(d.groups[i])}`; }).join(' · ')}</td></tr>`).join('')}
+      </table>` : ''}
       <h3 class="sd-h3">Mapa de blocos por seção</h3>
       <p class="sd-muted">Quantidade de requisitos de cada bloco em cada seção deste projeto.</p>
       <table class="sd-grid" width="100%" cellspacing="0" cellpadding="5">
@@ -3368,6 +3483,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
         ${row('Bloco', 'Agrupamento funcional que se repete entre as telas (ex.: Dados do segurado). Cada requisito pertence a um bloco.')}
         ${row('Seção', 'Etapa do ciclo do seguro em que o requisito é implementado: ' + Store.SECTIONS.map(s => esc(s.name)).join(', ') + '. O mesmo requisito pode valer para várias seções.')}
         ${row('Ramo', 'Linha de produto a que o requisito se aplica. Requisito sem ramo é <b>geral</b> e vale para todos os ramos.')}
+        ${d.produtos.length ? row('Produto afetado', 'Produto comercial (código – nome) impactado pelas regras do bloco neste projeto. É informação do projeto: não faz parte do cadastro do bloco nem do requisito.') : ''}
         ${row('Código', 'Identificador único do requisito na biblioteca (REQ-…). Use-o nas histórias, testes e dúvidas.')}
       </table>`;
 
@@ -3378,11 +3494,12 @@ details.chg[open] summary::before { transform: rotate(90deg); }
         <table class="sd-meta" cellspacing="0" cellpadding="0">
           ${row('Seções em que o bloco aparece', secList(g.sections))}
           ${row('Ramo', blocoRamos(g))}
+          ${g.produtos.length ? row('Produtos afetados', g.produtos.map(prodText).join('<br>')) : d.produtos.length ? row('Produtos afetados', '<span class="sd-muted">Nenhum produto informado para este bloco</span>') : ''}
           ${row('Requisitos', String(g.items.length))}
         </table>
         <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
           <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:36%">Seções neste projeto</th><th class="sd-lh" style="width:18%">Ramo</th></tr>
-          ${g.items.map(x => `<tr><td class="sd-lc sd-code">${esc(x.r.code)}</td><td class="sd-lc"><a href="#sd-r-${x.r.id}">${esc(x.r.name)}</a></td><td class="sd-lc">${secList(x.secs)}</td><td class="sd-lc">${x.r.ramos.length ? esc(ramoNames(x.r.ramos)) : 'Geral'}</td></tr>`).join('')}
+          ${g.items.map(x => `<tr><td class="sd-lc sd-code">${esc(x.r.code)}</td><td class="sd-lc"><a href="#sd-r-${x.r.id}">${esc(x.r.name)}</a></td><td class="sd-lc">${secList(x.secs)}</td><td class="sd-lc">${ramoShort(x.r.ramos, p)}</td></tr>`).join('')}
         </table>`;
       g.items.forEach((x, j) => {
         out += `<div class="sd-req">
@@ -3518,6 +3635,777 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
 </script>
   <script>
 /* ==========================================================================
+   Exemplo de Transporte — dados de demonstração (RC do transportador,
+   apólice avulsa, transporte nacional anual e internacional).
+   Cria ramos, blocos, requisitos, projetos, alocações e produtos afetados.
+   Os códigos de produto são fictícios; as referências regulatórias servem
+   de ponto de partida e devem ser validadas pelo jurídico/compliance.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  /* ----- Mini-construtor de descrições (HTML aceito pelo editor) ----- */
+  const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const inl = s => e(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/==(.+?)==/g, '<mark>$1</mark>');
+  const P = s => `<p>${inl(s)}</p>`;
+  const H = s => `<h3>${inl(s)}</h3>`;
+  const UL = (...items) => `<ul>${items.map(i => `<li>${inl(i)}</li>`).join('')}</ul>`;
+  const OL = (...items) => `<ol>${items.map(i => `<li>${inl(i)}</li>`).join('')}</ol>`;
+  const T = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${inl(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  /** Tabela de campos: [campo, formato, obrigatório, regra] */
+  const F = rows => T(['Campo', 'Formato', 'Obrig.', 'Regras e validações'], rows);
+  const REG = s => `<blockquote>${inl('**Regulatório:** ' + s)}</blockquote>`;
+  const D = (...parts) => parts.join('');
+
+  /* ----- Ramos e blocos ----- */
+  const RAMOS = { R: 'RC do Transportador', V: 'Transporte Nacional Avulso', N: 'Transporte Nacional Anual', X: 'Transporte Internacional' };
+  const BLOCOS = {
+    SEG: 'Dados do segurado', COR: 'Dados do corretor', GER: 'Dados gerais da apólice', ITE: 'Dados do item',
+    MER: 'Mercadoria e embalagem', VIA: 'Viagem e embarque', COB: 'Coberturas', LIM: 'Limites, franquias e POS',
+    PGR: 'Gerenciamento de risco (PGR)', AVE: 'Averbação', PRE: 'Prêmio, IOF e pagamento', CLA: 'Cláusulas',
+    REN: 'Dados da renovação', END: 'Dados do endosso', IMP: 'Impressão e documentos', REG: 'Regulatório e controles',
+  };
+  const SEC = { C: 'cotacao', P: 'proposta', A: 'apolice', E: 'endosso', R: 'renovacao', I: 'impressao', O: 'outros' };
+
+  /* ----- Requisitos: [chave, bloco, nome, seções, ramos, descrição] -----
+     Seções: C cotação · P proposta · A apólice · E endosso · R renovação · I impressão · O outros
+     Ramos:  R RC do transportador · V nacional avulso · N nacional anual · X internacional */
+  const REQS = [
+    /* ================= Dados do segurado ================= */
+    ['seg-doc', 'SEG', 'CPF/CNPJ do segurado (transportes)', 'CPAEI', 'RVNX', D(
+      P('Documento do segurado com máscara dinâmica: **CPF** (11 dígitos) para pessoa física e **CNPJ** (14 dígitos) para pessoa jurídica. Em transportes, o segurado é quase sempre pessoa jurídica — o CPF só é aceito para transportador autônomo (TAC) no RC e para embarcador pessoa física na apólice avulsa.'),
+      F([
+        ['Tipo de pessoa', 'Lista (PF / PJ)', 'Sim', 'Definido pelo tamanho do documento; RC exige PJ ou TAC com RNTRC'],
+        ['CPF / CNPJ', 'Numérico 11 ou 14', 'Sim', 'Validar dígitos verificadores; bloquear sequências repetidas (000…, 111…)'],
+        ['Situação cadastral', 'Retorno da consulta', 'Sim', 'Consultar base da Receita: bloquear CNPJ baixado, inapto ou suspenso'],
+        ['Data de abertura', 'Data', 'Não', 'Empresas com menos de 6 meses vão para análise da subscrição'],
+      ]),
+      UL('O documento não pode ser alterado por endosso: troca de segurado exige nova apólice.', 'Na renovação, o documento vem da apólice anterior e é revalidado na Receita.'),
+    )],
+    ['seg-nome', 'SEG', 'Razão social e nome fantasia do segurado', 'CPAEI', 'RVNX', D(
+      P('Nome do segurado como consta na Receita Federal. A razão social vem preenchida pela consulta ao CNPJ e só pode ser editada quando a consulta estiver indisponível (com registro em log).'),
+      F([
+        ['Razão social / nome', 'Texto (150)', 'Sim', 'Mínimo de 2 palavras para PF; caracteres especiais só acentuação, ponto, hífen, & e apóstrofo'],
+        ['Nome fantasia', 'Texto (80)', 'Não', 'Exibido entre parênteses na impressão'],
+        ['Nome social (PF)', 'Texto (120)', 'Não', 'Quando informado, é o nome usado em comunicações e impressos'],
+      ]),
+      P('Na impressão, a razão social sai em **caixa alta**; alteração da razão social (mesmo CNPJ) é feita por endosso cadastral sem prêmio.'),
+    )],
+    ['seg-end', 'SEG', 'Endereço de cobrança e correspondência', 'CPAEI', 'RVNX', D(
+      P('Endereço completo do segurado, preenchido a partir do CEP e editável no número e complemento.'),
+      F([
+        ['CEP', 'Numérico 8', 'Sim', 'Consultar serviço de CEP; CEP genérico de cidade exige logradouro digitado'],
+        ['Logradouro, número, complemento', 'Texto', 'Sim (exceto complemento)', 'Número aceita "S/N"'],
+        ['Bairro, cidade, UF', 'Texto / lista', 'Sim', 'UF limita a lista de cidades (código IBGE)'],
+        ['Endereço de correspondência', 'Indicador', 'Não', 'Se diferente da cobrança, abrir o mesmo grupo de campos'],
+      ]),
+    )],
+    ['seg-contato', 'SEG', 'Contatos do segurado (e-mail e telefone)', 'CPAE', 'RVNX', D(
+      P('Canais usados para envio de apólice, boletos, avisos de averbação pendente e de renovação.'),
+      F([
+        ['E-mail principal', 'E-mail (120)', 'Sim', 'Formato válido; enviar código de confirmação na proposta'],
+        ['E-mail financeiro', 'E-mail (120)', 'Não', 'Recebe boletos e faturas de averbação'],
+        ['Celular', 'DDD + 9 dígitos', 'Sim', 'Usado para SMS/WhatsApp com opt-in'],
+        ['Responsável pelo seguro', 'Texto (80)', 'Não', 'Pessoa de contato na empresa'],
+      ]),
+      P('Consentimentos de comunicação ficam registrados com data/hora e canal (ver bloco Regulatório — LGPD).'),
+    )],
+    ['seg-cnae', 'SEG', 'Atividade econômica (CNAE) do segurado', 'CPA', 'RVNX', D(
+      P('CNAE principal retornado pela Receita. Usado na aceitação e na taxa:'),
+      UL('**RC do transportador:** CNAE da divisão 49 (transporte terrestre) ou 50/51 (aquaviário/aéreo). Fora disso, só com autorização da subscrição.', '**Transporte de mercadorias (embarcador):** qualquer CNAE; atividades de comércio exterior pedem o número do Radar/Siscomex no internacional.', 'CNAE de atividade vedada pela política de aceitação bloqueia a cotação com mensagem ao corretor.'),
+    )],
+    ['seg-rntrc', 'SEG', 'RNTRC do transportador (ANTT)', 'CPAEIR', 'R', D(
+      P('Registro Nacional de Transportadores Rodoviários de Cargas, emitido pela ANTT. ==Obrigatório para RCTR-C, RC-DC e RC-V== e impresso na apólice.'),
+      F([
+        ['Número do RNTRC', 'Numérico (9)', 'Sim', 'Consultar a situação na ANTT: só "Ativo" segue'],
+        ['Categoria', 'Lista (TAC / ETC / CTC)', 'Sim', 'Autônomo, Empresa ou Cooperativa de Transporte de Cargas'],
+        ['Validade do registro', 'Data', 'Sim', 'Vencimento durante a vigência gera alerta ao corretor'],
+      ]),
+      P('Regra: o RNTRC deve pertencer ao mesmo CPF/CNPJ do segurado. O seguro obrigatório do transportador é **vinculado ao RNTRC** — não pode haver duas apólices vigentes do mesmo produto obrigatório para o mesmo registro na mesma seguradora.'),
+      REG('Lei 11.442/2007 alterada pela Lei 14.599/2023 (seguros obrigatórios do transportador rodoviário de cargas).'),
+    )],
+    ['seg-tipo', 'SEG', 'Perfil do segurado na operação de transporte', 'CPA', 'VNX', D(
+      P('Indica em que condição o segurado contrata o seguro da carga, o que muda as coberturas e a cláusula de beneficiário:'),
+      T(['Perfil', 'Quando usar', 'Efeito'], [
+        ['Embarcador / remetente', 'Dono da mercadoria que despacha', 'Padrão; é o segurado e beneficiário'],
+        ['Destinatário / comprador', 'Compra com frete por conta própria (ex.: FOB)', 'Cobertura começa na retirada'],
+        ['Importador', 'Internacional — compra no exterior', 'Exige Incoterm e moeda'],
+        ['Exportador', 'Internacional — venda ao exterior', 'Beneficiário pode ser o comprador'],
+        ['Trading / comercial exportadora', 'Opera por conta e ordem de terceiros', 'Exige identificar o adquirente'],
+      ]),
+    )],
+    ['seg-pep', 'SEG', 'Pessoa politicamente exposta e beneficiário final', 'PA', 'RVNX', D(
+      P('Coleta de informações para prevenção à lavagem de dinheiro e ao financiamento do terrorismo.'),
+      F([
+        ['Segurado é PEP?', 'Sim / Não', 'Sim', 'Sim = diligência reforçada e aprovação da área de PLD'],
+        ['Beneficiário final', 'Lista de pessoas (nome, CPF, % participação)', 'Sim para PJ', 'Informar quem detém 25% ou mais do capital'],
+        ['Faturamento / porte', 'Faixa', 'Sim', 'Usado na matriz de risco PLD'],
+      ]),
+      REG('Circular SUSEP 612/2020 (PLD/FT).'),
+    )],
+    ['seg-benef', 'SEG', 'Beneficiário da indenização', 'PAEI', 'VNX', D(
+      P('Por padrão o beneficiário é o próprio segurado. Pode ser indicado outro beneficiário (ex.: comprador da mercadoria, banco financiador da importação) por cláusula específica.'),
+      F([
+        ['Beneficiário', 'Segurado / outro', 'Sim', 'Outro = abre CPF/CNPJ e nome'],
+        ['Documento e nome do beneficiário', 'CPF/CNPJ + texto', 'Condicional', 'Mesmas validações do segurado'],
+        ['Cláusula vinculada', 'Lista', 'Condicional', 'Liga automaticamente a cláusula de beneficiário'],
+      ]),
+    )],
+    ['seg-fin', 'SEG', 'Situação financeira e restrições do segurado', 'CP', 'RVNX', D(
+      P('Na cotação, consultar a base interna de inadimplência e a lista de restrições:'),
+      UL('Prêmio em atraso em outra apólice: alerta ao corretor; acima de 60 dias, bloqueia a emissão.', 'Sinistro com suspeita de fraude nos últimos 5 anos: envia para a subscrição.', 'Segurado em lista de sanções: bloqueio (ver bloco Regulatório).'),
+    )],
+
+    /* ================= Dados do corretor ================= */
+    ['cor-reg', 'COR', 'Registro SUSEP e situação do corretor', 'CPAERI', 'RVNX', D(
+      P('Corretor responsável pela apólice. Preenchido a partir do usuário logado (corretor) ou pesquisado pelo código interno (usuário da seguradora).'),
+      F([
+        ['Código interno do corretor', 'Numérico', 'Sim', 'Pesquisa por código, nome ou CNPJ'],
+        ['Registro SUSEP', 'Alfanumérico', 'Sim', 'Consultar situação no cadastro da SUSEP: só "Ativo" emite'],
+        ['Nome / razão social do corretor', 'Texto', 'Sim', 'Somente leitura (vem do cadastro)'],
+        ['Sucursal / filial', 'Lista', 'Sim', 'Define a carteira e a alçada de aceitação'],
+      ]),
+      P('Corretor com registro suspenso: cotação permitida, proposta bloqueada com mensagem "Registro SUSEP do corretor não está ativo".'),
+      REG('O nome e o registro do corretor devem constar na proposta e na apólice.'),
+    )],
+    ['cor-doc', 'COR', 'Dados de contato do corretor para o segurado', 'PAI', 'RVNX', D(
+      P('Telefone e e-mail do corretor que saem na apólice e nos e-mails ao segurado. Vêm do cadastro e podem ser trocados por um contato do escritório do corretor.'),
+    )],
+    ['cor-com', 'COR', 'Comissão de corretagem em transportes', 'CPER', 'RVNX', D(
+      P('Percentual de comissão sobre o prêmio líquido.'),
+      T(['Produto', 'Faixa permitida', 'Padrão'], [
+        ['RCTR-C / RC-DC / RC-V', '5% a 20%', '15%'],
+        ['Transporte nacional avulso', '5% a 25%', '20%'],
+        ['Transporte nacional anual', '5% a 25%', '20%'],
+        ['Transporte internacional', '5% a 20%', '15%'],
+      ]),
+      UL('Fora da faixa: exige alçada do gerente comercial.', 'A comissão entra no cálculo do prêmio comercial (carregamento).', 'Em endosso, a comissão segue a da apólice, salvo troca de corretor.'),
+      REG('A remuneração do intermediário deve ser informada ao cliente quando solicitada (normas de conduta CNSP/SUSEP).'),
+    )],
+    ['cor-cocor', 'COR', 'Cocorretagem e divisão de comissão', 'PAE', 'RVNX', D(
+      P('Permitir até 3 corretores na mesma apólice, com divisão da comissão total.'),
+      F([
+        ['Corretor líder', 'Corretor', 'Sim', 'Recebe as comunicações'],
+        ['Cocorretores', 'Lista (até 2)', 'Não', 'Mesmas validações de registro'],
+        ['Participação', '% por corretor', 'Sim', 'Soma das participações = 100%'],
+      ]),
+    )],
+    ['cor-troca', 'COR', 'Troca de corretor por carta de nomeação', 'E', 'RVNX', D(
+      P('Endosso de transferência de corretagem a pedido do segurado, com anexo da carta de nomeação assinada. A nova comissão vale a partir da data do endosso; as averbações anteriores mantêm o corretor original.'),
+    )],
+
+    /* ================= Dados gerais da apólice ================= */
+    ['ger-produto', 'GER', 'Produto, ramo SUSEP e modalidade da apólice', 'CPAERI', 'RVNX', D(
+      P('Na abertura da cotação o usuário escolhe o **produto**; o ramo SUSEP e a modalidade vêm do cadastro do produto.'),
+      T(['Produto', 'Ramo SUSEP (referência)', 'Modalidade'], [
+        ['RCTR-C — Resp. Civil do Transportador Rodoviário de Carga', '0654', 'Apólice anual com averbação'],
+        ['RC-DC — Resp. Civil por Desaparecimento de Carga', '0655', 'Apólice anual com averbação'],
+        ['RC-V — Resp. Civil de Veículo', 'conforme tabela SUSEP vigente', 'Apólice anual por veículo'],
+        ['RCTA-C — Resp. Civil do Transportador Aéreo de Carga', 'conforme tabela SUSEP vigente', 'Apólice anual com averbação'],
+        ['RCTR-VI — Viagem internacional (Carta Azul / Mercosul)', 'conforme tabela SUSEP vigente', 'Apólice anual'],
+        ['Transporte nacional (embarcador)', '0621', 'Avulsa (1 embarque) ou anual'],
+        ['Transporte internacional (importação/exportação)', '0622', 'Avulsa ou anual (aberta)'],
+      ]),
+      P('==Validar a tabela de ramos com o atuarial==: o ramo sai na apólice e no registro de operações.'),
+    )],
+    ['ger-vig', 'GER', 'Vigência da apólice anual de transporte', 'CPAERI', 'RNX', D(
+      F([
+        ['Início de vigência', 'Data', 'Sim', 'Padrão: dia seguinte à emissão; retroatividade máxima 0 dias no RC (embarques passados não são cobertos)'],
+        ['Fim de vigência', 'Data', 'Sim', 'Padrão: início + 12 meses; mínimo 1 mês e máximo 18 meses (alçada)'],
+        ['Horário', 'Fixo 24h', '—', 'Início e fim às 24h de Brasília'],
+      ]),
+      P('A data de embarque das averbações deve estar dentro da vigência.'),
+    )],
+    ['ger-vig-avulsa', 'GER', 'Vigência da apólice avulsa por embarque', 'CPAI', 'VX', D(
+      P('Na apólice avulsa a vigência **acompanha a viagem**: começa com a saída da mercadoria do local de origem e termina com a entrega no destino, limitada a um prazo máximo.'),
+      F([
+        ['Data prevista de embarque', 'Data', 'Sim', 'Não pode ser anterior à data da proposta (sem embarque em curso)'],
+        ['Prazo máximo da viagem', 'Dias', 'Sim', 'Rodoviário 30 dias; aéreo 15; aquaviário/internacional 60 (configurável)'],
+        ['Fim de vigência', 'Data calculada', '—', 'Embarque + prazo; prorrogação só por endosso'],
+      ]),
+      P('A vigência impressa é a do embarque; atrasos no início do transporte exigem endosso de alteração de data.'),
+    )],
+    ['ger-moeda', 'GER', 'Moeda da importância segurada e câmbio', 'CPAEI', 'X', D(
+      P('No transporte internacional a importância segurada pode ser em moeda estrangeira.'),
+      F([
+        ['Moeda', 'Lista (BRL, USD, EUR)', 'Sim', 'Outras moedas sob consulta'],
+        ['Taxa de câmbio', 'Decimal (4 casas)', 'Sim', 'PTAX de venda do dia útil anterior à emissão'],
+        ['Valor em reais', 'Calculado', '—', 'Usado para prêmio, IOF e limites'],
+      ]),
+      P('O prêmio é cobrado em reais; a moeda original é impressa na apólice junto com a taxa usada.'),
+    )],
+    ['ger-num', 'GER', 'Numeração da cotação, proposta e apólice de transporte', 'CPAEI', 'RVNX', D(
+      P('Formatos dos identificadores:'),
+      T(['Documento', 'Formato', 'Exemplo'], [
+        ['Cotação', 'COT + ano + sequencial (8)', 'COT2026-00012345'],
+        ['Proposta', 'Ramo + sucursal + sequencial', '0654.01.0004567'],
+        ['Apólice', 'Ramo + sucursal + sequencial + dígito', '0654.01.0001234-7'],
+        ['Endosso', 'Nº da apólice + sequencial (3)', '0654.01.0001234-7/002'],
+      ]),
+      P('O número da apólice é gerado só na emissão e nunca é reaproveitado, mesmo em caso de cancelamento.'),
+    )],
+    ['ger-validade', 'GER', 'Validade da cotação de transporte', 'C', 'RVNX', D(
+      P('A cotação vale por **15 dias** (avulsa: até a data prevista de embarque, o que vier primeiro). Vencida, pode ser recalculada com as tarifas vigentes, mantendo os dados informados.'),
+    )],
+    ['ger-cosseg', 'GER', 'Cosseguro cedido e aceito', 'PAER', 'RNX', D(
+      P('Grandes riscos podem ser divididos com outras seguradoras.'),
+      F([
+        ['Tipo', 'Sem / cedido / aceito', 'Sim', 'Aceito = apólice emitida pela líder congênere'],
+        ['Congêneres', 'Lista (código SUSEP + %)', 'Condicional', 'Soma das cotas = 100%'],
+        ['Nº da apólice na líder', 'Texto', 'Condicional', 'Obrigatório no cosseguro aceito'],
+      ]),
+    )],
+    ['ger-aceite', 'GER', 'Aceitação da proposta e prazo de resposta', 'PO', 'RVNX', D(
+      P('A proposta passa pelas regras de aceitação automática; o que não passa vai para a fila da subscrição com prazo controlado.'),
+      UL('Prazo de manifestação da seguradora: **15 dias** a partir do protocolo da proposta; sem manifestação, considera-se aceita.', 'Pedido de documentos ou informações suspende o prazo uma vez (pessoa física) ou mais vezes (pessoa jurídica), com registro.', 'Recusa: comunicar por escrito ao proponente e ao corretor, com a justificativa.'),
+      REG('Prazos de aceitação de propostas previstos na regulamentação SUSEP de seguros de danos.'),
+    )],
+
+    /* ================= Dados do item ================= */
+    ['ite-multi', 'ITE', 'Apólice com vários itens', 'CPAERI', 'RVNX', D(
+      P('Uma apólice pode ter **um ou mais itens**. Cada item tem número sequencial (001, 002…) e suas próprias coberturas, limites e prêmio.'),
+      T(['Produto', 'O que é um item'], [
+        ['RCTR-C / RC-DC', 'Cada filial/CNPJ operador ou cada tipo de mercadoria com taxa própria'],
+        ['RC-V', 'Cada veículo (cavalo, carreta, truck) segurado'],
+        ['Nacional avulso', 'Cada lote/nota fiscal do embarque'],
+        ['Nacional anual / internacional', 'Cada grupo de mercadoria ou percurso com taxa própria'],
+      ]),
+      UL('Incluir, copiar, editar e excluir item antes da emissão; após a emissão, só por endosso.', 'O número do item nunca é reaproveitado depois de excluído por endosso.', 'Limite técnico: 999 itens por apólice; acima de 50, oferecer importação por planilha.', 'O prêmio total da apólice é a soma dos itens.'),
+    )],
+    ['ite-import', 'ITE', 'Importação de itens por planilha', 'CPE', 'RNX', D(
+      P('Para frotas e grandes embarcadores, permitir carregar os itens por planilha modelo (.xlsx/.csv).'),
+      OL('Baixar o modelo com as colunas do produto.', 'Enviar o arquivo; o sistema valida linha a linha.', 'Mostrar as linhas com erro e permitir corrigir na tela ou reenviar.', 'Confirmar: os itens válidos entram na cotação.'),
+    )],
+    ['ite-veic', 'ITE', 'Dados do veículo transportador', 'CPAEIR', 'R', D(
+      P('Para RC-V (obrigatório) e para RCTR-C/RC-DC quando a taxa ou o PGR depende da frota.'),
+      F([
+        ['Placa', 'Mercosul ou antiga', 'Sim', 'Consultar base veicular; placa duplicada na apólice é bloqueada'],
+        ['RENAVAM', 'Numérico 11', 'Sim', 'Validar dígito'],
+        ['Chassi', 'Alfanumérico 17', 'Sim', 'Sem I, O e Q'],
+        ['Marca / modelo / ano', 'Lista (FIPE)', 'Sim', 'Ano modelo até 25 anos de uso (acima: subscrição)'],
+        ['Tipo de veículo', 'Lista', 'Sim', 'Cavalo mecânico, carreta, bitrem, truck, toco, VUC, utilitário'],
+        ['Proprietário / arrendatário', 'CPF/CNPJ', 'Sim', 'Agregado/terceiro exige vínculo com o segurado'],
+        ['Rastreador', 'Sim / Não + empresa', 'Condicional', 'Obrigatório conforme PGR'],
+      ]),
+    )],
+    ['ite-local', 'ITE', 'Filial ou base operacional do item', 'CPA', 'RN', D(
+      P('Para transportadores e embarcadores com várias unidades: CNPJ da filial, endereço e UF de operação. A UF de base influencia a taxa (região de risco de roubo).'),
+    )],
+
+    /* ================= Mercadoria e embalagem ================= */
+    ['mer-tipo', 'MER', 'Classificação da mercadoria transportada', 'CPAEIR', 'RVNX', D(
+      P('Seleção da mercadoria a partir da tabela de grupos de risco do produto.'),
+      F([
+        ['Grupo de mercadoria', 'Lista', 'Sim', 'Ex.: alimentos, eletroeletrônicos, medicamentos, cigarros, autopeças, grãos'],
+        ['Descrição complementar', 'Texto (200)', 'Sim', 'Texto livre sai na apólice'],
+        ['Mercadoria visada', 'Calculado', '—', 'Grupos com alto índice de roubo exigem PGR reforçado'],
+        ['Mercadoria excluída', 'Bloqueio', '—', 'Joias, valores, documentos, animais vivos (sem cláusula), mudanças sem relação de bens'],
+      ]),
+      P('A taxa e as cláusulas obrigatórias dependem do grupo (ex.: refrigerada ⇒ cláusula de avaria de refrigeração).'),
+    )],
+    ['mer-ncm', 'MER', 'NCM e descrição aduaneira', 'CPAI', 'X', D(
+      P('No internacional, informar o código **NCM** (8 dígitos) da mercadoria, validado na tabela da Receita. A descrição aduaneira deve coincidir com a fatura comercial (commercial invoice).'),
+    )],
+    ['mer-emb', 'MER', 'Tipo de embalagem e acondicionamento', 'CPAI', 'VNX', D(
+      F([
+        ['Embalagem', 'Lista', 'Sim', 'Caixa de papelão, engradado, palete, big bag, tambor, granel, contêiner'],
+        ['Contêiner', 'Sim / Não + tipo', 'Condicional', "20', 40', 40' HC, reefer, open top, flat rack"],
+        ['Unitização', 'Indicador', 'Não', 'Mercadoria paletizada e filmada reduz a taxa de avaria'],
+      ]),
+      P('Granel e mercadoria sem embalagem exigem cláusula específica e franquia diferenciada.'),
+    )],
+    ['mer-usada', 'MER', 'Mercadoria nova, usada ou em mudança', 'CPA', 'VNX', D(
+      P('Mercadoria usada ou bens de mudança: cobertura restrita (sem avaria particular), relação de bens obrigatória com valor de cada item e cláusula de bens usados.'),
+    )],
+    ['mer-valor', 'MER', 'Valor da mercadoria e base da importância segurada', 'CPAEI', 'VNX', D(
+      P('A importância segurada (IS) é composta a partir do valor da mercadoria:'),
+      T(['Componente', 'Regra'], [
+        ['Valor da nota fiscal / fatura', 'Base obrigatória'],
+        ['Frete', 'Inclui quando o segurado paga o frete'],
+        ['Impostos (ICMS/IPI/II)', 'Somente com a cláusula de impostos'],
+        ['Lucros esperados', 'Até 10% sobre o valor, com cláusula de lucros esperados'],
+        ['Despesas', 'Despesas de importação/exportação, quando contratadas'],
+      ]),
+      P('Fórmula exibida ao usuário: **IS = NF + frete + impostos + lucros esperados + despesas**.'),
+    )],
+    ['mer-perigosa', 'MER', 'Produtos perigosos (ONU)', 'CPAI', 'RVNX', D(
+      P('Indicar se a carga é perigosa e o número ONU. Carga perigosa exige: transportador habilitado (MOPP), ficha de emergência, aceitação da subscrição e, no RC, cobertura de danos ambientais apenas como adicional.'),
+    )],
+    ['mer-refrig', 'MER', 'Carga refrigerada ou congelada', 'CPA', 'RVNX', D(
+      P('Para cargas com controle de temperatura: faixa de temperatura, equipamento (baú frigorífico/reefer) e registro de temperatura (termógrafo). A cobertura de quebra de refrigeração só vale com o termógrafo informado na averbação.'),
+    )],
+
+    /* ================= Viagem e embarque ================= */
+    ['via-orig', 'VIA', 'Origem e destino do embarque', 'CPAEI', 'VNX', D(
+      F([
+        ['Origem', 'Cidade/UF ou país/cidade', 'Sim', 'Internacional: país, cidade e porto/aeroporto'],
+        ['Destino', 'Cidade/UF ou país/cidade', 'Sim', 'Mesma regra'],
+        ['Locais intermediários', 'Lista', 'Não', 'Armazéns e pontos de transbordo'],
+        ['Distância estimada', 'Km (calculado)', '—', 'Entra na taxa do rodoviário'],
+      ]),
+      P('Percursos que passam por regiões de risco agravado (tabela da subscrição) exigem PGR e podem ter franquia maior.'),
+    )],
+    ['via-modal', 'VIA', 'Meio de transporte (modal)', 'CPAEI', 'RVNX', D(
+      T(['Modal', 'Observação'], [
+        ['Rodoviário', 'Exige transportador com RNTRC'],
+        ['Ferroviário', '—'],
+        ['Aéreo', 'Exige AWB/conhecimento aéreo'],
+        ['Aquaviário (cabotagem, fluvial, marítimo)', 'Exige nome do navio/embarcação no internacional'],
+        ['Multimodal', 'Exige OTM e lista dos trechos'],
+      ]),
+      P('O modal define taxa, franquia e cláusulas obrigatórias.'),
+    )],
+    ['via-data', 'VIA', 'Datas de embarque e previsão de chegada', 'CPAEI', 'VX', D(
+      P('Data prevista do embarque e data prevista de chegada. A chegada não pode ser anterior ao embarque; diferença acima do prazo máximo do modal exige justificativa.'),
+    )],
+    ['via-doc', 'VIA', 'Documentos fiscais e de transporte do embarque', 'PAEI', 'VNX', D(
+      F([
+        ['NF-e', 'Chave de 44 dígitos', 'Sim (nacional)', 'Validar dígito e consultar na SEFAZ'],
+        ['CT-e', 'Chave de 44 dígitos', 'Condicional', 'Obrigatório quando houver transportador contratado'],
+        ['MDF-e', 'Chave de 44 dígitos', 'Não', 'Usado no RC e no PGR'],
+        ['B/L, AWB ou CRT', 'Texto', 'Sim (internacional)', 'Conforme o modal'],
+        ['Fatura comercial (invoice)', 'Número + arquivo', 'Sim (internacional)', 'PDF até 10 MB'],
+      ]),
+    )],
+    ['via-incoterm', 'VIA', 'Incoterm da operação internacional', 'CPAI', 'X', D(
+      P('O Incoterm (ICC 2020) define a partir de onde o risco é do segurado e, portanto, o início e o fim da cobertura.'),
+      T(['Incoterm', 'Quem contrata o seguro (regra do produto)', 'Início do risco do comprador'], [
+        ['EXW, FCA, FAS, FOB', 'Importador', 'Na entrega ao transportador/embarque'],
+        ['CFR, CPT', 'Importador', 'No embarque (frete pago pelo vendedor)'],
+        ['CIF, CIP', 'Exportador (obrigado a segurar)', 'Seguro em favor do comprador'],
+        ['DAP, DPU, DDP', 'Exportador', 'No destino'],
+      ]),
+      P('Se o Incoterm indicar que o risco não é do segurado no trecho informado, mostrar alerta e não permitir incluir esse trecho.'),
+    )],
+    ['via-transb', 'VIA', 'Transbordo, armazenagem e permanência', 'CPA', 'VNX', D(
+      P('Informar transbordos e armazenagens intermediárias. Cobertura de permanência em armazém limitada a **30 dias** (nacional) e **60 dias** (internacional, no porto/aeroporto de destino); acima disso, só por cláusula.'),
+    )],
+    ['via-percursos', 'VIA', 'Percursos e UFs de operação do transportador', 'CPAER', 'R', D(
+      P('No RC do transportador, informar as UFs ou rotas atendidas e o percentual do faturamento por rota. Rotas com alto índice de roubo de cargas (ex.: eixo SP–RJ) recebem agravo e exigências de PGR.'),
+    )],
+    ['via-transportadora', 'VIA', 'Transportadora contratada pelo embarcador', 'PAI', 'VNX', D(
+      P('CNPJ, nome e RNTRC da transportadora. Transportadora sem RNTRC ativo gera alerta. A informação é usada para regresso em caso de sinistro e para checar se o transportador tem seu próprio RCTR-C.'),
+    )],
+
+    /* ================= Coberturas ================= */
+    ['cob-rctr', 'COB', 'Cobertura básica RCTR-C', 'CPAERI', 'R', D(
+      P('Garante o reembolso das reparações pecuniárias pelas quais o transportador for responsável por **perdas ou danos à carga** de terceiros durante o transporte rodoviário, decorrentes de:'),
+      UL('Colisão, capotagem, abalroamento, tombamento do veículo transportador.', 'Incêndio ou explosão no veículo.', 'Incêndio ou explosão nos depósitos/armazéns do transportador durante a viagem (cláusula).'),
+      P('==Seguro obrigatório== para o transportador rodoviário de cargas; a apólice é única por transportador e deve observar o PGR acordado.'),
+      REG('Lei 14.599/2023; regras do CNSP/SUSEP para RCTR-C (ex.: Res. CNSP 472/2024).'),
+    )],
+    ['cob-rcdc', 'COB', 'Cobertura básica RC-DC', 'CPAERI', 'R', D(
+      P('Garante a responsabilidade do transportador pelo **desaparecimento da carga** em consequência de roubo, furto qualificado, apropriação indébita, estelionato e extorsão, durante o transporte e nas paradas previstas.'),
+      UL('Condicionada ao cumprimento do **Plano de Gerenciamento de Risco (PGR)**.', 'Tornou-se obrigatória com a Lei 14.599/2023 (antes era facultativa — RCF-DC).'),
+      REG('Lei 14.599/2023; normas CNSP/SUSEP para RC-DC.'),
+    )],
+    ['cob-rcv', 'COB', 'Cobertura básica RC-V', 'CPAERI', 'R', D(
+      P('Responsabilidade civil do transportador por **danos corporais e materiais causados a terceiros** pelo veículo transportador (cavalo e implemento) em acidentes de trânsito.'),
+      F([
+        ['Danos materiais', 'Valor', 'Sim', 'Limite mínimo conforme regulamentação'],
+        ['Danos corporais', 'Valor', 'Sim', 'Idem'],
+        ['Danos morais', 'Valor', 'Não', 'Adicional, até 20% dos corporais'],
+      ]),
+    )],
+    ['cob-rcta', 'COB', 'Cobertura básica RCTA-C', 'CPAERI', 'R', D(
+      P('Responsabilidade civil do transportador aéreo por perdas e danos à carga transportada, conforme o conhecimento aéreo, limitada aos valores declarados.'),
+    )],
+    ['cob-rctrvi', 'COB', 'Cobertura RCTR-VI (Carta Azul)', 'CPAERI', 'R', D(
+      P('Responsabilidade civil do transportador rodoviário em **viagem internacional** (Mercosul) por danos à carga. Emissão do certificado conhecido como **Carta Azul**, exigido na fronteira.'),
+      UL('Informar os países do percurso (Argentina, Paraguai, Uruguai, Chile, Bolívia…).', 'Certificado impresso em português e espanhol.'),
+    )],
+    ['cob-adic-rc', 'COB', 'Coberturas adicionais do RC do transportador', 'CPAEI', 'R', D(
+      T(['Adicional', 'Produto', 'Observação'], [
+        ['Avaria/quebra da carga por causas externas', 'RCTR-C', 'Com franquia'],
+        ['Carga e descarga, içamento', 'RCTR-C', 'Operações com equipamento do transportador'],
+        ['Danos ambientais por carga perigosa', 'RCTR-C / RC-V', 'Exige subscrição'],
+        ['Despesas de contenção e salvamento', 'RCTR-C / RC-DC', 'Até 10% da IS'],
+        ['Roubo em depósito', 'RC-DC', 'Depósito com vigilância 24h'],
+      ]),
+    )],
+    ['cob-basica-carga', 'COB', 'Cobertura básica de carga (ampla ou restrita)', 'CPAERI', 'VNX', D(
+      P('Para o embarcador/dono da carga (ramos de transporte nacional e internacional):'),
+      T(['Cobertura', 'O que garante', 'Equivalente internacional'], [
+        ['**Ampla (A)**', 'Todos os riscos de perda ou dano material, salvo exclusões', 'ICC (A)'],
+        ['**Restrita (B)**', 'Riscos nomeados: acidente com o veículo, incêndio, explosão, alijamento, entrada de água', 'ICC (B)'],
+        ['**Restrita (C)**', 'Riscos nomeados mais restritos: acidente com o veículo, incêndio, explosão', 'ICC (C)'],
+      ]),
+      P('Somente uma cobertura básica por item. Mercadoria usada só aceita Restrita.'),
+    )],
+    ['cob-roubo', 'COB', 'Adicional de roubo e furto de carga', 'CPAEI', 'VNX', D(
+      P('Roubo/furto qualificado da carga durante a viagem. Disponível como adicional à básica restrita e já incluso na ampla para alguns grupos (configurável).'),
+      UL('Exige PGR quando o valor por embarque ultrapassar o limite sem gerenciamento.', 'Franquia mínima de 10% do prejuízo para mercadoria visada.'),
+    )],
+    ['cob-adic-carga', 'COB', 'Coberturas adicionais da carga', 'CPAEI', 'VNX', D(
+      T(['Adicional', 'Regra'], [
+        ['Avaria particular', 'Só com cobertura restrita'],
+        ['Água doce e chuva', '—'],
+        ['Quebra de refrigeração', 'Exige termógrafo'],
+        ['Greves, tumultos e comoções civis', 'Internacional: Institute Strikes Clauses'],
+        ['Guerra', 'Somente aquaviário e aéreo internacional'],
+        ['Contêiner', 'Danos ao contêiner do segurado'],
+      ]),
+    )],
+    ['cob-icc', 'COB', 'Cláusulas do Institute (ICC) no internacional', 'CPAI', 'X', D(
+      P('No internacional, as coberturas podem ser contratadas pelas cláusulas do Institute of London Underwriters (ICC A, B, C; Air Cargo; War; Strikes). A apólice imprime a cláusula em português e o nome original.'),
+    )],
+    ['cob-despesas', 'COB', 'Despesas de salvamento e de remoção', 'CPAE', 'RVNX', D(
+      P('Despesas razoáveis para evitar ou minimizar o sinistro e para remover a carga. Limite: até **10% da importância segurada** do item, sem franquia, acima do limite da cobertura básica.'),
+    )],
+    ['cob-elegib', 'COB', 'Regras de combinação de coberturas', 'CPER', 'RVNX', D(
+      P('Validações ao escolher as coberturas:'),
+      UL('RCTR-C e RC-DC exigem RNTRC ativo e, no RC-DC, PGR informado.', 'RC-V exige ao menos um veículo como item.', 'Ampla e Restrita são exclusivas entre si.', 'Guerra só com modal aéreo ou aquaviário.', 'Na renovação, manter as coberturas da apólice anterior e destacar as que foram retiradas do produto.'),
+    )],
+
+    /* ================= Limites, franquias e POS ================= */
+    ['lim-lmg', 'LIM', 'LMG — limite máximo de garantia por veículo/embarque', 'CPAERI', 'RN', D(
+      P('Limite máximo que a seguradora responde **por evento** (um veículo ou um embarque).'),
+      F([
+        ['LMG por veículo', 'Valor', 'Sim', 'RCTR-C e RC-DC; acima de R$ 1,5 mi exige escolta (PGR)'],
+        ['LMG por tipo de mercadoria', 'Tabela', 'Não', 'Pode ser menor para mercadoria visada'],
+        ['LMG por depósito', 'Valor', 'Condicional', 'Quando houver cobertura em armazém'],
+      ]),
+      P('Averbação com valor acima do LMG: aceita até o LMG e gera alerta de embarque descoberto ao segurado.'),
+    )],
+    ['lim-is-emb', 'LIM', 'Importância segurada do embarque avulso', 'CPAEI', 'VX', D(
+      P('Na avulsa, a IS é o valor do embarque calculado em Mercadoria e embalagem. Limites:'),
+      UL('Mínimo de R$ 5.000,00.', 'Máximo sem consulta: R$ 3.000.000,00 (rodoviário) e R$ 10.000.000,00 (aquaviário/aéreo).', 'Acima, a proposta vai para a subscrição.'),
+    )],
+    ['lim-acum', 'LIM', 'Limite de acúmulo em armazém, porto ou aeroporto', 'CPA', 'NX', D(
+      P('Limite para a soma dos embarques parados no mesmo local ao mesmo tempo (acúmulo). Excesso deve ser comunicado e pode ter prêmio adicional.'),
+    )],
+    ['lim-pos', 'LIM', 'Franquia e POS por cobertura', 'CPAEI', 'RVNX', D(
+      P('Franquia em valor ou participação obrigatória do segurado (**POS**) em percentual do prejuízo, o que for maior.'),
+      T(['Cobertura', 'POS', 'Franquia mínima'], [
+        ['Básica ampla / RCTR-C', '—', 'R$ 1.000,00'],
+        ['Roubo / RC-DC', '10% do prejuízo', 'R$ 5.000,00'],
+        ['Avaria / quebra', '10% do prejuízo', 'R$ 2.000,00'],
+        ['Quebra de refrigeração', '20% do prejuízo', 'R$ 3.000,00'],
+      ]),
+      P('A franquia pode ser reduzida por alçada, com aumento de taxa.'),
+    )],
+    ['lim-alcada', 'LIM', 'Alçadas de aceitação por valor', 'CPO', 'RVNX', D(
+      T(['Faixa de IS / LMG', 'Quem aprova'], [
+        ['Até R$ 500 mil', 'Automático'],
+        ['R$ 500 mil a R$ 3 mi', 'Subscritor da sucursal'],
+        ['R$ 3 mi a R$ 10 mi', 'Gerente técnico de transportes'],
+        ['Acima de R$ 10 mi', 'Diretoria + resseguro facultativo'],
+      ]),
+    )],
+
+    /* ================= Gerenciamento de risco ================= */
+    ['pgr-plano', 'PGR', 'Plano de gerenciamento de risco (PGR)', 'CPAERI', 'RN', D(
+      P('Regras de gerenciamento de risco que o segurado se obriga a cumprir, por faixa de valor da carga por veículo:'),
+      T(['Valor por veículo', 'Exigência mínima'], [
+        ['Até R$ 100 mil', 'Consulta do motorista em gerenciadora'],
+        ['R$ 100 mil a R$ 500 mil', 'Consulta + rastreamento com monitoramento 24h'],
+        ['R$ 500 mil a R$ 1,5 mi', 'Rastreamento + isca eletrônica + rota pré-definida'],
+        ['Acima de R$ 1,5 mi', 'Tudo acima + escolta armada'],
+      ]),
+      P('O PGR é anexo da apólice e é impresso junto com ela. ==No RCTR-C e RC-DC, o PGR é condição da cobertura.=='),
+    )],
+    ['pgr-rastreio', 'PGR', 'Rastreamento e gerenciadora de risco', 'CPAE', 'RN', D(
+      F([
+        ['Gerenciadora', 'Lista', 'Sim', 'Empresas homologadas pela seguradora'],
+        ['Tecnologia', 'Lista', 'Sim', 'Satelital, GPRS, híbrido'],
+        ['Isca eletrônica', 'Sim / Não', 'Condicional', 'Exigida acima da faixa do PGR'],
+      ]),
+    )],
+    ['pgr-motorista', 'PGR', 'Consulta e cadastro de motoristas', 'PA', 'RN', D(
+      P('Motorista deve ter cadastro válido na gerenciadora (validade de 90 dias para agregados e terceiros; 12 meses para funcionários). A apólice registra a exigência; a seguradora pode consultar o histórico em sinistro.'),
+    )],
+    ['pgr-descumpr', 'PGR', 'Tratamento do descumprimento do PGR', 'AO', 'RN', D(
+      P('Descumprimento do PGR comprovado no sinistro pode levar à perda de direito à indenização ou à aplicação de POS agravada, conforme as condições gerais. O sistema de sinistros deve receber o PGR vigente na data do embarque.'),
+    )],
+
+    /* ================= Averbação ================= */
+    ['ave-elet', 'AVE', 'Averbação eletrônica de embarques', 'AEO', 'RNX', D(
+      P('Na apólice anual, cada embarque é informado à seguradora por **averbação**. Canais:'),
+      UL('Envio automático do XML de **CT-e/MDF-e** (RC) ou **NF-e** (embarcador) via webservice ou empresa de averbação.', 'Upload de arquivo em lote.', 'Digitação no portal (exceção).'),
+      P('Cada averbação gera um número de protocolo e é validada: vigência, LMG, mercadoria aceita, PGR por faixa de valor.'),
+    )],
+    ['ave-prazo', 'AVE', 'Prazo de averbação e embarques não averbados', 'AO', 'RNX', D(
+      P('A averbação deve ser feita **antes do início da viagem** (ou no máximo até o prazo previsto nas condições). Embarques não averbados não estão cobertos; averbação após o sinistro é recusada. O segurado recebe alerta diário de documentos emitidos sem averbação.'),
+    )],
+    ['ave-fatura', 'AVE', 'Faturamento mensal das averbações', 'AEO', 'RNX', D(
+      P('O prêmio da apólice anual é cobrado por **fatura mensal** com base nas averbações do mês (valor × taxa), respeitando o prêmio mínimo mensal. A fatura lista as averbações e pode ser contestada em até 10 dias.'),
+    )],
+    ['ave-ddr', 'AVE', 'Dispensa de direito de regresso (DDR)', 'PAE', 'N', D(
+      P('Registro de DDR concedida ao transportador, quando prevista em contrato e aceita pela seguradora. ==Validar com o jurídico o tratamento após a Lei 14.599/2023==, que mudou a contratação do seguro do transportador.'),
+    )],
+
+    /* ================= Prêmio, IOF e pagamento ================= */
+    ['pre-taxa', 'PRE', 'Cálculo do prêmio de transporte', 'CPAER', 'RVNX', D(
+      P('Prêmio líquido = **IS (ou valor averbado) × taxa** do item, com agravos e descontos:'),
+      UL('Taxa base por produto × modal × grupo de mercadoria.', 'Agravo por região/rota, mercadoria visada e idade do veículo.', 'Desconto por PGR reforçado e boa experiência (renovação).', 'Carregamento de comissão.'),
+      P('Exibir na cotação a memória de cálculo por item.'),
+    )],
+    ['pre-iof', 'PRE', 'IOF sobre o prêmio de transporte', 'CPAEIR', 'RVNX', D(
+      T(['Operação', 'Alíquota IOF'], [
+        ['Seguros de danos — transporte nacional e RC', '7,38%'],
+        ['Transporte internacional de mercadorias', '0% (alíquota zero)'],
+      ]),
+      P('O IOF incide sobre o prêmio líquido + adicional de fracionamento. Na fatura de averbação, o IOF é calculado por fatura.'),
+      REG('Decreto 6.306/2007 (Regulamento do IOF) — validar alíquotas vigentes com o fiscal.'),
+    )],
+    ['pre-min', 'PRE', 'Prêmio mínimo e custo de apólice', 'CPAE', 'RVNX', D(
+      P('Prêmio mínimo por apólice avulsa (R$ 150,00), por apólice anual (mensal mínimo de R$ 300,00) e por endosso com cobrança (R$ 50,00). Custo de emissão não cobrado (configurável).'),
+    )],
+    ['pre-pag', 'PRE', 'Forma e parcelamento do pagamento', 'PAER', 'RVNX', D(
+      F([
+        ['Forma', 'Lista', 'Sim', 'Boleto, débito em conta, cartão (avulsa), PIX'],
+        ['Parcelas', 'Numérico', 'Sim', 'Avulsa: à vista; RC anual: até 10x; anual com averbação: fatura mensal'],
+        ['Vencimento da 1ª parcela', 'Data', 'Sim', 'Até 30 dias da emissão'],
+        ['Juros de fracionamento', 'Calculado', '—', 'Tabela de fracionamento do produto'],
+      ]),
+    )],
+    ['pre-pix', 'PRE', 'Pagamento por PIX na apólice avulsa', 'PAI', 'V', D(
+      P('Na avulsa, gerar QR Code PIX com validade de 24 horas. A apólice só é emitida após a confirmação do pagamento — ou emitida com vigência condicionada, conforme a parametrização do produto.'),
+    )],
+    ['pre-inad', 'PRE', 'Inadimplência e cancelamento por falta de pagamento', 'AEO', 'RN', D(
+      P('Parcela vencida: aviso ao segurado e ao corretor no 1º e no 10º dia. Após o prazo das condições gerais, ajustar a vigência à tabela de prazo curto ou cancelar, com comunicação formal.'),
+    )],
+
+    /* ================= Cláusulas ================= */
+    ['cla-lista', 'CLA', 'Seleção de cláusulas da apólice', 'CPAERI', 'RVNX', D(
+      P('Cláusulas vinculadas ao produto: **obrigatórias** (entram sempre), **automáticas** (entram por regra — ex.: mercadoria refrigerada) e **opcionais** (marcadas pelo usuário).'),
+      UL('Cada cláusula tem código, título, texto e versão.', 'A apólice imprime a versão vigente na emissão.', 'Na renovação, indicar as cláusulas que mudaram de versão.'),
+    )],
+    ['cla-lucros', 'CLA', 'Cláusula de lucros esperados', 'CPA', 'VNX', D(
+      P('Permite incluir até 10% do valor da mercadoria na IS a título de lucros esperados. Só com a mercadoria nova e para embarcador/importador.'),
+    )],
+    ['cla-impostos', 'CLA', 'Cláusula de impostos suspensos e tributos', 'CPA', 'VNX', D(
+      P('Inclui na IS os impostos (ICMS, IPI, II) incidentes sobre a mercadoria e não recuperáveis em caso de sinistro.'),
+    )],
+    ['cla-usada', 'CLA', 'Cláusula de mercadoria usada e bens de mudança', 'CPA', 'VNX', D(
+      P('Restringe a cobertura (sem avaria particular, sem desgaste) e exige relação de bens. Entra automaticamente quando a mercadoria é usada.'),
+    )],
+    ['cla-granel', 'CLA', 'Cláusula de granéis e quebra natural', 'CPA', 'NX', D(
+      P('Para granéis sólidos e líquidos: estabelece a tolerância de quebra natural (ex.: 0,5% em grãos) que não é indenizável.'),
+    )],
+    ['cla-refrig', 'CLA', 'Cláusula de mercadoria refrigerada', 'CPA', 'RVNX', D(
+      P('Cobre deterioração por quebra do equipamento de refrigeração por mais de 24 horas consecutivas, desde que comprovada pelo termógrafo.'),
+    )],
+    ['cla-pgr', 'CLA', 'Cláusula de gerenciamento de risco', 'CPAE', 'RN', D(
+      P('Texto que vincula o PGR à apólice e descreve as consequências do descumprimento. Obrigatória no RCTR-C e no RC-DC.'),
+    )],
+    ['cla-benef', 'CLA', 'Cláusula de beneficiário', 'PAE', 'VNX', D(
+      P('Entra automaticamente quando o beneficiário é diferente do segurado (ver Dados do segurado).'),
+    )],
+
+    /* ================= Dados da renovação ================= */
+    ['ren-anterior', 'REN', 'Apólice anterior', 'CPR', 'RNX', D(
+      P('Identificação da apólice que está sendo renovada.'),
+      F([
+        ['Tipo de renovação', 'Lista', 'Sim', 'Renovação própria (mesma seguradora) ou de congênere'],
+        ['Nº da apólice anterior', 'Texto', 'Sim', 'Própria: pesquisar e carregar os dados; congênere: digitado'],
+        ['Seguradora anterior', 'Lista (código SUSEP)', 'Condicional', 'Obrigatória na renovação de congênere'],
+        ['Fim da vigência anterior', 'Data', 'Sim', 'O início da nova vigência deve ser o dia seguinte (sem lacuna)'],
+      ]),
+      P('Renovação com lacuna de cobertura (mais de 1 dia) é tratada como seguro novo: sem desconto de renovação e sujeita a nova análise.'),
+    )],
+    ['ren-item-ant', 'REN', 'Número do item na apólice anterior', 'CPR', 'RNX', D(
+      P('Para cada item da nova apólice, informar o **item correspondente na apólice anterior** (vínculo item a item).'),
+      F([
+        ['Item anterior', 'Numérico (3)', 'Condicional', 'Obrigatório para itens que já existiam; vazio = item novo'],
+        ['Situação', 'Calculado', '—', 'Renovado / novo / não renovado'],
+      ]),
+      UL('O vínculo leva o histórico de sinistros do item para o cálculo do desconto.', 'Itens da apólice anterior sem correspondência aparecem como "não renovados" para confirmação.', 'Na impressão, mostrar "Item 002 (antes item 005)".'),
+    )],
+    ['ren-sinistr', 'REN', 'Sinistralidade da vigência anterior', 'CR', 'RNX', D(
+      P('Mostrar prêmio pago, sinistros pagos e pendentes e a sinistralidade (sinistros ÷ prêmio) da vigência anterior por item e no total. Sinistralidade acima de 70% bloqueia a renovação automática e vai para a subscrição.'),
+    )],
+    ['ren-auto', 'REN', 'Renovação automática e aviso prévio', 'RO', 'RNX', D(
+      P('Gerar a proposta de renovação **60 dias** antes do fim da vigência para apólices elegíveis (sem sinistralidade alta, sem pendência financeira). Avisar segurado e corretor com 60 e 30 dias de antecedência.'),
+    )],
+    ['ren-cond', 'REN', 'Mudanças de condições na renovação', 'CPR', 'RNX', D(
+      P('Comparativo "vigência anterior × nova" com: coberturas, LMG, franquias, taxa, cláusulas e PGR. Destacar o que mudou e exigir ciência do corretor quando houver redução de cobertura.'),
+    )],
+    ['ren-congenere', 'REN', 'Documentos da renovação de congênere', 'PR', 'RNX', D(
+      P('Na renovação de outra seguradora, anexar a cópia da apólice anterior e a declaração de sinistralidade (loss record) dos últimos 3 anos.'),
+    )],
+
+    /* ================= Dados do endosso ================= */
+    ['end-tipos', 'END', 'Tipos de endosso de transporte', 'E', 'RVNX', D(
+      T(['Tipo', 'Prêmio', 'Observação'], [
+        ['Alteração cadastral', 'Sem prêmio', 'Endereço, razão social, contatos'],
+        ['Inclusão de item', 'Cobrança', 'Pro rata da vigência restante'],
+        ['Exclusão de item', 'Restituição', 'Pro rata ou prazo curto'],
+        ['Alteração de LMG / IS', 'Cobrança ou restituição', 'Recalcula o item'],
+        ['Inclusão/exclusão de cobertura ou cláusula', 'Conforme o caso', '—'],
+        ['Alteração de PGR', 'Sem prêmio ou com desconto', 'Exige aprovação da subscrição'],
+        ['Transferência de corretagem', 'Sem prêmio', 'Ver Dados do corretor'],
+        ['Cancelamento', 'Restituição', 'Ver regra de cancelamento'],
+      ]),
+    )],
+    ['end-calc', 'END', 'Cálculo do prêmio do endosso', 'E', 'RVNX', D(
+      P('Prêmio do endosso = diferença entre o prêmio anual novo e o anterior × (dias restantes ÷ dias da vigência). IOF sobre a diferença. Restituições abaixo de R$ 10,00 não são pagas.'),
+    )],
+    ['end-vig', 'END', 'Data de início do endosso', 'E', 'RVNX', D(
+      P('O endosso vale a partir da data informada, que não pode ser anterior à data do pedido (exceto alteração cadastral) nem posterior ao fim da vigência. Endosso retroativo com sinistro no período é bloqueado.'),
+    )],
+    ['end-cancel', 'END', 'Endosso de cancelamento', 'EO', 'RVNX', D(
+      P('Cancelamento a pedido do segurado ou da seguradora:'),
+      UL('A pedido do segurado: restituição pela **tabela de prazo curto**.', 'Pela seguradora: restituição **pro rata** e comunicação prévia.', 'Apólice com averbação: cancelamento só após faturar as averbações até a data.', 'Seguros obrigatórios do transportador: alerta de que o cancelamento deixa o RNTRC sem o seguro exigido.'),
+    )],
+    ['end-avulsa', 'END', 'Endosso na apólice avulsa', 'E', 'VX', D(
+      P('Na avulsa, endossos permitidos apenas **antes do início da viagem**, exceto prorrogação de prazo de viagem e correção de dados do documento fiscal. Após a viagem, só endosso de correção cadastral.'),
+    )],
+    ['end-item', 'END', 'Endosso de itens: inclusão, exclusão e alteração', 'E', 'RN', D(
+      P('Tela do endosso mostra os itens da apólice com a situação (vigente, excluído). Item incluído por endosso recebe o próximo número livre; item alterado mantém o número e registra a versão anterior para consulta.'),
+    )],
+
+    /* ================= Impressão e documentos ================= */
+    ['imp-apolice', 'IMP', 'Impressão da apólice de transporte', 'AI', 'RVNX', D(
+      P('Documento PDF com:'),
+      OL('Cabeçalho com logo, produto, ramo SUSEP, nº da apólice e da proposta.', 'Dados do segurado, corretor e vigência.', 'Itens com coberturas, IS/LMG, franquias e prêmio.', 'Cláusulas e PGR (anexos).', 'Demonstrativo de prêmio e IOF.', 'Ouvidoria, SAC e site da SUSEP para consulta.', 'QR Code para autenticação do documento.'),
+    )],
+    ['imp-cert', 'IMP', 'Certificado de seguro do embarque', 'AI', 'VX', D(
+      P('Na avulsa e no internacional, emitir o **certificado de seguro** do embarque (exigido por bancos e compradores), bilíngue (português/inglês) quando internacional, com número do certificado, viagem, mercadoria, IS e coberturas.'),
+    )],
+    ['imp-proposta', 'IMP', 'Impressão da proposta', 'PI', 'RVNX', D(
+      P('PDF da proposta com todos os dados informados, declaração do proponente, campo de assinatura (ou registro da assinatura eletrônica) e protocolo com data/hora de recebimento.'),
+    )],
+    ['imp-endosso', 'IMP', 'Impressão do endosso', 'EI', 'RVNX', D(
+      P('PDF do endosso com o tipo, o que mudou (antes × depois), a data de início e o demonstrativo de prêmio ou restituição.'),
+    )],
+    ['imp-boleto', 'IMP', 'Boletos, faturas e QR Code PIX', 'AEI', 'RVNX', D(
+      P('Boletos das parcelas e fatura mensal de averbações. Linha digitável e QR Code PIX no mesmo documento.'),
+    )],
+    ['imp-cg', 'IMP', 'Condições gerais e especiais anexas', 'AI', 'RVNX', D(
+      P('Anexar as condições gerais, especiais e particulares da versão vigente, com o número do processo SUSEP do produto no rodapé de cada página.'),
+    )],
+    ['imp-envio', 'IMP', 'Envio dos documentos por e-mail e portal', 'AEIO', 'RVNX', D(
+      P('Após a emissão, enviar apólice, boletos e certificados ao segurado e ao corretor por e-mail e disponibilizar no portal. Registrar o envio (data/hora, destinatário, status de entrega).'),
+    )],
+    ['imp-averb', 'IMP', 'Extrato de averbações', 'IO', 'RNX', D(
+      P('Relatório por período com todas as averbações: documento, data, origem/destino, valor, prêmio e situação. Exportável em PDF e planilha.'),
+    )],
+
+    /* ================= Regulatório e controles ================= */
+    ['reg-sro', 'REG', 'Registro das operações no SRO', 'AEO', 'RVNX', D(
+      P('Registrar as apólices, endossos e averbações no **Sistema de Registro de Operações (SRO)**, nos prazos definidos pela SUSEP, por meio da registradora contratada. Tratar retornos de erro e reenvio.'),
+      REG('Res. CNSP 383/2020 e normas SUSEP do SRO.'),
+    )],
+    ['reg-pld', 'REG', 'Prevenção à lavagem de dinheiro (PLD/FT)', 'PAEO', 'RVNX', D(
+      P('Regras de monitoramento: pagamento por terceiros, IS incompatível com o porte do segurado, PEP e beneficiário final. Ocorrências suspeitas vão para a área de compliance, que comunica ao COAF quando aplicável.'),
+      REG('Circular SUSEP 612/2020.'),
+    )],
+    ['reg-sancoes', 'REG', 'Listas de sanções e países embargados', 'CPAEO', 'X', D(
+      P('No internacional, verificar segurado, beneficiário, transportador, navio e países de origem/destino/trânsito nas listas de sanções (ONU, OFAC, UE). Resultado positivo bloqueia a cotação.'),
+    )],
+    ['reg-lgpd', 'REG', 'Proteção de dados pessoais (LGPD)', 'CPAO', 'RVNX', D(
+      P('Coletar só os dados necessários, informar a finalidade e a base legal, registrar consentimentos de comunicação e permitir atender pedidos do titular (acesso, correção, eliminação quando cabível). Mascarar CPF em telas de consulta.'),
+    )],
+    ['reg-ouvid', 'REG', 'SAC, ouvidoria e informações ao consumidor', 'AIO', 'RVNX', D(
+      P('Os documentos devem trazer os canais de SAC, ouvidoria e o link de consulta de produtos e corretores na SUSEP.'),
+    )],
+    ['reg-audit', 'REG', 'Trilha de auditoria da emissão', 'O', 'RVNX', D(
+      P('Registrar quem, quando e o quê em cada cotação, proposta, emissão, endosso e averbação, com guarda mínima de 5 anos após o fim da vigência.'),
+    )],
+    ['reg-antt', 'REG', 'Comunicação à ANTT e consulta de seguro do RNTRC', 'AEO', 'R', D(
+      P('Disponibilizar as informações exigidas para comprovação dos seguros obrigatórios vinculados ao RNTRC (apólice, vigência, coberturas). Cancelamentos devem ser comunicados conforme a regulamentação.'),
+      REG('Lei 14.599/2023 e regulamentação da ANTT.'),
+    )],
+  ];
+
+  /* ----- Projetos ----- */
+  const PROJETOS = [
+    {
+      name: 'Produtos de RC de Transporte',
+      description: 'Novo fluxo de cotação, emissão, endosso e renovação dos seguros obrigatórios e facultativos do transportador (RCTR-C, RC-DC, RC-V, RCTA-C e RCTR-VI), adequado à Lei 14.599/2023.',
+      ramos: ['R'],
+      skip: ['seg-pep', 'ite-import', 'reg-antt', 'ren-congenere'],
+      partial: { 'pgr-motorista': ['proposta'], 'imp-envio': ['apolice', 'impressao'], 'cor-cocor': ['proposta', 'apolice'], 'ren-auto': ['renovacao'] },
+      produtos: {
+        all: [['953', 'RCTR-C Rodoviário de Carga'], ['954', 'RC-DC Desaparecimento de Carga'], ['955', 'RC-V Veículo'], ['956', 'RCTA-C Aéreo de Carga'], ['957', 'RCTR-VI Carta Azul']],
+        only: { PGR: ['953', '954'], ITE: ['953', '954', '955'], AVE: ['953', '954', '956'], MER: ['953', '954', '956', '957'], VIA: ['953', '954', '957'], LIM: ['953', '954', '956', '957'], CLA: ['953', '954', '957'] },
+      },
+    },
+    {
+      name: 'Cotador de Apólice Avulsa — Transporte Nacional',
+      description: 'Cotador rápido para o embarcador contratar o seguro de um único embarque (apólice avulsa), com emissão e certificado na hora e pagamento por PIX.',
+      ramos: ['V'],
+      drop: ['renovacao'],
+      skip: ['seg-pep', 'cor-cocor', 'via-transb', 'reg-ouvid'],
+      partial: { 'imp-cert': ['apolice'], 'cob-adic-carga': ['cotacao', 'proposta'], 'pre-pag': ['proposta'] },
+      produtos: {
+        all: [['961', 'Avulso Rodoviário'], ['962', 'Avulso Aéreo'], ['963', 'Avulso Cabotagem']],
+        only: { CLA: ['961', '963'], MER: ['961', '962', '963'], PRE: ['961', '962', '963'] },
+      },
+    },
+    {
+      name: 'Transporte Internacional — Importação e Exportação',
+      description: 'Cotação e emissão de apólices avulsas e abertas de transporte internacional (marítimo, aéreo e rodoviário), com Incoterms, moeda estrangeira e certificado bilíngue.',
+      ramos: ['X'],
+      skip: ['ren-congenere', 'lim-acum', 'reg-lgpd', 'ave-fatura'],
+      partial: { 'reg-sancoes': ['cotacao', 'proposta'], 'cla-granel': ['cotacao'], 'ren-cond': ['renovacao'] },
+      produtos: {
+        all: [['971', 'Importação Avulsa'], ['972', 'Exportação Avulsa'], ['973', 'Embarque Aéreo Internacional'], ['974', 'Importação Apólice Aberta']],
+        only: { AVE: ['974'], REN: ['974'], VIA: ['971', '972', '973', '974'], MER: ['971', '972', '974'] },
+      },
+    },
+    {
+      name: 'Transporte Nacional Anual — Averbação',
+      description: 'Apólice anual do embarcador com averbação eletrônica de NF-e, faturamento mensal e PGR. Projeto em fase inicial: ainda faltam vários blocos.',
+      ramos: ['N'],
+      skip: ['ave-ddr', 'cla-granel', 'cla-lucros', 'cla-impostos', 'imp-averb', 'pgr-descumpr', 'ren-congenere', 'ren-sinistr', 'end-item', 'reg-pld', 'cob-adic-carga', 'mer-refrig', 'lim-acum', 'via-transb'],
+      partial: { 'ave-elet': ['apolice'], 'pre-taxa': ['cotacao', 'proposta'], 'ite-multi': ['cotacao', 'proposta', 'apolice'], 'ren-auto': ['renovacao'] },
+      produtos: {
+        all: [['964', 'Nacional Anual Embarcador'], ['965', 'Nacional Anual Vendas CIF']],
+        only: { AVE: ['964', '965'], PGR: ['964'] },
+      },
+    },
+  ];
+
+  /** Cria (ou reaproveita) tudo. Retorna { created, existing, reqs } para a mensagem ao usuário. */
+  function run() {
+    const st = Store.state, key = s => UI.normalizeText(s);
+    const R = {}, B = {};
+    Object.entries(RAMOS).forEach(([k, n]) => { R[k] = (st.ramos.find(x => key(x.name) === key(n)) || Store.createRamo(n)).id; });
+    Object.entries(BLOCOS).forEach(([k, n]) => { B[k] = (st.blocos.find(x => key(x.name) === key(n)) || Store.createBloco(n)).id; });
+    const REQ = {};
+    let newReqs = 0;
+    REQS.forEach(([k, bl, name, secs, ramos, desc]) => {
+      const sections = [...secs].map(c => SEC[c]);
+      const bloco = B[bl];
+      const c = Store.findNameConflict(name, sections, null, bloco);
+      if (c) { REQ[k] = c.req; return; }
+      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco });
+      newReqs++;
+    });
+    const created = [], existing = [];
+    PROJETOS.forEach(def => {
+      if (st.projects.some(p => key(p.name) === key(def.name))) { existing.push(def.name); return; }
+      const p = Store.createProject({ name: def.name, description: def.description, ramos: def.ramos.map(c => R[c]) });
+      const ramoIds = def.ramos.map(c => R[c]);
+      REQS.forEach(([k]) => {
+        const r = REQ[k];
+        if (!r || (def.skip || []).includes(k)) return;
+        if (r.ramos.length && !r.ramos.some(id => ramoIds.includes(id))) return; // fora do escopo do projeto
+        let secs = def.partial && def.partial[k] ? def.partial[k] : r.sections;
+        secs = secs.filter(s => r.sections.includes(s) && !(def.drop || []).includes(s));
+        if (secs.length) Store.setAllocation(p.id, r.id, secs, { silent: true });
+      });
+      // Produtos afetados por bloco (só nos blocos que o projeto usa)
+      const used = new Set(p.allocations.map(a => Store.getReq(a.reqId)?.bloco).filter(Boolean));
+      const all = def.produtos.all.map(([code, name]) => ({ code, name }));
+      Object.entries(B).forEach(([bk, id]) => {
+        if (!used.has(id)) return;
+        const only = def.produtos.only && def.produtos.only[bk];
+        Store.setBlocoProdutos(p.id, id, only ? all.filter(x => only.includes(x.code)) : all);
+      });
+      created.push(p);
+    });
+    return { created, existing, newReqs };
+  }
+
+  window.SeedTransporte = { run, PROJECT_NAMES: PROJETOS.map(p => p.name) };
+})();
+
+</script>
+  <script>
+/* ==========================================================================
    App — roteamento e telas
    Telas: Projetos (#/) · Projeto (#/projeto/:id) · Biblioteca (#/requisitos)
           Requisito (#/requisito/:id | novo) · Comparar (#/comparar)
@@ -3577,6 +4465,7 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
     const y = window.scrollY;
     current = view;
     content.innerHTML = `<div class="rise">${view.html}</div>`;
+    paintBack(view);
     crumbsEl.innerHTML = (view.crumbs || []).map((c, i, a) =>
       i === a.length - 1 ? `<span class="current">${esc(c.label)}</span>` : `<a href="${c.href}">${esc(c.label)}</a>${icon('chevronRight')}`).join('');
     document.title = (view.title ? view.title + ' · ' : '') + 'Gap Analysis';
@@ -3588,6 +4477,36 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
     $('.ds-shell').classList.remove('nav-open');
   }
   const rerender = () => render({ keepScroll: true });
+
+  /* ----- Voltar: volta para a tela de onde veio; se abriu direto pelo endereço, sobe um nível no caminho -----
+     Cada entrada do histórico do navegador ganha um número (gaIdx): > 0 = há uma tela do app para onde voltar. */
+  const backBtn = $('#back-btn');
+  let backTarget = null, navIdx = 0;
+  const nativeReplace = history.replaceState.bind(history);
+  // As telas que reescrevem o endereço (filtros) mantêm o número da entrada
+  history.replaceState = (state, title, url) => nativeReplace(state || { gaIdx: navIdx }, title, url);
+  try { const st0 = history.state; if (st0 && typeof st0.gaIdx === 'number') navIdx = st0.gaIdx; else nativeReplace({ gaIdx: 0 }, ''); } catch (e) { /* sem histórico */ }
+  let upNav = false;
+  function trackNav() {
+    if (upNav) { upNav = false; nativeReplace({ gaIdx: navIdx }, ''); return; } // subiu um nível: substitui a entrada
+    const st = history.state;
+    if (st && typeof st.gaIdx === 'number') navIdx = st.gaIdx; // voltou/avançou para uma entrada conhecida
+    else { navIdx += 1; nativeReplace({ gaIdx: navIdx }, ''); }
+  }
+  function paintBack(view) {
+    const parent = (view.crumbs || []).filter(c => c.href).pop();
+    const canBack = navIdx > 0;
+    backTarget = canBack ? 'history' : parent ? parent.href : null;
+    backBtn.classList.toggle('hidden', !backTarget);
+    const label = canBack ? 'Voltar à tela anterior' : `Voltar para ${parent ? parent.label : ''}`;
+    backBtn.title = label + ' (Alt + ←)';
+    backBtn.setAttribute('aria-label', label);
+  }
+  function goBack() {
+    if (backTarget === 'history') history.back();
+    else if (backTarget) { upNav = true; location.replace(location.href.split('#')[0] + backTarget); }
+  }
+  backBtn.addEventListener('click', goBack);
   // Entrada em cascata dos cartões (como o resumo do Roadmap)
   const stagger = root => $$('.stagger', root).forEach(g => Array.from(g.children).forEach((el, i) => el.style.setProperty('--k', Math.min(i, 12))));
 
@@ -3601,6 +4520,7 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
       location.hash = target;
       return;
     }
+    trackNav();
     render();
   });
   window.addEventListener('beforeunload', e => { if (current && current.isDirty && current.isDirty()) { e.preventDefault(); e.returnValue = ''; } });
@@ -3754,6 +4674,161 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
     });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Produtos afetados por bloco (vale só dentro do projeto)             */
+  /* ------------------------------------------------------------------ */
+  const prodLabel = x => [x.code, x.name].filter(Boolean).join(' – ');
+  /** "953 - RCTR-C", "953 – RCTR-C", "953: RCTR-C" ou "953 RCTR-C" → { code, name } */
+  function parseProduto(txt) {
+    const s = String(txt || '').trim().replace(/\s+/g, ' ');
+    if (!s) return null;
+    let m = s.match(/^(\S+?)\s*[-–—:|]\s+(.+)$/) || s.match(/^(\S+?)\s+[-–—:|]\s*(.+)$/) || s.match(/^(\d[\w./]*)\s*[-–—:|]\s*(.+)$/);
+    if (!m && /\d/.test(s.split(' ')[0]) && s.includes(' ')) m = s.match(/^(\S+)\s+(.+)$/);
+    return m ? { code: m[1].trim(), name: m[2].trim() } : { code: '', name: s };
+  }
+  /** Etiquetas compactas (só o código; o nome vai no title). */
+  function prodTags(list, max = 4) {
+    if (!list.length) return '';
+    const shown = list.slice(0, max).map(x => `<span class="prod-tag" title="${esc(prodLabel(x))}">${esc(x.code || x.name)}</span>`).join('');
+    return shown + (list.length > max ? `<span class="prod-tag more" title="${esc(list.slice(max).map(prodLabel).join('\n'))}">+${list.length - max}</span>` : '');
+  }
+  /** Botão que abre o editor de produtos do bloco (lista, cabeçalho de grupo e mapa de blocos). */
+  function prodButton(p, blocoKey, { compact = false } = {}) {
+    const list = Store.produtosOf(p, blocoKey);
+    const name = blocoName(blocoKey === '__sem' ? null : blocoKey);
+    return `<button type="button" class="prod-btn ${list.length ? '' : 'empty'} ${compact ? 'compact' : ''}" data-prod="${blocoKey || '__sem'}"
+        title="${list.length ? `Produtos afetados em ${esc(name)}:\n${esc(list.map(prodLabel).join('\n'))}\n\nClique para alterar` : `Informar os produtos afetados em ${esc(name)}`}"
+        aria-label="Produtos afetados em ${esc(name)}${list.length ? ': ' + esc(list.map(prodLabel).join(', ')) : ' (nenhum)'}">
+      ${icon('tag')}${list.length ? prodTags(list, compact ? 3 : 4) : '<span>Produtos</span>'}</button>`;
+  }
+
+  function produtosModal(p, blocoKey, after) {
+    const key = blocoKey || '__sem';
+    const bName = blocoName(key === '__sem' ? null : key);
+    let list = Store.produtosOf(p, key).map(x => Object.assign({}, x));
+    const ownKey = x => UI.normalizeText(x.code || x.name);
+    UI.modal({
+      title: `Produtos afetados — ${bName}`,
+      subtitle: `Vale só para o projeto <b>${esc(p.name)}</b>: não altera o bloco nem os requisitos da biblioteca.`,
+      iconHtml: `<span class="modal-ic" style="--c:${blocoColor(key === '__sem' ? null : key)}">${icon('tag')}</span>`,
+      body: `<div class="prod-edit">
+          <div class="prod-list" id="pd-list"></div>
+          <div class="field mb-0"><label class="label" for="pd-new">Adicionar produto</label>
+            <div class="prod-add">
+              <input class="input prod-code" id="pd-code" maxlength="20" placeholder="Código" aria-label="Código do produto" autofocus>
+              <input class="input grow" id="pd-name" maxlength="120" placeholder="Nome do produto" aria-label="Nome do produto">
+              <button type="button" class="btn" id="pd-add">${icon('plus')}Adicionar</button>
+            </div>
+            <p class="hint">Dica: digite tudo no código, como <b>953 - RCTR-C</b>, e tecle Enter — o sistema separa o código do nome.</p>
+            <div class="field-error hidden" id="pd-err"></div></div>
+          <div id="pd-quick"></div>
+        </div>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-save>${icon('save')}Salvar produtos</button>`,
+      onMount(m) {
+        const code = $('#pd-code', m.el), name = $('#pd-name', m.el), err = $('#pd-err', m.el);
+        const paint = () => {
+          $('#pd-list', m.el).innerHTML = list.length ? list.map((x, i) => `<div class="prod-row">
+              <input class="input prod-code" data-i="${i}" data-k="code" maxlength="20" value="${esc(x.code)}" aria-label="Código do produto ${i + 1}">
+              <input class="input grow" data-i="${i}" data-k="name" maxlength="120" value="${esc(x.name)}" aria-label="Nome do produto ${i + 1}">
+              <button type="button" class="btn btn-ghost btn-icon btn-sm" data-rm="${i}" aria-label="Remover ${esc(prodLabel(x))}" title="Remover">${icon('trash')}</button></div>`).join('')
+            : `<p class="subtle small prod-none">${icon('info')} Nenhum produto informado para este bloco.</p>`;
+          // Atalho: produtos já usados em outros blocos do projeto
+          const have = new Set(list.map(ownKey));
+          const others = Store.projectProdutos(p).filter(x => !have.has(ownKey(x)));
+          $('#pd-quick', m.el).innerHTML = others.length ? `<div class="prod-quick"><span class="label">Usados em outros blocos deste projeto</span>
+              <div class="row row-wrap gap-2">${others.map((x, i) => `<button type="button" class="chip" data-pick="${i}">${icon('plus')}${esc(prodLabel(x))}</button>`).join('')}
+              ${others.length > 1 ? `<button type="button" class="chip chip-new" data-pick-all>${icon('check')}Usar todos</button>` : ''}</div></div>` : '';
+          $$('[data-pick]', m.el).forEach(b => b.addEventListener('click', () => { const x = others[+b.dataset.pick]; list.push({ code: x.code, name: x.name }); paint(); }));
+          const pa = $('[data-pick-all]', m.el); if (pa) pa.addEventListener('click', () => { others.forEach(x => list.push({ code: x.code, name: x.name })); paint(); });
+        };
+        const showErr = msg => { err.textContent = msg; err.classList.remove('hidden'); };
+        const add = () => {
+          let c = code.value.trim(), n = name.value.trim();
+          if (c && !n) { const pr = parseProduto(c); if (pr.code) { c = pr.code; n = pr.name; } }
+          if (!c && n) { const pr = parseProduto(n); if (pr.code) { c = pr.code; n = pr.name; } }
+          if (!c) { showErr('Informe o código do produto (ex.: 953).'); code.focus(); return; }
+          if (!n) { showErr('Informe o nome do produto.'); name.focus(); return; }
+          if (list.some(x => ownKey(x) === UI.normalizeText(c))) { showErr(`O produto ${c} já está na lista.`); code.focus(); return; }
+          list.push({ code: c.slice(0, 20), name: n.slice(0, 120) });
+          code.value = ''; name.value = ''; err.classList.add('hidden'); paint(); code.focus();
+        };
+        [code, name].forEach(inp => {
+          inp.addEventListener('input', () => err.classList.add('hidden'));
+          inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+        });
+        $('#pd-add', m.el).addEventListener('click', add);
+        $('#pd-list', m.el).addEventListener('input', e => { const t = e.target; if (t.dataset.k) list[+t.dataset.i][t.dataset.k] = t.value; });
+        $('#pd-list', m.el).addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { list.splice(+b.dataset.rm, 1); paint(); } });
+        $('[data-save]', m.el).addEventListener('click', () => {
+          // Algo digitado e não adicionado entra também (com as mesmas validações)
+          if (code.value.trim() || name.value.trim()) { const before = list.length; add(); if (list.length === before) return; }
+          const bad = list.find(x => !String(x.code).trim() || !String(x.name).trim());
+          if (bad) { showErr('Todo produto precisa de código e nome.'); return; }
+          Store.setBlocoProdutos(p.id, key, list);
+          m.close();
+          UI.toast(list.length ? `${UI.plural(list.length, 'produto', 'produtos')} em ${bName}` : `Produtos removidos de ${bName}`);
+          after ? after() : rerender();
+        });
+        paint();
+      },
+    });
+  }
+
+  /** Visão geral: produtos × blocos do projeto, marcando onde cada produto é afetado. */
+  function produtosGridModal(p, after) {
+    const blocos = Store.blockMatrix(p).rows.map(r => (r.bloco ? r.bloco.id : '__sem'));
+    Object.keys(p.produtos || {}).forEach(k => { if (!blocos.includes(k)) blocos.push(k); });
+    let prods = Store.projectProdutos(p).map(x => ({ code: x.code, name: x.name, on: new Set(x.blocos.map(b => b || '__sem')) }));
+    UI.modal({
+      title: 'Produtos afetados por bloco',
+      subtitle: `Marque em quais blocos do projeto <b>${esc(p.name)}</b> cada produto é afetado.`,
+      iconHtml: `<span class="modal-ic">${icon('tag')}</span>`,
+      size: 'modal-lg',
+      body: `<div class="table-wrap prod-grid-wrap"><table class="table prod-grid" id="pg-t"></table></div>
+        <div class="field mb-0 mt-3"><label class="label" for="pg-code">Novo produto</label>
+          <div class="prod-add">
+            <input class="input prod-code" id="pg-code" maxlength="20" placeholder="Código" aria-label="Código do produto">
+            <input class="input grow" id="pg-name" maxlength="120" placeholder="Nome do produto" aria-label="Nome do produto">
+            <button type="button" class="btn" id="pg-add">${icon('plus')}Adicionar em todos os blocos</button>
+          </div><div class="field-error hidden" id="pg-err"></div></div>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-save>${icon('save')}Salvar</button>`,
+      onMount(m) {
+        const err = $('#pg-err', m.el), code = $('#pg-code', m.el), name = $('#pg-name', m.el);
+        const paint = () => {
+          $('#pg-t', m.el).innerHTML = !prods.length ? `<tbody><tr><td class="subtle small">${icon('info')} Nenhum produto ainda. Adicione abaixo — ele entra em todos os blocos, e você desmarca onde não se aplica.</td></tr></tbody>`
+            : `<thead><tr><th>Produto</th>${blocos.map(k => `<th class="pg-b" style="--c:${blocoColor(k === '__sem' ? null : k)}"><span>${esc(blocoName(k === '__sem' ? null : k))}</span></th>`).join('')}<th></th></tr></thead>
+            <tbody>${prods.map((x, i) => `<tr><th class="pg-p"><b>${esc(x.code)}</b> <span>${esc(x.name)}</span></th>
+              ${blocos.map(k => `<td class="pg-c"><input type="checkbox" class="cb" data-pi="${i}" data-pk="${k}" ${x.on.has(k) ? 'checked' : ''} aria-label="${esc(prodLabel(x))} em ${esc(blocoName(k === '__sem' ? null : k))}"></td>`).join('')}
+              <td><button type="button" class="btn btn-ghost btn-icon btn-sm" data-prm="${i}" aria-label="Remover ${esc(prodLabel(x))} do projeto" title="Remover do projeto">${icon('trash')}</button></td></tr>`).join('')}</tbody>`;
+        };
+        $('#pg-t', m.el).addEventListener('change', e => { const t = e.target; if (t.dataset.pk) { const s = prods[+t.dataset.pi].on; t.checked ? s.add(t.dataset.pk) : s.delete(t.dataset.pk); } });
+        $('#pg-t', m.el).addEventListener('click', e => { const b = e.target.closest('[data-prm]'); if (b) { prods.splice(+b.dataset.prm, 1); paint(); } });
+        const add = () => {
+          let c = code.value.trim(), n = name.value.trim();
+          if (c && !n) { const pr = parseProduto(c); if (pr.code) { c = pr.code; n = pr.name; } }
+          if (!c || !n) { err.textContent = !c ? 'Informe o código do produto (ex.: 953).' : 'Informe o nome do produto.'; err.classList.remove('hidden'); (!c ? code : name).focus(); return; }
+          if (prods.some(x => UI.normalizeText(x.code) === UI.normalizeText(c))) { err.textContent = `O produto ${c} já está no projeto.`; err.classList.remove('hidden'); return; }
+          prods.push({ code: c, name: n, on: new Set(blocos) }); code.value = name.value = ''; err.classList.add('hidden'); paint(); code.focus();
+        };
+        [code, name].forEach(inp => { inp.addEventListener('input', () => err.classList.add('hidden')); inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }); });
+        $('#pg-add', m.el).addEventListener('click', add);
+        $('[data-save]', m.el).addEventListener('click', () => {
+          if (code.value.trim()) { const n0 = prods.length; add(); if (prods.length === n0) return; }
+          blocos.forEach(k => {
+            // Mantém a ordem que o bloco já tinha; novos entram no fim
+            const cur = Store.produtosOf(p, k), wanted = prods.filter(x => x.on.has(k));
+            const key = x => UI.normalizeText(x.code || x.name);
+            const order = cur.map(key);
+            const next = wanted.slice().sort((a, b) => { const ia = order.indexOf(key(a)), ib = order.indexOf(key(b)); return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib); }).map(x => ({ code: x.code, name: x.name }));
+            if (JSON.stringify(next) !== JSON.stringify(cur.map(x => ({ code: x.code, name: x.name })))) Store.setBlocoProdutos(p.id, k, next);
+          });
+          m.close(); UI.toast('Produtos atualizados'); after ? after() : rerender();
+        });
+        paint();
+      },
+    });
+  }
+
   async function deleteProjectFlow(p, after) {
     const ok = await UI.confirm({
       title: `Excluir “${p.name}”?`,
@@ -3780,14 +4855,14 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
   }
 
   function exportProjectCsv(p) {
-    const rows = [['Código', 'Requisito', 'Bloco', 'Ramo', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
+    const rows = [['Código', 'Requisito', 'Bloco', 'Produtos afetados (bloco)', 'Ramo', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
     const inScope = new Set(Store.scopeOf(p).map(r => r.id));
     Store.state.requirements.slice().sort(Store.byBloco).forEach(r => {
       const a = Store.allocOf(p, r.id);
       if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, blocoName(r.bloco), ramoNames(r.ramos) || 'Todos (geral)', secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -4001,6 +5076,31 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
   /* ------------------------------------------------------------------ */
   /* Tela: Projetos                                                      */
   /* ------------------------------------------------------------------ */
+  /* ----- Exemplo grande de Transporte (para apresentação) ----- */
+  const transporteFaltando = () => !SeedTransporte.PROJECT_NAMES.every(n => Store.state.projects.some(p => UI.normalizeText(p.name) === UI.normalizeText(n)));
+  async function loadTransporte({ fresh = false } = {}) {
+    if (fresh) {
+      const ok = await UI.confirm({
+        title: 'Começar do zero com o exemplo de Transporte?',
+        message: `Todos os projetos, requisitos, blocos e ramos ${Team.connected ? '<b>do arquivo da equipe</b> ' : ''}serão apagados e trocados pelo exemplo. Exporte um backup antes se quiser guardar o que existe hoje.`,
+        confirmText: 'Apagar e carregar o exemplo', danger: true,
+      });
+      if (!ok) return;
+      Store.resetAll();
+    } else if (Team.connected) {
+      const ok = await UI.confirm({
+        title: 'Carregar o exemplo no arquivo da equipe?',
+        message: 'Você está conectado ao arquivo da equipe: os 4 projetos de exemplo, com seus requisitos, blocos e ramos, vão aparecer para todos. Nada do que já existe é apagado.',
+        confirmText: 'Carregar para a equipe',
+      });
+      if (!ok) return;
+    }
+    const res = SeedTransporte.run();
+    if (!res.created.length) { UI.toast('O exemplo de Transporte já está carregado'); go('#/'); rerender(); return; }
+    UI.toast(`${UI.plural(res.created.length, 'projeto', 'projetos')} de Transporte criado${res.created.length === 1 ? '' : 's'} · ${UI.plural(res.newReqs, 'requisito novo', 'requisitos novos')}`);
+    if (location.hash === '#/' || location.hash === '') rerender(); else go('#/');
+  }
+
   function ProjectsView() {
     const st = vs.projects;
     const { projects, requirements } = Store.state;
@@ -4017,7 +5117,10 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
     const html = `
       <div class="ds-page-head">
         <div><h1>Projetos</h1><p>Suas especificações e quanto cada uma cobre da biblioteca de requisitos.</p></div>
-        <button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>
+        <div class="row gap-2">
+          ${transporteFaltando() ? `<button class="btn" data-act="seed-tr" title="Cria 4 projetos completos de seguro de transporte (RC do transportador, avulsa, anual e internacional) para demonstração">${icon('sparkles')}Exemplo de Transporte</button>` : ''}
+          <button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>
+        </div>
       </div>
       <div class="stats-grid stagger">
         ${stat('folder', projects.length, UI.plural(projects.length, 'projeto', 'projetos').replace(/^\d+ /, ''), '#/')}
@@ -4041,7 +5144,7 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
           iconName: 'folder', title: 'Crie seu primeiro projeto',
           text: 'Um projeto representa uma especificação. Você aloca nele os requisitos da biblioteca e acompanha o que está faltando.',
           actions: `<button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>` +
-            (!requirements.length ? `<button class="btn" data-act="seed">${icon('sparkles')}Carregar dados de exemplo</button>` : ''),
+            (!requirements.length ? `<button class="btn" data-act="seed">${icon('sparkles')}Carregar dados de exemplo</button>` : '') + `<button class="btn" data-act="seed-tr">${icon('sparkles')}Exemplo de Transporte</button>`,
         })}</div>`;
         return;
       }
@@ -4089,6 +5192,7 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
           if (t.dataset.open) { go('#/projeto/' + t.dataset.open); return; }
           if (t.dataset.act === 'new') projectModal(null);
           if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
+          else if (t.dataset.act === 'seed-tr') loadTransporte();
         });
         root.addEventListener('keydown', e => { const c = e.target.closest('[data-open]'); if (c && e.key === 'Enter') go('#/projeto/' + c.dataset.open); });
         const q = $('#p-q', root);
@@ -4118,6 +5222,7 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
           <div class="proj-ramo mt-2">${UI.ramoBadges(p.ramos, 'Todos os ramos')}
             <span class="subtle xs">${p.ramos.length ? `Gap e cobertura consideram requisitos de ${esc(ramoNames(p.ramos))} e os gerais.` : 'Sem ramo definido: considera a biblioteca toda.'}</span>
             <button class="btn btn-ghost btn-sm" data-act="edit">${icon('tag')}${p.ramos.length ? 'Alterar ramo' : 'Definir ramo'}</button></div>
+          <div id="pj-prods"></div>
         </div>
         <div class="row gap-2">
           <button class="btn btn-primary" data-act="batch">${icon('layers')}Editar em lote</button>
@@ -4240,7 +5345,7 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
         const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
         const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
         return blocoHeaderRow(r.bloco, 6, `${al} de ${UI.plural(inB.length, 'requisito', 'requisitos')} alocados`,
-          `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
+          prodButton(p, r.bloco || '__sem', { compact: true }) + `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
           `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
       };
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
@@ -4444,7 +5549,8 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
           <tbody>${m.rows.map(row => `<tr class="${row.complete ? 'complete' : ''}">
             <th class="mx-bl"><button class="mx-row" data-mrow="${row.bloco ? row.bloco.id : '__sem'}" style="--c:${blocoColor(row.bloco && row.bloco.id)}" title="Ver os requisitos do bloco na lista">
               <span class="mx-row-name">${icon('box')}${esc(blocoName(row.bloco && row.bloco.id))}</span>
-              <span class="mx-row-sub">${UI.plural(row.reqs.length, 'requisito', 'requisitos')}${row.total - row.done ? ` · <b class="gap-txt">faltam ${row.total - row.done}</b>` : ' · <b class="ok-txt">completo</b>'}</span></button></th>
+              <span class="mx-row-sub">${UI.plural(row.reqs.length, 'requisito', 'requisitos')}${row.total - row.done ? ` · <b class="gap-txt">faltam ${row.total - row.done}</b>` : ' · <b class="ok-txt">completo</b>'}</span></button>
+              ${prodButton(p, row.bloco ? row.bloco.id : '__sem', { compact: true })}</th>
             ${m.sections.map(sec => cell(row, sec)).join('')}
             <td class="mx-tot"><span class="mx-num">${row.done}<span>/${row.total}</span></span><div class="progress"><span style="width:${row.total ? row.done / row.total * 100 : 0}%;--c:${blocoColor(row.bloco && row.bloco.id)}"></span></div></td>
           </tr>`).join('')}</tbody>
@@ -4465,7 +5571,16 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
       if (v === 'blocks') paintMatrix(root);
     }
 
-    const refresh = root => { paintSummary(root); paintTabs(root); paintList(root); paintViewMode(root); };
+    function paintProds(root) {
+      const box = $('#pj-prods', root); if (!box) return;
+      const all = Store.projectProdutos(p);
+      box.innerHTML = `<div class="proj-prods">${icon('tag')}<span class="subtle xs">Produtos</span>
+        ${all.length ? all.map(x => `<span class="prod-chip" title="${esc(prodLabel(x))} · ${esc(x.blocos.map(b => blocoName(b)).join(', '))}"><b>${esc(x.code)}</b> ${esc(x.name)}</span>`).join('')
+          : '<span class="subtle xs">nenhum informado — diga quais produtos cada bloco afeta</span>'}
+        <button class="btn btn-ghost btn-sm" data-prods-all>${icon(all.length ? 'grid' : 'plus')}${all.length ? 'Produtos por bloco' : 'Informar produtos'}</button></div>`;
+    }
+
+    const refresh = root => { paintSummary(root); paintProds(root); paintTabs(root); paintList(root); paintViewMode(root); };
 
     let mountedRoot = null;
     return {
@@ -4476,6 +5591,14 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
       mount(root) {
         mountedRoot = root;
         refresh(root);
+        // Produtos afetados por bloco: tratado antes dos outros cliques (o botão fica dentro de linhas clicáveis)
+        root.addEventListener('click', e => {
+          const t = e.target.closest('[data-prod],[data-prods-all]');
+          if (!t) return;
+          e.preventDefault(); e.stopImmediatePropagation();
+          if (t.dataset.prod) produtosModal(p, t.dataset.prod, () => refresh(root));
+          else produtosGridModal(p, () => refresh(root));
+        }, true);
         const q = $('#pj-q', root);
         const sec = { set value(v) { /* a barra de seção é redesenhada pelo refresh */ } };
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; paintTabs(root); paintList(root); }, 120));
@@ -5204,6 +6327,7 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
       </div>
       <div class="settings-grid">
         <div class="col gap-6">${card('bloco')}${card('ramo')}</div>
+        <div class="col gap-6 side-col">
         <div class="card card-pad tip-card">
           <div class="row gap-2 strong">${icon('info')}Como funciona</div>
           <ul>
@@ -5213,6 +6337,16 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
             <li><b>Ramo</b> (Auto, Vida…): requisito sem ramo vale para todos; o projeto considera os requisitos do seu ramo e os gerais.</li>
             <li>Renomear atualiza tudo. Excluir tira o bloco/ramo dos requisitos (o histórico registra) — nada é apagado.</li>
           </ul>
+        </div>
+        <div class="card card-pad tip-card demo-card">
+          <div class="row gap-2 strong">${icon('sparkles')}Dados de exemplo</div>
+          <p class="small muted">Para apresentações: 4 projetos completos de <b>seguro de transporte</b> — RC do transportador (RCTR-C, RC-DC, RC-V…), cotador de apólice avulsa, transporte nacional anual com averbação e internacional — com mais de 100 requisitos em 16 blocos, produtos afetados e alguns gaps de propósito para comparar.</p>
+          <div class="col gap-2">
+            <button class="btn" data-demo="add">${icon('plus')}Carregar exemplo de Transporte</button>
+            <button class="btn btn-ghost" data-demo="fresh">${icon('refresh')}Começar do zero com o exemplo</button>
+          </div>
+          <p class="subtle xs">“Carregar” só acrescenta (o que já existe continua). “Começar do zero” apaga tudo antes.</p>
+        </div>
         </div>
       </div>`;
 
@@ -5241,6 +6375,7 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
       title: 'Configurações', crumbs: [{ label: 'Configurações' }],
       html,
       mount(root) {
+        root.addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (b) loadTransporte({ fresh: b.dataset.demo === 'fresh' }); });
         paintAll(root);
         const errOf = k => { const name = $(`#${k}-name`, root), err = $(`#${k}-err`, root); return msg => { err.textContent = msg; err.classList.toggle('hidden', !msg); name.classList.toggle('is-invalid', !!msg); }; };
         const add = (k, n) => {
@@ -5321,6 +6456,7 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
             <h1 class="ellipsis">${esc(p.name)}</h1>
             <p>Documento para enviar à TI: cada bloco com as seções em que aparece, o ramo e todos os requisitos com a descrição completa.</p></div>
           <div class="row gap-2 spec-actions">
+            <a class="btn btn-ghost" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
             <button class="btn btn-primary" data-act="print">${icon('download')}Imprimir / salvar PDF</button>
             <button class="btn" data-act="word">${icon('file')}Baixar Word</button>
             <button class="btn" data-act="html">${icon('download')}Baixar HTML</button>

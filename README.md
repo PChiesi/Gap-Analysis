@@ -9,7 +9,7 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 |---|---|---|
 | **Projetos** | `#/` | Lista todos os projetos com cobertura (%), gap e cobertura por seção. Criar, editar, duplicar e excluir. |
 | **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais seções cada um se aplica. Visão **Lista** (abas *Gap*, *Alocados*, *Todos*; agrupada por bloco), **Árvore** (projeto no topo → seções → **blocos** com progresso, que se abrem até os requisitos; gap tracejado) ou **Blocos** (mapa bloco × seção com o que falta em cada um). Cada projeto tem seu **ramo**: gap e cobertura consideram os requisitos desse ramo e os gerais. **Editar em lote** (tecla `E`): matriz requisito × seção para marcar o que entra e o que sai, com prévia das mudanças e “desfazer”. |
-| **Especificação funcional** | `#/projeto/:id/especificacao` | Documento do projeto para enviar à TI, organizado **por bloco**: capa (ramo, versão, data, autor), sumário, visão geral com mapa bloco × seção, convenções e um capítulo por bloco com as seções em que aparece, o ramo e cada requisito com a descrição completa (formatação preservada). Anexos opcionais: pendências do escopo e matriz de rastreabilidade requisito × seção. Sai em **PDF** (imprimir), **Word (.doc)** ou **HTML**. Botão *Especificação* no projeto. |
+| **Especificação funcional** | `#/projeto/:id/especificacao` | Documento do projeto para enviar à TI, organizado **por bloco**: capa (ramo, versão, data, autor), sumário, visão geral com mapa bloco × seção, convenções e um capítulo por bloco com as seções em que aparece, o ramo e cada requisito com a descrição completa (formatação preservada). Anexos opcionais: pendências do escopo e matriz de rastreabilidade requisito × seção. Sai em **PDF** (imprimir), **Word (.doc)** ou **HTML**. Botão *Especificação* no projeto. Cada bloco traz também os **produtos afetados**. |
 | **Biblioteca de requisitos** | `#/requisitos` | Todos os requisitos, organizados por seção (Cotação, Proposta, Apólice, Endosso, Renovação, Impressão, Outros). Busca, filtro “sem projeto” e ordenação. |
 | **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. A descrição tem **editor com formatação** (veja abaixo). |
 | **Configurações** | `#/configuracoes` | Listas da ferramenta (valem para todos os projetos): **blocos** e **ramos** — adicionar, renomear, reordenar, mudar a cor e excluir. |
@@ -111,6 +111,9 @@ O mesmo nome em tipos diferentes é permitido (o sistema apenas avisa).
 - Ficam salvos no `localStorage` do navegador.
 - Use **Exportar backup** / **Importar backup** (menu lateral) para levar os dados para outra máquina ou guardar uma cópia.
 - Na primeira vez, o botão **Carregar dados de exemplo** cria requisitos e dois projetos de demonstração.
+- **Exemplo de Transporte** (tela de Projetos ou Configurações → Dados de exemplo) cria 4 projetos completos de seguro de transporte — RC do transportador (RCTR-C, RC-DC, RC-V, RCTA-C, RCTR-VI), cotador de apólice avulsa, nacional anual com averbação e internacional — com ~100 requisitos em 16 blocos, produtos afetados e alguns gaps para comparar. Os códigos de produto são fictícios; as referências regulatórias são ponto de partida e devem ser validadas.
+- **Produtos afetados**: dentro de cada projeto, cada bloco pode listar os produtos (código – nome) que ele afeta. Clique na etiqueta de produtos no cabeçalho do bloco (lista ou mapa de blocos) ou em *Produtos por bloco* no topo do projeto. Não altera o cadastro do bloco nem os requisitos.
+- **Voltar**: o botão no topo (ou Alt + ←) volta para a tela anterior; aberto direto por um link, sobe para a tela-pai.
 
 ## Identidade visual
 
@@ -140,5 +143,6 @@ assets/js/ui.js                # ícones, toasts, modais, menus, diff
 assets/js/editor.js            # editor de texto formatado e limpeza (sanitize) do HTML
 assets/js/team.js              # arquivo da equipe (SharePoint/OneDrive): sincronização e mescla
 assets/js/spec.js              # especificação funcional do projeto (prévia, PDF, Word, HTML)
+assets/js/seed-transporte.js   # exemplo grande de seguro de transporte (4 projetos)
 assets/js/app.js               # roteamento e telas
 ```
