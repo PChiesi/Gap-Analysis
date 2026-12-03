@@ -730,12 +730,17 @@
     Object.entries(BLOCOS).forEach(([k, n]) => { B[k] = (st.blocos.find(x => key(x.name) === key(n)) || Store.createBloco(n)).id; });
     const REQ = {};
     let newReqs = 0;
-    REQS.forEach(([k, bl, name, secs, ramos, desc]) => {
+    // Exemplo da marcação “Existe no sistema core”: dados cadastrais e regulatórios já existem no core;
+    // regras específicas de transporte (averbação, PGR, embarque…) precisam ser desenvolvidas; alguns ficam sem avaliar.
+    const CORE_SIM = new Set(['Dados do segurado', 'Dados do corretor', 'Dados gerais da apólice', 'Prêmio, IOF e pagamento', 'Regulatório e controles']);
+    const CORE_NI = new Set(['Dados da renovação', 'Impressão e documentos']);
+    REQS.forEach(([k, bl, name, secs, ramos, desc], idx) => {
       const sections = [...secs].map(c => SEC[c]);
       const bloco = B[bl];
       const c = Store.findNameConflict(name, sections, null, bloco);
       if (c) { REQ[k] = c.req; return; }
-      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco });
+      const bn = BLOCOS[bl], core = CORE_NI.has(bn) ? (idx % 2 ? null : false) : CORE_SIM.has(bn) ? (idx % 4 === 3 ? false : true) : (idx % 5 === 0 ? null : false);
+      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco, core });
       newReqs++;
     });
     const created = [], existing = [];

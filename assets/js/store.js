@@ -211,6 +211,26 @@
     };
   }
 
+  /** Desenvolvimento do projeto: dos requisitos alocados, quantos já existem no sistema core,
+      quantos precisam ser desenvolvidos e quantos ainda não foram avaliados. */
+  function devSummary(project) {
+    const ids = new Set(project.allocations.map(a => a.reqId));
+    const reqs = state.requirements.filter(r => ids.has(r.id));
+    const core = reqs.filter(r => r.core === true), dev = reqs.filter(r => r.core === false), ni = reqs.filter(r => r.core !== true && r.core !== false);
+    return { total: reqs.length, core: core.length, dev: dev.length, ni: ni.length, reqs: { core, dev, ni } };
+  }
+
+  /** Muda só a marcação “Existe no sistema core” (fica no histórico). */
+  function setCore(id, value) {
+    const r = getReq(id); if (!r) return null;
+    const next = coreValue(value), prev = coreValue(r.core);
+    if (next === prev) return r;
+    r.core = next; r.updatedAt = now();
+    pushHistory(r, { type: 'edit', summary: 'Requisito alterado', changes: [{ field: 'core', label: 'Existe no sistema core', from: coreLabel(prev), to: coreLabel(next) }] });
+    persist();
+    return r;
+  }
+
   /** Compara dois projetos. `sectionId` opcional restringe a análise a uma seção. */
   function compare(projA, projB, sectionId, ramoId, blocoId) {
     const inProj = (p, r) => {
@@ -635,7 +655,7 @@
   }
 
   window.Store = {
-    SECTIONS, SECTION_MAP, sectionOrder, coreValue, coreLabel,
+    SECTIONS, SECTION_MAP, sectionOrder, coreValue, coreLabel, devSummary, setCore,
     get state() { return state; },
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
     getReq, getProject, projectsOfReq, allocOf, coverage, compare,

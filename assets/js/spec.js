@@ -126,6 +126,7 @@
         ${row('Ramo do projeto', p.ramos.length ? `${esc(ramoNames(p.ramos))} — inclui também os requisitos gerais` : 'Todos os ramos')}
         ${row('Seções envolvidas', secList(d.sections.map(s => s.id)))}
         ${row('Cobertura do escopo', `${d.cov.allocated} de ${d.cov.total} requisitos do escopo alocados (${UI.pct(d.cov.pct)}) · ${d.cov.pairsDone} de ${d.cov.pairsTotal} itens por seção (${UI.pct(d.cov.pairsPct)})`)}
+        ${(() => { const dv = Store.devSummary(p); return dv.total ? row('Desenvolvimento', `<b>${dv.dev} a desenvolver</b> (não existem no sistema core) · ${dv.core} já existem no core${dv.ni ? ` · <span class="sd-warn">${dv.ni} não avaliados</span>` : ''}`) : ''; })()}
         ${d.pend.length ? row('Pendências', `${UI.plural(d.pend.length, 'requisito do escopo ainda não está', 'requisitos do escopo ainda não estão')} completo${d.pend.length === 1 ? '' : 's'} neste projeto${opts.pend ? ' — ver Anexo A' : ''}`) : ''}
       </table>
       ${d.produtos.length ? `<h3 class="sd-h3">Produtos do projeto</h3>
@@ -160,7 +161,8 @@
           ${row('Seções em que o bloco aparece', secList(g.sections))}
           ${row('Ramo', blocoRamos(g))}
           ${g.produtos.length ? row('Produtos afetados', g.produtos.map(prodText).join('<br>')) : d.produtos.length ? row('Produtos afetados', '<span class="sd-muted">Nenhum produto informado para este bloco</span>') : ''}
-          ${row('Requisitos', String(g.items.length))}
+          ${row('Requisitos', (() => { const n = v => g.items.filter(x => x.r.core === v).length, ni = g.items.length - n(true) - n(false);
+            return `${g.items.length} · <b>${n(false)} a desenvolver</b> · ${n(true)} no core${ni ? ` · ${ni} não avaliados` : ''}`; })())}
         </table>
         <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
           <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:36%">Seções neste projeto</th><th class="sd-lh" style="width:18%">Ramo</th></tr>
@@ -173,7 +175,7 @@
             ${row('Seções neste projeto', secList(x.secs))}
             ${row('Ramo', ramoText(x.r.ramos))}
             ${row('Bloco', blocoTitle(g))}
-            ${row('Existe no sistema core', x.r.core === true ? '<b>Sim</b>' : x.r.core === false ? '<b>Não</b>' : '<span class="sd-muted">Não informado</span>')}
+            ${row('Existe no sistema core', x.r.core === true ? '<b>Sim</b> — já existe, não precisa ser desenvolvido' : x.r.core === false ? '<b>Não — precisa ser desenvolvido</b>' : '<span class="sd-muted">Não avaliado</span>')}
             ${x.outside.length ? row('Fora deste projeto', `${secList(x.outside)} <span class="sd-muted">— o requisito existe nessas seções na biblioteca, mas não faz parte deste projeto</span>`) : ''}
             ${x.outOfScope ? row('Atenção', '<span class="sd-warn">Requisito de outro ramo, alocado neste projeto.</span>') : ''}
           </table>

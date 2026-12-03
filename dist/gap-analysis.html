@@ -1621,6 +1621,65 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .core-yes svg { width: 12px; height: 12px; }
 .core-no { color: var(--text-2); }
 
+/* ==========================================================================
+   Desenvolvimento: existe no core × a desenvolver × não avaliado
+   ========================================================================== */
+:root { --dev: #9A4A32; --dev-50: #F6E8E2; --dev-bd: #DDB3A4; --core: var(--success-500); --core-50: var(--success-50); --core-bd: #A9CDB7; }
+:root[data-theme="dark"] { --dev: #EBA48C; --dev-50: rgba(214,120,90,.16); --dev-bd: rgba(235,164,140,.4); --core-bd: rgba(140,199,164,.4); }
+.dev-badge { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 99px; font-size: 12px; font-weight: 600; border: 1px solid transparent; white-space: nowrap; font-family: inherit; line-height: 1; }
+.dev-badge svg { width: 13px; height: 13px; flex: none; }
+button.dev-badge { cursor: pointer; }
+button.dev-badge:hover { filter: brightness(.97); box-shadow: var(--shadow-xs); }
+.dev-badge .dev-caret { width: 12px; height: 12px; opacity: .6; margin-left: -1px; }
+.dev-badge.dev-dev { color: var(--dev); background: var(--dev-50); border-color: var(--dev-bd); }
+.dev-badge.dev-core { color: var(--core); background: var(--core-50); border-color: var(--core-bd); }
+.dev-badge.dev-ni { color: var(--text-3); background: transparent; border: 1px dashed var(--border-strong); }
+
+.dev-card { padding: var(--sp-5) var(--sp-6); }
+.dev-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; }
+.dev-head h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 16px; }
+.dev-head h3 svg { width: 18px; height: 18px; color: var(--dev); }
+.dev-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; margin: var(--sp-4) 0; background: var(--surface-sunk); gap: 2px; }
+.dev-bar span { min-width: 4px; }
+.dev-bar .dev-dev { background: var(--dev); }
+.dev-bar .dev-core { background: var(--core); }
+.dev-bar .dev-ni { background: repeating-linear-gradient(135deg, var(--border-strong) 0 4px, transparent 4px 8px); }
+.dev-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.dev-tile { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "ic num" "ic lbl" "ic sub"; column-gap: 12px; align-items: center; text-align: left;
+  padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-family: inherit; color: var(--text); transition: border-color .15s, box-shadow .15s, background .15s; }
+.dev-tile:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.dev-ic { grid-area: ic; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; }
+.dev-ic svg { width: 20px; height: 20px; }
+.dev-num { grid-area: num; font-size: 26px; font-weight: 750; line-height: 1.05; color: var(--title); font-variant-numeric: tabular-nums; }
+.dev-num small { font-size: 13px; font-weight: 600; color: var(--text-3); margin-left: 6px; }
+.dev-lbl { grid-area: lbl; font-weight: 650; font-size: 13.5px; }
+.dev-sub { grid-area: sub; font-size: 12px; color: var(--text-3); }
+.dev-tile.dev-dev .dev-ic { background: var(--dev-50); color: var(--dev); }
+.dev-tile.dev-dev .dev-lbl { color: var(--dev); }
+.dev-tile.dev-dev { border-color: var(--dev-bd); }
+.dev-tile.dev-core .dev-ic { background: var(--core-50); color: var(--core); }
+.dev-tile.dev-core .dev-lbl { color: var(--core); }
+.dev-tile.dev-ni .dev-ic { border: 1px dashed var(--border-strong); color: var(--text-3); }
+.dev-tile.active { box-shadow: 0 0 0 2px var(--sel-bd); background: var(--sel-bg); }
+.dev-alert { display: flex; align-items: center; gap: 10px; margin-top: var(--sp-4); padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--border-strong); font-size: 13px; color: var(--text-2); }
+.dev-alert > svg { width: 16px; height: 16px; flex: none; color: var(--text-3); }
+.dev-alert > span { flex: 1; }
+@media (max-width: 900px) { .dev-tiles { grid-template-columns: 1fr; } .dev-alert { flex-wrap: wrap; } }
+
+.fchip.is-dev .fic { width: 13px; height: 13px; }
+.fchip.is-dev.dev-dev .fic { color: var(--dev); }
+.fchip.is-dev.dev-core .fic { color: var(--core); }
+
+.tr-dev { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; flex: none; margin-left: auto; }
+.tr-dev svg { width: 11px; height: 11px; }
+.tr-dev.dev-dev { color: var(--dev); background: var(--dev-50); }
+.tr-dev.dev-core { color: var(--core); background: var(--core-50); }
+.tr-dev.dev-ni { color: var(--text-3); border: 1px dashed var(--border-strong); }
+.tr-top .tr-dev + .tr-act { margin-left: 0; }
+
+.pc-dev { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-dev .dev-badge { height: 22px; font-size: 11.5px; padding: 0 8px; }
+
 </style>
 </head>
 <body>
@@ -1894,6 +1953,26 @@ details.chg[open] summary::before { transform: rotate(90deg); }
       pairsTotal, pairsDone, pairsPct: pairsTotal ? pairsDone / pairsTotal : 0,
       bySection, outOfScope: outOfScope(project).length,
     };
+  }
+
+  /** Desenvolvimento do projeto: dos requisitos alocados, quantos já existem no sistema core,
+      quantos precisam ser desenvolvidos e quantos ainda não foram avaliados. */
+  function devSummary(project) {
+    const ids = new Set(project.allocations.map(a => a.reqId));
+    const reqs = state.requirements.filter(r => ids.has(r.id));
+    const core = reqs.filter(r => r.core === true), dev = reqs.filter(r => r.core === false), ni = reqs.filter(r => r.core !== true && r.core !== false);
+    return { total: reqs.length, core: core.length, dev: dev.length, ni: ni.length, reqs: { core, dev, ni } };
+  }
+
+  /** Muda só a marcação “Existe no sistema core” (fica no histórico). */
+  function setCore(id, value) {
+    const r = getReq(id); if (!r) return null;
+    const next = coreValue(value), prev = coreValue(r.core);
+    if (next === prev) return r;
+    r.core = next; r.updatedAt = now();
+    pushHistory(r, { type: 'edit', summary: 'Requisito alterado', changes: [{ field: 'core', label: 'Existe no sistema core', from: coreLabel(prev), to: coreLabel(next) }] });
+    persist();
+    return r;
   }
 
   /** Compara dois projetos. `sectionId` opcional restringe a análise a uma seção. */
@@ -2320,7 +2399,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
   }
 
   window.Store = {
-    SECTIONS, SECTION_MAP, sectionOrder, coreValue, coreLabel,
+    SECTIONS, SECTION_MAP, sectionOrder, coreValue, coreLabel, devSummary, setCore,
     get state() { return state; },
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
     getReq, getProject, projectsOfReq, allocOf, coverage, compare,
@@ -2350,6 +2429,9 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 
   /* Ícones (traço 2px, 24x24) */
   const P = {
+    code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+    database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
     compare: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
@@ -3660,6 +3742,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
         ${row('Ramo do projeto', p.ramos.length ? `${esc(ramoNames(p.ramos))} — inclui também os requisitos gerais` : 'Todos os ramos')}
         ${row('Seções envolvidas', secList(d.sections.map(s => s.id)))}
         ${row('Cobertura do escopo', `${d.cov.allocated} de ${d.cov.total} requisitos do escopo alocados (${UI.pct(d.cov.pct)}) · ${d.cov.pairsDone} de ${d.cov.pairsTotal} itens por seção (${UI.pct(d.cov.pairsPct)})`)}
+        ${(() => { const dv = Store.devSummary(p); return dv.total ? row('Desenvolvimento', `<b>${dv.dev} a desenvolver</b> (não existem no sistema core) · ${dv.core} já existem no core${dv.ni ? ` · <span class="sd-warn">${dv.ni} não avaliados</span>` : ''}`) : ''; })()}
         ${d.pend.length ? row('Pendências', `${UI.plural(d.pend.length, 'requisito do escopo ainda não está', 'requisitos do escopo ainda não estão')} completo${d.pend.length === 1 ? '' : 's'} neste projeto${opts.pend ? ' — ver Anexo A' : ''}`) : ''}
       </table>
       ${d.produtos.length ? `<h3 class="sd-h3">Produtos do projeto</h3>
@@ -3694,7 +3777,8 @@ details.chg[open] summary::before { transform: rotate(90deg); }
           ${row('Seções em que o bloco aparece', secList(g.sections))}
           ${row('Ramo', blocoRamos(g))}
           ${g.produtos.length ? row('Produtos afetados', g.produtos.map(prodText).join('<br>')) : d.produtos.length ? row('Produtos afetados', '<span class="sd-muted">Nenhum produto informado para este bloco</span>') : ''}
-          ${row('Requisitos', String(g.items.length))}
+          ${row('Requisitos', (() => { const n = v => g.items.filter(x => x.r.core === v).length, ni = g.items.length - n(true) - n(false);
+            return `${g.items.length} · <b>${n(false)} a desenvolver</b> · ${n(true)} no core${ni ? ` · ${ni} não avaliados` : ''}`; })())}
         </table>
         <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
           <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:36%">Seções neste projeto</th><th class="sd-lh" style="width:18%">Ramo</th></tr>
@@ -3707,7 +3791,7 @@ details.chg[open] summary::before { transform: rotate(90deg); }
             ${row('Seções neste projeto', secList(x.secs))}
             ${row('Ramo', ramoText(x.r.ramos))}
             ${row('Bloco', blocoTitle(g))}
-            ${row('Existe no sistema core', x.r.core === true ? '<b>Sim</b>' : x.r.core === false ? '<b>Não</b>' : '<span class="sd-muted">Não informado</span>')}
+            ${row('Existe no sistema core', x.r.core === true ? '<b>Sim</b> — já existe, não precisa ser desenvolvido' : x.r.core === false ? '<b>Não — precisa ser desenvolvido</b>' : '<span class="sd-muted">Não avaliado</span>')}
             ${x.outside.length ? row('Fora deste projeto', `${secList(x.outside)} <span class="sd-muted">— o requisito existe nessas seções na biblioteca, mas não faz parte deste projeto</span>`) : ''}
             ${x.outOfScope ? row('Atenção', '<span class="sd-warn">Requisito de outro ramo, alocado neste projeto.</span>') : ''}
           </table>
@@ -4566,12 +4650,17 @@ ${CSS}</style></head><body><div class="sd-page">${html}</div></body></html>`;
     Object.entries(BLOCOS).forEach(([k, n]) => { B[k] = (st.blocos.find(x => key(x.name) === key(n)) || Store.createBloco(n)).id; });
     const REQ = {};
     let newReqs = 0;
-    REQS.forEach(([k, bl, name, secs, ramos, desc]) => {
+    // Exemplo da marcação “Existe no sistema core”: dados cadastrais e regulatórios já existem no core;
+    // regras específicas de transporte (averbação, PGR, embarque…) precisam ser desenvolvidas; alguns ficam sem avaliar.
+    const CORE_SIM = new Set(['Dados do segurado', 'Dados do corretor', 'Dados gerais da apólice', 'Prêmio, IOF e pagamento', 'Regulatório e controles']);
+    const CORE_NI = new Set(['Dados da renovação', 'Impressão e documentos']);
+    REQS.forEach(([k, bl, name, secs, ramos, desc], idx) => {
       const sections = [...secs].map(c => SEC[c]);
       const bloco = B[bl];
       const c = Store.findNameConflict(name, sections, null, bloco);
       if (c) { REQ[k] = c.req; return; }
-      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco });
+      const bn = BLOCOS[bl], core = CORE_NI.has(bn) ? (idx % 2 ? null : false) : CORE_SIM.has(bn) ? (idx % 4 === 3 ? false : true) : (idx % 5 === 0 ? null : false);
+      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco, core });
       newReqs++;
     });
     const created = [], existing = [];
@@ -4944,8 +5033,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     kvRow('Descrição', p.description || '—');
     kvRow('Ramo', p.ramos.length ? ramoNames(p.ramos) + ' (e requisitos gerais)' : 'Todos os ramos');
     kvRow('Produtos', prods.length ? prods.map(prodLabel).join('; ') : 'Nenhum informado');
-    const nCore = v => reqs.filter(r => Store.coreValue(r.core) === v).length;
-    kvRow('Existe no sistema core', `Sim: ${nCore(true)} · Não: ${nCore(false)} · Não informado: ${nCore(null)}`);
+    const dv = Store.devSummary(p);
+    kvRow('Desenvolvimento', dv.total ? `Dos ${dv.total} requisitos alocados: ${dv.dev} a desenvolver (não existem no core) · ${dv.core} já existem no sistema core · ${dv.ni} não avaliados` : 'Nenhum requisito alocado');
     kvRow('Criado em', fmtDate(p.createdAt));
     kvRow('Última alteração', fmtDate(p.updatedAt));
     R.push([]);
@@ -5333,7 +5422,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const on = (value || '') === v;
       return `<button type="button" class="fchip ${cls} ${on ? 'on' : ''} ${count === 0 && !on ? 'zero' : ''}" ${color ? `style="--c:${color}"` : ''}
           data-f="${key}" data-v="${v}" role="radio" aria-checked="${on}" title="${on && v ? 'Clique para remover este filtro' : 'Filtrar por ' + esc(name)}">
-        ${cls.includes('is-ramo') ? icon('tag', 'fic') : cls.includes('is-bloco') ? icon('box', 'fic') : color ? '<span class="fdot"></span>' : ''}<span>${esc(name)}</span>${count !== undefined ? `<span class="fcount">${count}</span>` : ''}${on && v ? `<span class="fx">${icon('x')}</span>` : ''}</button>`;
+        ${cls.includes('is-dev') ? icon(cls.includes('dev-dev') ? 'code' : cls.includes('dev-core') ? 'database' : 'help', 'fic') : cls.includes('is-ramo') ? icon('tag', 'fic') : cls.includes('is-bloco') ? icon('box', 'fic') : color ? '<span class="fdot"></span>' : ''}<span>${esc(name)}</span>${count !== undefined ? `<span class="fcount">${count}</span>` : ''}${on && v ? `<span class="fx">${icon('x')}</span>` : ''}</button>`;
     };
     return `<div class="fbar ${value ? 'active' : ''}" role="radiogroup" aria-label="Filtrar por ${esc(label)}">
       <span class="fbar-label">${icon(iconName)}${esc(label)}${hint ? `<span class="fbar-hint">${hint}</span>` : ''}</span>
@@ -5378,6 +5467,27 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     return '﻿' + rows.map(r => r.map(cell).join(';')).join('\n');
   }
   /** Marcação “Existe no sistema core” (true / false / null). */
+  /** No projeto, a marcação vira “o que é preciso fazer”: já existe no core / a desenvolver / não avaliado. */
+  const DEV = {
+    sim: { label: 'Existe no core', short: 'No core', icon: 'database', cls: 'dev-core', tip: 'Já existe no sistema core: não precisa ser desenvolvido' },
+    nao: { label: 'A desenvolver', short: 'Desenvolver', icon: 'code', cls: 'dev-dev', tip: 'Não existe no sistema core: precisa ser desenvolvido' },
+    ni: { label: 'Não avaliado', short: 'Avaliar', icon: 'help', cls: 'dev-ni', tip: 'Ainda não foi informado se existe no sistema core' },
+  };
+  const devKey = v => v === true ? 'sim' : v === false ? 'nao' : 'ni';
+  const devBadge = (v, { button = false, id = '' } = {}) => { const d = DEV[devKey(v)];
+    return button ? `<button type="button" class="dev-badge ${d.cls}" data-core-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.label}. Alterar">${icon(d.icon)}${d.label}${icon('chevronDown', 'dev-caret')}</button>`
+      : `<span class="dev-badge ${d.cls}" data-tip="${d.tip}">${icon(d.icon)}${d.label}</span>`; };
+  /** Menu para mudar a marcação no próprio projeto. */
+  function coreMenu(anchor, rid, after) {
+    const r = Store.getReq(rid); if (!r) return;
+    const set = v => { const prev = r.core; Store.setCore(rid, v); after();
+      UI.toast(`${r.code}: ${DEV[devKey(v)].label.toLowerCase()}`, 'success', { action: 'Desfazer', onAction: () => { Store.setCore(rid, prev); after(); } }); };
+    UI.openMenu(anchor, [
+      { icon: 'code', label: 'A desenvolver (não existe no core)', onClick: () => set(false) },
+      { icon: 'database', label: 'Existe no sistema core', onClick: () => set(true) },
+      { icon: 'help', label: 'Não avaliado', onClick: () => set(null) },
+    ]);
+  }
   const coreBadge = v => v === true ? `<span class="badge badge-outline core-yes" data-tip="Existe no sistema core">${icon('check')}Sim</span>`
     : v === false ? '<span class="badge badge-outline core-no" data-tip="Não existe no sistema core">Não</span>'
     : '<span class="subtle xs" data-tip="Não informado se existe no sistema core">—</span>';
@@ -5930,6 +6040,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
               <div class="small muted">requisitos alocados</div>
               ${c.missing ? `<span class="badge badge-warning mt-2">${c.missing} em gap</span>` : c.total ? `<span class="badge badge-success mt-2">${icon('check')} Completo</span>` : ''}</div>
           </div>
+          ${(() => { const d = Store.devSummary(p); return d.total ? `<div class="pc-dev" aria-label="Desenvolvimento">
+            <span class="dev-badge dev-dev" data-tip="Requisitos alocados que não existem no sistema core">${icon('code')}${d.dev} a desenvolver</span>
+            <span class="dev-badge dev-core" data-tip="Requisitos alocados que já existem no sistema core">${icon('database')}${d.core} no core</span>
+            ${d.ni ? `<span class="dev-badge dev-ni" data-tip="Requisitos alocados sem essa informação">${icon('help')}${d.ni} a avaliar</span>` : ''}</div>` : ''; })()}
           <div class="pc-sections" aria-label="Cobertura por seção">
             ${c.bySection.map(s => `<div class="pc-sec" data-tip="${esc(s.section.name)}: ${s.done}/${s.total}">
               <div class="pc-bar"><span style="--c:${s.section.color};height:${s.total ? Math.max(4, s.pct * 100) : 0}%"></span></div>
@@ -5971,10 +6085,11 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   function ProjectView(id) {
     const p = Store.getProject(id);
     if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
-    const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', bloco: '', q: '', sel: new Set(), view: 'list', showGap: true, collapsed: new Set(), openBlocks: new Set(), group: true };
+    const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', bloco: '', core: '', q: '', sel: new Set(), view: 'list', showGap: true, collapsed: new Set(), openBlocks: new Set(), group: true };
     const hasBlocos = () => Store.state.blocos.length > 0;
     if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
     if (!Store.state.requirements.length) st.tab = 'all';
+    if (st.core === undefined) st.core = '';
 
     const html = `
       <div class="ds-page-head">
@@ -5997,6 +6112,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         </div>
       </div>
       <div id="pj-summary"></div>
+      <div id="pj-dev" class="mt-4"></div>
       <div class="view-bar mt-6">
         <div class="segmented" role="tablist" aria-label="Modo de visualização">
           <button data-view="list" class="${st.view === 'list' ? 'active' : ''}" role="tab">${icon('list')}Lista</button>
@@ -6013,6 +6129,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span></div>
           <div id="pj-fsec"></div>
           <div id="pj-fbloco"></div>
+          <div id="pj-fcore"></div>
         </div>
         <div id="pj-bulk"></div>
         <div id="pj-list"></div>
@@ -6024,7 +6141,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
 
     function rowsFor(tab) {
       const sc = scopeIds();
-      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && matches(r, st.q));
+      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && matches(r, st.q));
       const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
       if (tab === 'alloc') return reqs.filter(isIn);
       if (tab === 'gap') return reqs.filter(r => !isIn(r) && sc.has(r.id));
@@ -6062,6 +6179,30 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         </div>`;
     }
 
+    /* Painel “Desenvolvimento”: dos requisitos alocados, o que já existe no core e o que precisa ser feito */
+    function paintDev(root) {
+      const box = $('#pj-dev', root); if (!box) return;
+      const d = Store.devSummary(p);
+      if (!d.total) { box.innerHTML = ''; return; }
+      const pc = n => Math.round(n / d.total * 100);
+      const tile = k => { const n = k === 'sim' ? d.core : k === 'nao' ? d.dev : d.ni, x = DEV[k], on = st.core === k;
+        return `<button class="dev-tile ${x.cls} ${on ? 'active' : ''}" data-pcore="${k}" aria-pressed="${on}" title="${on ? 'Remover filtro' : 'Ver na lista: ' + x.label}">
+          <span class="dev-ic">${icon(x.icon)}</span>
+          <span class="dev-num">${n}<small>${pc(n)}%</small></span>
+          <span class="dev-lbl">${x.label}</span>
+          <span class="dev-sub">${k === 'nao' ? 'não existe no sistema core' : k === 'sim' ? 'já atendido, sem desenvolvimento' : 'falta dizer se existe no core'}</span></button>`; };
+      box.innerHTML = `<div class="card dev-card">
+        <div class="dev-head"><div><h3>${icon('code')}Desenvolvimento</h3>
+          <p class="subtle small">Dos <b>${UI.plural(d.total, 'requisito alocado', 'requisitos alocados')}</b> neste projeto, o que precisa ser desenvolvido e o que já existe no sistema core.</p></div>
+          ${st.core ? `<button class="btn btn-sm btn-ghost" data-pcore="${st.core}">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num indicador para filtrar a lista</span>'}</div>
+        <div class="dev-bar" role="img" aria-label="${d.dev} a desenvolver, ${d.core} no core, ${d.ni} não avaliados">
+          ${d.dev ? `<span class="dev-dev" style="flex:${d.dev}"></span>` : ''}${d.core ? `<span class="dev-core" style="flex:${d.core}"></span>` : ''}${d.ni ? `<span class="dev-ni" style="flex:${d.ni}"></span>` : ''}</div>
+        <div class="dev-tiles">${tile('nao')}${tile('sim')}${tile('ni')}</div>
+        ${d.ni ? `<div class="dev-alert">${icon('alert')}<span><b>${UI.plural(d.ni, 'requisito ainda não avaliado', 'requisitos ainda não avaliados')}.</b> Marque se existem no sistema core para fechar o que vai ser desenvolvido — dá para mudar direto na lista, na coluna <i>Sistema core</i>.</span>
+          <button class="btn btn-sm" data-pcore="ni" data-pcore-only>${icon('filter')}Ver não avaliados</button></div>` : ''}
+      </div>`;
+    }
+
     // Barra de seção da lista: contagem por seção dentro da aba atual
     function paintSecBar(root) {
       const box = $('#pj-fsec', root); if (!box) return;
@@ -6075,6 +6216,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         bb.innerHTML = filterBar({ key: 'pbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: countB(''), options: blocoOptions(countB), value: st.bloco });
         gb.innerHTML = `<label class="toggle"><input type="checkbox" data-pgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Agrupar por bloco</label>`;
       } else { bb.innerHTML = ''; gb.innerHTML = ''; }
+      const cb = $('#pj-fcore', root);
+      if (cb) { const keepC = st.core; const countC = k => { st.core = k; const n = rowsFor(st.tab).length; st.core = keepC; return n; };
+        cb.innerHTML = filterBar({ key: 'pcore', label: 'Core', iconName: 'code', all: 'Todos', total: countC(''), value: st.core,
+          options: ['nao', 'sim', 'ni'].map(k => ({ id: k, name: DEV[k].label, count: countC(k), cls: 'is-dev ' + DEV[k].cls })) }); }
     }
 
     function paintTabs(root) {
@@ -6108,14 +6253,14 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         if (!grouped || (i > 0 && (rows[i - 1].bloco || null) === (r.bloco || null))) return '';
         const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
         const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
-        return blocoHeaderRow(r.bloco, 6, `${al} de ${UI.plural(inB.length, 'requisito', 'requisitos')} alocados`,
+        return blocoHeaderRow(r.bloco, 7, `${al} de ${UI.plural(inB.length, 'requisito', 'requisitos')} alocados`,
           prodButton(p, r.bloco || '__sem', { compact: true }) + `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
           `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
       };
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
         <thead><tr>
           <th class="w-check"><input type="checkbox" class="cb" data-all ${allSel ? 'checked' : ''} aria-label="Selecionar todos"></th>
-          <th>Código</th><th>Requisito</th><th>Seções neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a seção">${icon('info')}</span></th><th>Status</th><th></th>
+          <th>Código</th><th>Requisito</th><th>Seções neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a seção">${icon('info')}</span></th><th>Status</th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th></th>
         </tr></thead>
         <tbody>${rows.map((r, ri) => {
           const a = Store.allocOf(p, r.id);
@@ -6130,6 +6275,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
+            <td class="nowrap">${devBadge(r.core, { button: true, id: r.id })}</td>
             <td class="nowrap" style="text-align:right">${a
               ? `<button class="btn btn-sm btn-ghost" data-unalloc title="Remover do projeto">${icon('unlink')}Remover</button>`
               : `<button class="btn btn-sm btn-soft" data-alloc title="Alocar em todas as seções">${icon('plus')}Alocar</button>`}</td>
@@ -6185,7 +6331,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         const others = (a ? a.sections : []).filter(x => x !== sid);
         return `<div class="tn-req ${on ? 'on' : 'gap'} ${q && !matches(r, q) ? 'dim' : ''} ${q && matches(r, q) ? 'match' : ''}" data-trid="${r.id}" data-tsid="${sid}" tabindex="0" title="${esc(r.name)}">
           <div class="tr-top"><span class="mono">${esc(r.code)}</span>
-            ${on ? '' : '<span class="tr-gap">gap</span>'}
+            ${on ? '' : '<span class="tr-gap">gap</span>'}<span class="tr-dev ${DEV[devKey(r.core)].cls}" data-tip="${DEV[devKey(r.core)].tip}">${icon(DEV[devKey(r.core)].icon)}</span>
             <button class="tr-act" data-tact="${on ? 'rm' : 'add'}" aria-label="${on ? 'Remover desta seção' : 'Alocar nesta seção'}" data-tip="${on ? 'Remover desta seção' : 'Alocar nesta seção'}">${icon(on ? 'x' : 'plus')}</button></div>
           <div class="tr-name">${esc(r.name)}</div>
           ${others.length ? `<div class="tr-also">${others.map(o => `<span class="tr-dot" style="--c:${Store.SECTION_MAP[o].color}" title="${esc(Store.SECTION_MAP[o].name)}"></span>`).join('')}<span>+${UI.plural(others.length, 'seção', 'seções')}</span></div>` : ''}
@@ -6344,7 +6490,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <button class="btn btn-ghost btn-sm" data-prods-all>${icon(all.length ? 'grid' : 'plus')}${all.length ? 'Produtos por bloco' : 'Informar produtos'}</button></div>`;
     }
 
-    const refresh = root => { paintSummary(root); paintProds(root); paintTabs(root); paintList(root); paintViewMode(root); };
+    const refresh = root => { paintSummary(root); paintDev(root); paintProds(root); paintTabs(root); paintList(root); paintViewMode(root); };
 
     let mountedRoot = null;
     return {
@@ -6369,8 +6515,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
 
         // Visão em ramos: alternância, recolher/expandir, alocar pela caixa, destaque do mesmo requisito
         root.addEventListener('click', e => {
-          const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"]');
-          if (fc) { if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
+          const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"],[data-f="pcore"]');
+          if (fc) { if (fc.dataset.f === 'pcore') st.core = fchipValue(fc, st.core); else if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
           const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tblock],[data-tact],[data-tall-sec],[data-mcell],[data-mrow],.tn-req');
           if (!t) return;
           if (t.dataset.view) { st.view = t.dataset.view; if (st.view === 'list') { paintTabs(root); paintList(root); $('#pj-q', root).value = st.q; } paintViewMode(root); return; }
@@ -6437,13 +6583,22 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         });
 
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk]');
+          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set]');
           if (!t) return;
           const rid = t.closest('tr')?.dataset.id;
           if (t.dataset.act === 'batch') batchModal(p, () => refresh(root));
           else if (t.dataset.act === 'edit') projectModal(p);
           else if (t.dataset.act === 'menu') projectMenu(t, p, { inside: true });
           else if (t.dataset.act === 'xlsx') exportExcel(p);
+          else if (t.dataset.coreSet) { e.stopPropagation(); coreMenu(t, t.dataset.coreSet, () => refresh(root)); }
+          else if (t.dataset.pcore) {
+            const k = t.dataset.pcore;
+            st.core = 'pcoreOnly' in t.dataset ? k : st.core === k ? '' : k;
+            // os indicadores contam os alocados: ao filtrar por eles, mostra a aba Alocados na lista
+            if (st.core) { st.tab = 'alloc'; if (st.view !== 'list') { st.view = 'list'; } }
+            st.sel.clear(); refresh(root);
+            if (st.core) setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+          }
           else if (t.dataset.tab) { st.tab = t.dataset.tab; st.sel.clear(); paintTabs(root); paintList(root); }
           else if (t.dataset.sec) { st.section = st.section === t.dataset.sec ? '' : t.dataset.sec; sec.value = st.section; refresh(root); }
           else if (t.dataset.toggle) {

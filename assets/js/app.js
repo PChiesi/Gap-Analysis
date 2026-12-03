@@ -182,7 +182,7 @@
       const on = (value || '') === v;
       return `<button type="button" class="fchip ${cls} ${on ? 'on' : ''} ${count === 0 && !on ? 'zero' : ''}" ${color ? `style="--c:${color}"` : ''}
           data-f="${key}" data-v="${v}" role="radio" aria-checked="${on}" title="${on && v ? 'Clique para remover este filtro' : 'Filtrar por ' + esc(name)}">
-        ${cls.includes('is-ramo') ? icon('tag', 'fic') : cls.includes('is-bloco') ? icon('box', 'fic') : color ? '<span class="fdot"></span>' : ''}<span>${esc(name)}</span>${count !== undefined ? `<span class="fcount">${count}</span>` : ''}${on && v ? `<span class="fx">${icon('x')}</span>` : ''}</button>`;
+        ${cls.includes('is-dev') ? icon(cls.includes('dev-dev') ? 'code' : cls.includes('dev-core') ? 'database' : 'help', 'fic') : cls.includes('is-ramo') ? icon('tag', 'fic') : cls.includes('is-bloco') ? icon('box', 'fic') : color ? '<span class="fdot"></span>' : ''}<span>${esc(name)}</span>${count !== undefined ? `<span class="fcount">${count}</span>` : ''}${on && v ? `<span class="fx">${icon('x')}</span>` : ''}</button>`;
     };
     return `<div class="fbar ${value ? 'active' : ''}" role="radiogroup" aria-label="Filtrar por ${esc(label)}">
       <span class="fbar-label">${icon(iconName)}${esc(label)}${hint ? `<span class="fbar-hint">${hint}</span>` : ''}</span>
@@ -227,6 +227,27 @@
     return '﻿' + rows.map(r => r.map(cell).join(';')).join('\n');
   }
   /** Marcação “Existe no sistema core” (true / false / null). */
+  /** No projeto, a marcação vira “o que é preciso fazer”: já existe no core / a desenvolver / não avaliado. */
+  const DEV = {
+    sim: { label: 'Existe no core', short: 'No core', icon: 'database', cls: 'dev-core', tip: 'Já existe no sistema core: não precisa ser desenvolvido' },
+    nao: { label: 'A desenvolver', short: 'Desenvolver', icon: 'code', cls: 'dev-dev', tip: 'Não existe no sistema core: precisa ser desenvolvido' },
+    ni: { label: 'Não avaliado', short: 'Avaliar', icon: 'help', cls: 'dev-ni', tip: 'Ainda não foi informado se existe no sistema core' },
+  };
+  const devKey = v => v === true ? 'sim' : v === false ? 'nao' : 'ni';
+  const devBadge = (v, { button = false, id = '' } = {}) => { const d = DEV[devKey(v)];
+    return button ? `<button type="button" class="dev-badge ${d.cls}" data-core-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.label}. Alterar">${icon(d.icon)}${d.label}${icon('chevronDown', 'dev-caret')}</button>`
+      : `<span class="dev-badge ${d.cls}" data-tip="${d.tip}">${icon(d.icon)}${d.label}</span>`; };
+  /** Menu para mudar a marcação no próprio projeto. */
+  function coreMenu(anchor, rid, after) {
+    const r = Store.getReq(rid); if (!r) return;
+    const set = v => { const prev = r.core; Store.setCore(rid, v); after();
+      UI.toast(`${r.code}: ${DEV[devKey(v)].label.toLowerCase()}`, 'success', { action: 'Desfazer', onAction: () => { Store.setCore(rid, prev); after(); } }); };
+    UI.openMenu(anchor, [
+      { icon: 'code', label: 'A desenvolver (não existe no core)', onClick: () => set(false) },
+      { icon: 'database', label: 'Existe no sistema core', onClick: () => set(true) },
+      { icon: 'help', label: 'Não avaliado', onClick: () => set(null) },
+    ]);
+  }
   const coreBadge = v => v === true ? `<span class="badge badge-outline core-yes" data-tip="Existe no sistema core">${icon('check')}Sim</span>`
     : v === false ? '<span class="badge badge-outline core-no" data-tip="Não existe no sistema core">Não</span>'
     : '<span class="subtle xs" data-tip="Não informado se existe no sistema core">—</span>';
@@ -779,6 +800,10 @@
               <div class="small muted">requisitos alocados</div>
               ${c.missing ? `<span class="badge badge-warning mt-2">${c.missing} em gap</span>` : c.total ? `<span class="badge badge-success mt-2">${icon('check')} Completo</span>` : ''}</div>
           </div>
+          ${(() => { const d = Store.devSummary(p); return d.total ? `<div class="pc-dev" aria-label="Desenvolvimento">
+            <span class="dev-badge dev-dev" data-tip="Requisitos alocados que não existem no sistema core">${icon('code')}${d.dev} a desenvolver</span>
+            <span class="dev-badge dev-core" data-tip="Requisitos alocados que já existem no sistema core">${icon('database')}${d.core} no core</span>
+            ${d.ni ? `<span class="dev-badge dev-ni" data-tip="Requisitos alocados sem essa informação">${icon('help')}${d.ni} a avaliar</span>` : ''}</div>` : ''; })()}
           <div class="pc-sections" aria-label="Cobertura por seção">
             ${c.bySection.map(s => `<div class="pc-sec" data-tip="${esc(s.section.name)}: ${s.done}/${s.total}">
               <div class="pc-bar"><span style="--c:${s.section.color};height:${s.total ? Math.max(4, s.pct * 100) : 0}%"></span></div>
@@ -820,10 +845,11 @@
   function ProjectView(id) {
     const p = Store.getProject(id);
     if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
-    const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', bloco: '', q: '', sel: new Set(), view: 'list', showGap: true, collapsed: new Set(), openBlocks: new Set(), group: true };
+    const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', bloco: '', core: '', q: '', sel: new Set(), view: 'list', showGap: true, collapsed: new Set(), openBlocks: new Set(), group: true };
     const hasBlocos = () => Store.state.blocos.length > 0;
     if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
     if (!Store.state.requirements.length) st.tab = 'all';
+    if (st.core === undefined) st.core = '';
 
     const html = `
       <div class="ds-page-head">
@@ -846,6 +872,7 @@
         </div>
       </div>
       <div id="pj-summary"></div>
+      <div id="pj-dev" class="mt-4"></div>
       <div class="view-bar mt-6">
         <div class="segmented" role="tablist" aria-label="Modo de visualização">
           <button data-view="list" class="${st.view === 'list' ? 'active' : ''}" role="tab">${icon('list')}Lista</button>
@@ -862,6 +889,7 @@
           <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span></div>
           <div id="pj-fsec"></div>
           <div id="pj-fbloco"></div>
+          <div id="pj-fcore"></div>
         </div>
         <div id="pj-bulk"></div>
         <div id="pj-list"></div>
@@ -873,7 +901,7 @@
 
     function rowsFor(tab) {
       const sc = scopeIds();
-      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && matches(r, st.q));
+      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && matches(r, st.q));
       const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
       if (tab === 'alloc') return reqs.filter(isIn);
       if (tab === 'gap') return reqs.filter(r => !isIn(r) && sc.has(r.id));
@@ -911,6 +939,30 @@
         </div>`;
     }
 
+    /* Painel “Desenvolvimento”: dos requisitos alocados, o que já existe no core e o que precisa ser feito */
+    function paintDev(root) {
+      const box = $('#pj-dev', root); if (!box) return;
+      const d = Store.devSummary(p);
+      if (!d.total) { box.innerHTML = ''; return; }
+      const pc = n => Math.round(n / d.total * 100);
+      const tile = k => { const n = k === 'sim' ? d.core : k === 'nao' ? d.dev : d.ni, x = DEV[k], on = st.core === k;
+        return `<button class="dev-tile ${x.cls} ${on ? 'active' : ''}" data-pcore="${k}" aria-pressed="${on}" title="${on ? 'Remover filtro' : 'Ver na lista: ' + x.label}">
+          <span class="dev-ic">${icon(x.icon)}</span>
+          <span class="dev-num">${n}<small>${pc(n)}%</small></span>
+          <span class="dev-lbl">${x.label}</span>
+          <span class="dev-sub">${k === 'nao' ? 'não existe no sistema core' : k === 'sim' ? 'já atendido, sem desenvolvimento' : 'falta dizer se existe no core'}</span></button>`; };
+      box.innerHTML = `<div class="card dev-card">
+        <div class="dev-head"><div><h3>${icon('code')}Desenvolvimento</h3>
+          <p class="subtle small">Dos <b>${UI.plural(d.total, 'requisito alocado', 'requisitos alocados')}</b> neste projeto, o que precisa ser desenvolvido e o que já existe no sistema core.</p></div>
+          ${st.core ? `<button class="btn btn-sm btn-ghost" data-pcore="${st.core}">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num indicador para filtrar a lista</span>'}</div>
+        <div class="dev-bar" role="img" aria-label="${d.dev} a desenvolver, ${d.core} no core, ${d.ni} não avaliados">
+          ${d.dev ? `<span class="dev-dev" style="flex:${d.dev}"></span>` : ''}${d.core ? `<span class="dev-core" style="flex:${d.core}"></span>` : ''}${d.ni ? `<span class="dev-ni" style="flex:${d.ni}"></span>` : ''}</div>
+        <div class="dev-tiles">${tile('nao')}${tile('sim')}${tile('ni')}</div>
+        ${d.ni ? `<div class="dev-alert">${icon('alert')}<span><b>${UI.plural(d.ni, 'requisito ainda não avaliado', 'requisitos ainda não avaliados')}.</b> Marque se existem no sistema core para fechar o que vai ser desenvolvido — dá para mudar direto na lista, na coluna <i>Sistema core</i>.</span>
+          <button class="btn btn-sm" data-pcore="ni" data-pcore-only>${icon('filter')}Ver não avaliados</button></div>` : ''}
+      </div>`;
+    }
+
     // Barra de seção da lista: contagem por seção dentro da aba atual
     function paintSecBar(root) {
       const box = $('#pj-fsec', root); if (!box) return;
@@ -924,6 +976,10 @@
         bb.innerHTML = filterBar({ key: 'pbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: countB(''), options: blocoOptions(countB), value: st.bloco });
         gb.innerHTML = `<label class="toggle"><input type="checkbox" data-pgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Agrupar por bloco</label>`;
       } else { bb.innerHTML = ''; gb.innerHTML = ''; }
+      const cb = $('#pj-fcore', root);
+      if (cb) { const keepC = st.core; const countC = k => { st.core = k; const n = rowsFor(st.tab).length; st.core = keepC; return n; };
+        cb.innerHTML = filterBar({ key: 'pcore', label: 'Core', iconName: 'code', all: 'Todos', total: countC(''), value: st.core,
+          options: ['nao', 'sim', 'ni'].map(k => ({ id: k, name: DEV[k].label, count: countC(k), cls: 'is-dev ' + DEV[k].cls })) }); }
     }
 
     function paintTabs(root) {
@@ -957,14 +1013,14 @@
         if (!grouped || (i > 0 && (rows[i - 1].bloco || null) === (r.bloco || null))) return '';
         const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
         const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
-        return blocoHeaderRow(r.bloco, 6, `${al} de ${UI.plural(inB.length, 'requisito', 'requisitos')} alocados`,
+        return blocoHeaderRow(r.bloco, 7, `${al} de ${UI.plural(inB.length, 'requisito', 'requisitos')} alocados`,
           prodButton(p, r.bloco || '__sem', { compact: true }) + `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
           `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
       };
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
         <thead><tr>
           <th class="w-check"><input type="checkbox" class="cb" data-all ${allSel ? 'checked' : ''} aria-label="Selecionar todos"></th>
-          <th>Código</th><th>Requisito</th><th>Seções neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a seção">${icon('info')}</span></th><th>Status</th><th></th>
+          <th>Código</th><th>Requisito</th><th>Seções neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a seção">${icon('info')}</span></th><th>Status</th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th></th>
         </tr></thead>
         <tbody>${rows.map((r, ri) => {
           const a = Store.allocOf(p, r.id);
@@ -979,6 +1035,7 @@
             <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
+            <td class="nowrap">${devBadge(r.core, { button: true, id: r.id })}</td>
             <td class="nowrap" style="text-align:right">${a
               ? `<button class="btn btn-sm btn-ghost" data-unalloc title="Remover do projeto">${icon('unlink')}Remover</button>`
               : `<button class="btn btn-sm btn-soft" data-alloc title="Alocar em todas as seções">${icon('plus')}Alocar</button>`}</td>
@@ -1034,7 +1091,7 @@
         const others = (a ? a.sections : []).filter(x => x !== sid);
         return `<div class="tn-req ${on ? 'on' : 'gap'} ${q && !matches(r, q) ? 'dim' : ''} ${q && matches(r, q) ? 'match' : ''}" data-trid="${r.id}" data-tsid="${sid}" tabindex="0" title="${esc(r.name)}">
           <div class="tr-top"><span class="mono">${esc(r.code)}</span>
-            ${on ? '' : '<span class="tr-gap">gap</span>'}
+            ${on ? '' : '<span class="tr-gap">gap</span>'}<span class="tr-dev ${DEV[devKey(r.core)].cls}" data-tip="${DEV[devKey(r.core)].tip}">${icon(DEV[devKey(r.core)].icon)}</span>
             <button class="tr-act" data-tact="${on ? 'rm' : 'add'}" aria-label="${on ? 'Remover desta seção' : 'Alocar nesta seção'}" data-tip="${on ? 'Remover desta seção' : 'Alocar nesta seção'}">${icon(on ? 'x' : 'plus')}</button></div>
           <div class="tr-name">${esc(r.name)}</div>
           ${others.length ? `<div class="tr-also">${others.map(o => `<span class="tr-dot" style="--c:${Store.SECTION_MAP[o].color}" title="${esc(Store.SECTION_MAP[o].name)}"></span>`).join('')}<span>+${UI.plural(others.length, 'seção', 'seções')}</span></div>` : ''}
@@ -1193,7 +1250,7 @@
         <button class="btn btn-ghost btn-sm" data-prods-all>${icon(all.length ? 'grid' : 'plus')}${all.length ? 'Produtos por bloco' : 'Informar produtos'}</button></div>`;
     }
 
-    const refresh = root => { paintSummary(root); paintProds(root); paintTabs(root); paintList(root); paintViewMode(root); };
+    const refresh = root => { paintSummary(root); paintDev(root); paintProds(root); paintTabs(root); paintList(root); paintViewMode(root); };
 
     let mountedRoot = null;
     return {
@@ -1218,8 +1275,8 @@
 
         // Visão em ramos: alternância, recolher/expandir, alocar pela caixa, destaque do mesmo requisito
         root.addEventListener('click', e => {
-          const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"]');
-          if (fc) { if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
+          const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"],[data-f="pcore"]');
+          if (fc) { if (fc.dataset.f === 'pcore') st.core = fchipValue(fc, st.core); else if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
           const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tblock],[data-tact],[data-tall-sec],[data-mcell],[data-mrow],.tn-req');
           if (!t) return;
           if (t.dataset.view) { st.view = t.dataset.view; if (st.view === 'list') { paintTabs(root); paintList(root); $('#pj-q', root).value = st.q; } paintViewMode(root); return; }
@@ -1286,13 +1343,22 @@
         });
 
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk]');
+          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set]');
           if (!t) return;
           const rid = t.closest('tr')?.dataset.id;
           if (t.dataset.act === 'batch') batchModal(p, () => refresh(root));
           else if (t.dataset.act === 'edit') projectModal(p);
           else if (t.dataset.act === 'menu') projectMenu(t, p, { inside: true });
           else if (t.dataset.act === 'xlsx') exportExcel(p);
+          else if (t.dataset.coreSet) { e.stopPropagation(); coreMenu(t, t.dataset.coreSet, () => refresh(root)); }
+          else if (t.dataset.pcore) {
+            const k = t.dataset.pcore;
+            st.core = 'pcoreOnly' in t.dataset ? k : st.core === k ? '' : k;
+            // os indicadores contam os alocados: ao filtrar por eles, mostra a aba Alocados na lista
+            if (st.core) { st.tab = 'alloc'; if (st.view !== 'list') { st.view = 'list'; } }
+            st.sel.clear(); refresh(root);
+            if (st.core) setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+          }
           else if (t.dataset.tab) { st.tab = t.dataset.tab; st.sel.clear(); paintTabs(root); paintList(root); }
           else if (t.dataset.sec) { st.section = st.section === t.dataset.sec ? '' : t.dataset.sec; sec.value = st.section; refresh(root); }
           else if (t.dataset.toggle) {

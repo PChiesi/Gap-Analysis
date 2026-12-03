@@ -99,8 +99,8 @@
     kvRow('Descrição', p.description || '—');
     kvRow('Ramo', p.ramos.length ? ramoNames(p.ramos) + ' (e requisitos gerais)' : 'Todos os ramos');
     kvRow('Produtos', prods.length ? prods.map(prodLabel).join('; ') : 'Nenhum informado');
-    const nCore = v => reqs.filter(r => Store.coreValue(r.core) === v).length;
-    kvRow('Existe no sistema core', `Sim: ${nCore(true)} · Não: ${nCore(false)} · Não informado: ${nCore(null)}`);
+    const dv = Store.devSummary(p);
+    kvRow('Desenvolvimento', dv.total ? `Dos ${dv.total} requisitos alocados: ${dv.dev} a desenvolver (não existem no core) · ${dv.core} já existem no sistema core · ${dv.ni} não avaliados` : 'Nenhum requisito alocado');
     kvRow('Criado em', fmtDate(p.createdAt));
     kvRow('Última alteração', fmtDate(p.updatedAt));
     R.push([]);
