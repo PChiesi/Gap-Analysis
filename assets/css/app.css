@@ -1096,3 +1096,48 @@ button.dev-badge:hover { filter: brightness(.97); box-shadow: var(--shadow-xs); 
 .bm-table .grp-in .grp-name { font-size: 14.5px; }
 /* a linha logo abaixo do separador começa sem a borda dupla */
 .table tbody tr.grp-row + tr td { border-top: 0; }
+
+/* ==========================================================================
+   Aprender (tutoriais em vídeo)
+   ========================================================================== */
+.ds-nav-new { margin-left: auto; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 2px 7px; border-radius: 99px; background: rgba(226,216,199,.18); color: #E2D8C7; }
+.learn { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+.lv-path { padding: 14px 10px; position: sticky; top: 76px; }
+.lv-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 10px 8px; }
+.lv-level { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); padding: 12px 10px 6px; }
+.lv-item { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; padding: 10px; border-radius: 12px; color: var(--text); text-decoration: none; border: 1px solid transparent; }
+.lv-item:hover { background: var(--surface-2); }
+.lv-item.active { background: var(--sel-bg); border-color: var(--sel-bd); }
+.lv-item.soon { opacity: .55; cursor: default; }
+.lv-item.soon:hover { background: none; }
+.lv-num { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--surface-sunk); color: var(--text-2); }
+.lv-item.active .lv-num { background: var(--primary); color: var(--on-primary); }
+.lv-num svg { width: 15px; height: 15px; color: var(--success-500); }
+.lv-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lv-title { font-weight: 650; font-size: 13.5px; }
+.lv-sum { font-size: 12px; color: var(--text-3); line-height: 1.35; }
+.lv-meta { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-3); white-space: nowrap; padding-top: 2px; }
+.lv-meta svg { width: 12px; height: 12px; }
+.lv-main { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.lv-player { overflow: hidden; }
+.lv-video { background: #1A1D23; aspect-ratio: 16 / 10; display: grid; place-items: center; }
+.lv-video video { width: 100%; height: 100%; display: block; background: #1A1D23; }
+.lv-fail { display: flex; gap: 12px; max-width: 460px; color: #E9E3D8; padding: 24px; }
+.lv-fail svg { width: 22px; height: 22px; flex: none; }
+.lv-fail p { margin: 6px 0 0; color: #CFC8BC; }
+.lv-fail a { color: #F2E6CF; }
+.lv-bar { display: flex; justify-content: space-between; gap: var(--sp-4); align-items: center; padding: var(--sp-4) var(--sp-5); flex-wrap: wrap; }
+.lv-bar h2 { font-size: 20px; margin: 2px 0 2px; }
+.lv-bar p { margin: 0; }
+.lv-steps ol { list-style: none; margin: 0; padding: 6px 10px 10px; counter-reset: none; }
+.lv-step { display: grid; grid-template-columns: 30px 1fr; gap: 12px; width: 100%; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid transparent; background: none; font: inherit; color: var(--text); cursor: pointer; }
+.lv-step:hover { background: var(--surface-2); }
+.lv-step.on { background: var(--sel-bg); border-color: var(--sel-bd); }
+.lv-sn { width: 30px; height: 30px; border-radius: 99px; display: grid; place-items: center; font-weight: 700; font-size: 13px; border: 1.5px solid var(--border-strong); color: var(--text-2); }
+.lv-step.on .lv-sn { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.lv-st { display: flex; flex-direction: column; gap: 3px; }
+.lv-stt { font-weight: 650; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+.lv-time { font: 500 11.5px var(--font-mono, ui-monospace, monospace); color: var(--text-3); }
+.lv-sd { font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.lv-next { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; padding: var(--sp-4) var(--sp-5); border-top: 1px dashed var(--border); }
+@media (max-width: 1000px) { .learn { grid-template-columns: 1fr; } .lv-path { position: static; } }

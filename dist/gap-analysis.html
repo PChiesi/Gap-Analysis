@@ -1736,6 +1736,51 @@ button.dev-badge:hover { filter: brightness(.97); box-shadow: var(--shadow-xs); 
 /* a linha logo abaixo do separador começa sem a borda dupla */
 .table tbody tr.grp-row + tr td { border-top: 0; }
 
+/* ==========================================================================
+   Aprender (tutoriais em vídeo)
+   ========================================================================== */
+.ds-nav-new { margin-left: auto; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 2px 7px; border-radius: 99px; background: rgba(226,216,199,.18); color: #E2D8C7; }
+.learn { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+.lv-path { padding: 14px 10px; position: sticky; top: 76px; }
+.lv-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 10px 8px; }
+.lv-level { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); padding: 12px 10px 6px; }
+.lv-item { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; padding: 10px; border-radius: 12px; color: var(--text); text-decoration: none; border: 1px solid transparent; }
+.lv-item:hover { background: var(--surface-2); }
+.lv-item.active { background: var(--sel-bg); border-color: var(--sel-bd); }
+.lv-item.soon { opacity: .55; cursor: default; }
+.lv-item.soon:hover { background: none; }
+.lv-num { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--surface-sunk); color: var(--text-2); }
+.lv-item.active .lv-num { background: var(--primary); color: var(--on-primary); }
+.lv-num svg { width: 15px; height: 15px; color: var(--success-500); }
+.lv-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lv-title { font-weight: 650; font-size: 13.5px; }
+.lv-sum { font-size: 12px; color: var(--text-3); line-height: 1.35; }
+.lv-meta { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-3); white-space: nowrap; padding-top: 2px; }
+.lv-meta svg { width: 12px; height: 12px; }
+.lv-main { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.lv-player { overflow: hidden; }
+.lv-video { background: #1A1D23; aspect-ratio: 16 / 10; display: grid; place-items: center; }
+.lv-video video { width: 100%; height: 100%; display: block; background: #1A1D23; }
+.lv-fail { display: flex; gap: 12px; max-width: 460px; color: #E9E3D8; padding: 24px; }
+.lv-fail svg { width: 22px; height: 22px; flex: none; }
+.lv-fail p { margin: 6px 0 0; color: #CFC8BC; }
+.lv-fail a { color: #F2E6CF; }
+.lv-bar { display: flex; justify-content: space-between; gap: var(--sp-4); align-items: center; padding: var(--sp-4) var(--sp-5); flex-wrap: wrap; }
+.lv-bar h2 { font-size: 20px; margin: 2px 0 2px; }
+.lv-bar p { margin: 0; }
+.lv-steps ol { list-style: none; margin: 0; padding: 6px 10px 10px; counter-reset: none; }
+.lv-step { display: grid; grid-template-columns: 30px 1fr; gap: 12px; width: 100%; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid transparent; background: none; font: inherit; color: var(--text); cursor: pointer; }
+.lv-step:hover { background: var(--surface-2); }
+.lv-step.on { background: var(--sel-bg); border-color: var(--sel-bd); }
+.lv-sn { width: 30px; height: 30px; border-radius: 99px; display: grid; place-items: center; font-weight: 700; font-size: 13px; border: 1.5px solid var(--border-strong); color: var(--text-2); }
+.lv-step.on .lv-sn { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.lv-st { display: flex; flex-direction: column; gap: 3px; }
+.lv-stt { font-weight: 650; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+.lv-time { font: 500 11.5px var(--font-mono, ui-monospace, monospace); color: var(--text-3); }
+.lv-sd { font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.lv-next { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; padding: var(--sp-4) var(--sp-5); border-top: 1px dashed var(--border); }
+@media (max-width: 1000px) { .learn { grid-template-columns: 1fr; } .lv-path { position: static; } }
+
 </style>
 </head>
 <body>
@@ -1770,6 +1815,10 @@ button.dev-badge:hover { filter: brightness(.97); box-shadow: var(--shadow-xs); 
         <a href="#/configuracoes" data-nav="settings">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
           Configurações</a>
+        <div class="ds-nav-label">Ajuda</div>
+        <a href="#/aprender" data-nav="learn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          Aprender <span class="ds-nav-new">vídeos</span></a>
       </nav>
       <div class="ds-sidebar-foot">
         <div class="ds-nav-label" style="padding-top:0">Equipe</div>
@@ -5520,6 +5569,53 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
 
 </script>
   <script>
+/* =========================================================================
+   Gap Analysis — trilha de tutoriais (página #/aprender)
+   Cada tutorial tem um vídeo curto (gravado por tools/tutoriais/*.js) e os
+   passos com o segundo em que começam no vídeo: clicar num passo pula para ele.
+   ========================================================================= */
+(function () {
+  'use strict';
+  // Endereço publicado (GitHub Pages): usado quando o app é aberto pelo arquivo único,
+  // em que a pasta tutoriais/ não vai junto.
+  const ONLINE = 'https://pchiesi.github.io/Gap-Analysis/';
+
+  const LIST = [
+    {
+      id: 'criar-requisito', title: 'Criar um requisito', level: 'Primeiros passos', icon: 'file', duration: '0:51', ready: true,
+      video: 'tutoriais/criar-requisito.mp4', poster: 'tutoriais/criar-requisito.jpg',
+      summary: 'Do começo: onde ficam os requisitos, como abrir o cadastro, preencher cada campo e salvar.',
+      steps: [
+        { t: 0, title: 'Abra a Biblioteca de requisitos', text: 'Na barra lateral, clique em <b>Biblioteca de requisitos</b>. É ali que ficam todos os requisitos, reaproveitados por todos os projetos.' },
+        { t: 4.7, title: 'Clique em Novo requisito', text: 'O botão fica no canto de cima, à direita. Atalho: <kbd>N</kbd> na biblioteca.' },
+        { t: 11, title: 'Dê um nome ao requisito', text: 'Use um nome claro e curto (ex.: <i>Data de nascimento do segurado</i>). Dois requisitos não podem ter o mesmo nome no mesmo bloco e na mesma seção.' },
+        { t: 17.3, title: 'Escolha o bloco', text: 'O <b>bloco</b> é a parte da tela em que o requisito fica — ex.: <i>Dados do segurado</i>. Dá para criar um bloco novo ali mesmo.' },
+        { t: 20.8, title: 'Marque as seções', text: 'As <b>seções</b> são as etapas em que o requisito vale: Cotação, Proposta, Apólice, Endosso… Marque uma ou mais.' },
+        { t: 28, title: 'Ramo e sistema core', text: 'Sem <b>ramo</b> marcado, o requisito vale para todos os ramos. Diga se ele já <b>existe no sistema core</b> (Sim) ou se precisa ser desenvolvido (Não).' },
+        { t: 31.6, title: 'Descreva as regras', text: 'Na <b>descrição</b> vão as regras de negócio, validações, exceções e exemplos. A barra tem negrito (<kbd>Ctrl</kbd>+<kbd>B</kbd>), listas e tabelas.' },
+        { t: 40.3, title: 'Salve', text: 'Clique em <b>Salvar requisito</b> (ou <kbd>Ctrl</kbd>+<kbd>S</kbd>). Ele recebe um código <span class="mono">REQ-…</span>, entra na biblioteca e fica pronto para ser alocado nos projetos.' },
+      ],
+    },
+    { id: 'criar-projeto', title: 'Criar um projeto', level: 'Primeiros passos', icon: 'folder', summary: 'Nome, descrição e ramo do projeto — e o que o ramo muda no gap.' },
+    { id: 'alocar', title: 'Alocar requisitos no projeto', level: 'Primeiros passos', icon: 'link', summary: 'Abas Gap e Alocados, seções por requisito e edição em lote.' },
+    { id: 'core', title: 'Marcar o que existe no sistema core', level: 'No dia a dia', icon: 'code', summary: 'O painel Desenvolvimento: o que precisa ser desenvolvido e o que já existe.' },
+    { id: 'arvore', title: 'Ler a árvore e o mapa de blocos', level: 'No dia a dia', icon: 'tree', summary: 'Visões Árvore e Blocos, filtros e a exportação do organograma.' },
+    { id: 'exportar', title: 'Gerar a especificação e o Excel', level: 'No dia a dia', icon: 'grid', summary: 'Documento para a TI (PDF/Word) e a planilha com cores e filtros.' },
+    { id: 'equipe', title: 'Trabalhar em equipe (SharePoint)', level: 'Avançado', icon: 'refresh', summary: 'Conectar o arquivo da equipe, sincronização e conflitos.' },
+  ];
+
+  /** Fontes do vídeo, na ordem: ao lado do app, um nível acima (dist/) e o site publicado. */
+  const sources = rel => {
+    const out = [rel, '../' + rel];
+    if (location.protocol === 'file:' || !location.href.startsWith(ONLINE)) out.push(ONLINE + rel);
+    return [...new Set(out)];
+  };
+
+  window.Tutoriais = { LIST, sources, ONLINE, get: id => LIST.find(t => t.id === id) };
+})();
+
+</script>
+  <script>
 /* ==========================================================================
    App — roteamento e telas
    Telas: Projetos (#/) · Projeto (#/projeto/:id) · Biblioteca (#/requisitos)
@@ -5560,6 +5656,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     [/^\/requisito\/([^/]+)$/, (m, q) => ReqView(m[1], q), 'library'],
     [/^\/comparar$/, (m, q) => CompareView(q), 'compare'],
     [/^\/configuracoes$/, () => SettingsView(), 'settings'],
+    [/^\/aprender(?:\/([^/]+))?$/, m => LearnView(m[1]), 'learn'],
   ];
 
   function parseHash() {
@@ -7212,7 +7309,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             <li>Um requisito pode pertencer a <b>várias seções</b> — ex.: “Campo nome” em Cotação, Proposta e Impressão.</li>
             <li>Depois de salvo, aloque-o em <b>quantos projetos</b> quiser, escolhendo as seções que se aplicam em cada um.</li>
             <li>Toda alteração fica registrada no <b>histórico</b>, com o que mudou.</li>
-          </ul></div>`;
+          </ul>
+          <a class="btn btn-sm mt-2" href="#/aprender/criar-requisito">${icon('sparkles')}Ver o vídeo: criar um requisito</a></div>`;
         return;
       }
       const projs = Store.projectsOfReq(r.id);
@@ -7563,6 +7661,84 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ------------------------------------------------------------------ */
   /* Tela: Configurações da ferramenta (lista de ramos)                 */
   /* ------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------ */
+  /* Tela: Aprender (trilha de tutoriais em vídeo)                       */
+  /* ------------------------------------------------------------------ */
+  function LearnView(id) {
+    const T = Tutoriais.LIST;
+    const cur = Tutoriais.get(id) || T.find(t => t.ready);
+    const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    const levels = [...new Set(T.map(t => t.level))];
+    const done = new Set(JSON.parse(localStorage.getItem('gap-analysis:tutoriais') || '[]'));
+    const ready = T.filter(t => t.ready).length;
+
+    const item = (t, i) => `<a class="lv-item ${t.id === cur.id ? 'active' : ''} ${t.ready ? '' : 'soon'}" ${t.ready ? `href="#/aprender/${t.id}"` : 'aria-disabled="true"'}>
+        <span class="lv-num">${done.has(t.id) ? icon('check') : i + 1}</span>
+        <span class="lv-txt"><span class="lv-title">${esc(t.title)}</span><span class="lv-sum">${esc(t.summary)}</span></span>
+        <span class="lv-meta">${t.ready ? `${icon('clock')}${t.duration}` : 'em breve'}</span></a>`;
+    let n = 0;
+    const html = `
+      <div class="ds-page-head">
+        <div><div class="eyebrow">${icon('sparkles')}Aprender</div>
+          <h1>Aprenda a usar o Gap Analysis</h1>
+          <p>Vídeos curtos, do começo ao fim de cada tarefa. Clique num passo para pular direto para ele no vídeo.</p></div>
+      </div>
+      <div class="learn">
+        <aside class="card lv-path">
+          <div class="lv-head"><b>Trilha</b><span class="subtle xs">${ready} de ${T.length} disponíveis</span></div>
+          ${levels.map(l => `<div class="lv-level">${esc(l)}</div>${T.filter(t => t.level === l).map(t => item(t, n++)).join('')}`).join('')}
+        </aside>
+        <section class="lv-main">
+          <div class="card lv-player">
+            <div class="lv-video">
+              <video id="lv-video" controls autoplay muted playsinline preload="metadata" poster="${Tutoriais.sources(cur.poster)[0]}">
+                ${Tutoriais.sources(cur.video).map(u => `<source src="${esc(u)}" type="video/mp4">`).join('')}
+              </video>
+              <div class="lv-fail hidden" id="lv-fail">${icon('alert')}<div><b>O vídeo não abriu nesta cópia.</b>
+                <p>No arquivo único (.html), os vídeos ficam no site. Abra esta página online:
+                <a href="${Tutoriais.ONLINE}#/aprender/${cur.id}" target="_blank" rel="noopener">${esc(Tutoriais.ONLINE.replace(/^https:\/\//, ''))}</a></p></div></div>
+            </div>
+            <div class="lv-bar">
+              <div><div class="eyebrow">${esc(cur.level)} · ${cur.duration}</div><h2>${esc(cur.title)}</h2><p class="muted">${esc(cur.summary)}</p></div>
+              <div class="row gap-2">
+                <button class="btn btn-sm" data-act="speed" title="Velocidade do vídeo">${icon('clock')}<span id="lv-speed">1×</span></button>
+                <button class="btn btn-sm ${done.has(cur.id) ? 'btn-soft' : ''}" data-act="done">${icon('check')}${done.has(cur.id) ? 'Concluído' : 'Marcar como visto'}</button>
+              </div>
+            </div>
+          </div>
+          <div class="card lv-steps">
+            <div class="card-head"><h3>${icon('list')}Passo a passo</h3><span class="subtle xs">clique para ver no vídeo</span></div>
+            <ol>${cur.steps.map((st, i) => `<li><button type="button" class="lv-step" data-t="${st.t}" data-i="${i}">
+                <span class="lv-sn">${i + 1}</span><span class="lv-st"><span class="lv-stt">${esc(st.title)} <span class="lv-time">${fmt(st.t)}</span></span><span class="lv-sd">${st.text}</span></span></button></li>`).join('')}</ol>
+            <div class="lv-next">${(() => { const nx = T[T.indexOf(cur) + 1];
+              return `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Experimentar agora: criar um requisito</a>
+                ${nx ? `<span class="subtle small">Próximo: <b>${esc(nx.title)}</b>${nx.ready ? '' : ' (em breve)'}</span>` : ''}`; })()}</div>
+          </div>
+        </section>
+      </div>`;
+    return {
+      title: 'Aprender', crumbs: [{ label: 'Aprender' }, { label: cur.title }],
+      html,
+      mount(root) {
+        const v = $('#lv-video', root), steps = $$('.lv-step', root);
+        const srcs = $$('source', v);
+        srcs[srcs.length - 1].addEventListener('error', () => { $('#lv-fail', root).classList.remove('hidden'); v.classList.add('hidden'); });
+        v.addEventListener('timeupdate', () => {
+          let k = 0; cur.steps.forEach((st, i) => { if (v.currentTime + .15 >= st.t) k = i; });
+          steps.forEach((b, i) => b.classList.toggle('on', i === k));
+        });
+        v.addEventListener('ended', () => { done.add(cur.id); localStorage.setItem('gap-analysis:tutoriais', JSON.stringify([...done])); });
+        root.addEventListener('click', e => {
+          const st = e.target.closest('.lv-step');
+          if (st) { v.currentTime = +st.dataset.t; v.play().catch(() => {}); v.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+          const t = e.target.closest('[data-act]'); if (!t) return;
+          if (t.dataset.act === 'speed') { const sp = [1, 1.5, 2, .75]; const nx = sp[(sp.indexOf(v.playbackRate) + 1) % sp.length]; v.playbackRate = nx; $('#lv-speed', root).textContent = String(nx).replace('.', ',') + '×'; }
+          if (t.dataset.act === 'done') { done.has(cur.id) ? done.delete(cur.id) : done.add(cur.id); localStorage.setItem('gap-analysis:tutoriais', JSON.stringify([...done])); rerender(); }
+        });
+      },
+    };
+  }
+
   function SettingsView() {
     // As duas listas da ferramenta usam a mesma tela: blocos e ramos
     const KINDS = {

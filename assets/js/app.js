@@ -38,6 +38,7 @@
     [/^\/requisito\/([^/]+)$/, (m, q) => ReqView(m[1], q), 'library'],
     [/^\/comparar$/, (m, q) => CompareView(q), 'compare'],
     [/^\/configuracoes$/, () => SettingsView(), 'settings'],
+    [/^\/aprender(?:\/([^/]+))?$/, m => LearnView(m[1]), 'learn'],
   ];
 
   function parseHash() {
@@ -1690,7 +1691,8 @@
             <li>Um requisito pode pertencer a <b>várias seções</b> — ex.: “Campo nome” em Cotação, Proposta e Impressão.</li>
             <li>Depois de salvo, aloque-o em <b>quantos projetos</b> quiser, escolhendo as seções que se aplicam em cada um.</li>
             <li>Toda alteração fica registrada no <b>histórico</b>, com o que mudou.</li>
-          </ul></div>`;
+          </ul>
+          <a class="btn btn-sm mt-2" href="#/aprender/criar-requisito">${icon('sparkles')}Ver o vídeo: criar um requisito</a></div>`;
         return;
       }
       const projs = Store.projectsOfReq(r.id);
@@ -2041,6 +2043,84 @@
   /* ------------------------------------------------------------------ */
   /* Tela: Configurações da ferramenta (lista de ramos)                 */
   /* ------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------ */
+  /* Tela: Aprender (trilha de tutoriais em vídeo)                       */
+  /* ------------------------------------------------------------------ */
+  function LearnView(id) {
+    const T = Tutoriais.LIST;
+    const cur = Tutoriais.get(id) || T.find(t => t.ready);
+    const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    const levels = [...new Set(T.map(t => t.level))];
+    const done = new Set(JSON.parse(localStorage.getItem('gap-analysis:tutoriais') || '[]'));
+    const ready = T.filter(t => t.ready).length;
+
+    const item = (t, i) => `<a class="lv-item ${t.id === cur.id ? 'active' : ''} ${t.ready ? '' : 'soon'}" ${t.ready ? `href="#/aprender/${t.id}"` : 'aria-disabled="true"'}>
+        <span class="lv-num">${done.has(t.id) ? icon('check') : i + 1}</span>
+        <span class="lv-txt"><span class="lv-title">${esc(t.title)}</span><span class="lv-sum">${esc(t.summary)}</span></span>
+        <span class="lv-meta">${t.ready ? `${icon('clock')}${t.duration}` : 'em breve'}</span></a>`;
+    let n = 0;
+    const html = `
+      <div class="ds-page-head">
+        <div><div class="eyebrow">${icon('sparkles')}Aprender</div>
+          <h1>Aprenda a usar o Gap Analysis</h1>
+          <p>Vídeos curtos, do começo ao fim de cada tarefa. Clique num passo para pular direto para ele no vídeo.</p></div>
+      </div>
+      <div class="learn">
+        <aside class="card lv-path">
+          <div class="lv-head"><b>Trilha</b><span class="subtle xs">${ready} de ${T.length} disponíveis</span></div>
+          ${levels.map(l => `<div class="lv-level">${esc(l)}</div>${T.filter(t => t.level === l).map(t => item(t, n++)).join('')}`).join('')}
+        </aside>
+        <section class="lv-main">
+          <div class="card lv-player">
+            <div class="lv-video">
+              <video id="lv-video" controls autoplay muted playsinline preload="metadata" poster="${Tutoriais.sources(cur.poster)[0]}">
+                ${Tutoriais.sources(cur.video).map(u => `<source src="${esc(u)}" type="video/mp4">`).join('')}
+              </video>
+              <div class="lv-fail hidden" id="lv-fail">${icon('alert')}<div><b>O vídeo não abriu nesta cópia.</b>
+                <p>No arquivo único (.html), os vídeos ficam no site. Abra esta página online:
+                <a href="${Tutoriais.ONLINE}#/aprender/${cur.id}" target="_blank" rel="noopener">${esc(Tutoriais.ONLINE.replace(/^https:\/\//, ''))}</a></p></div></div>
+            </div>
+            <div class="lv-bar">
+              <div><div class="eyebrow">${esc(cur.level)} · ${cur.duration}</div><h2>${esc(cur.title)}</h2><p class="muted">${esc(cur.summary)}</p></div>
+              <div class="row gap-2">
+                <button class="btn btn-sm" data-act="speed" title="Velocidade do vídeo">${icon('clock')}<span id="lv-speed">1×</span></button>
+                <button class="btn btn-sm ${done.has(cur.id) ? 'btn-soft' : ''}" data-act="done">${icon('check')}${done.has(cur.id) ? 'Concluído' : 'Marcar como visto'}</button>
+              </div>
+            </div>
+          </div>
+          <div class="card lv-steps">
+            <div class="card-head"><h3>${icon('list')}Passo a passo</h3><span class="subtle xs">clique para ver no vídeo</span></div>
+            <ol>${cur.steps.map((st, i) => `<li><button type="button" class="lv-step" data-t="${st.t}" data-i="${i}">
+                <span class="lv-sn">${i + 1}</span><span class="lv-st"><span class="lv-stt">${esc(st.title)} <span class="lv-time">${fmt(st.t)}</span></span><span class="lv-sd">${st.text}</span></span></button></li>`).join('')}</ol>
+            <div class="lv-next">${(() => { const nx = T[T.indexOf(cur) + 1];
+              return `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Experimentar agora: criar um requisito</a>
+                ${nx ? `<span class="subtle small">Próximo: <b>${esc(nx.title)}</b>${nx.ready ? '' : ' (em breve)'}</span>` : ''}`; })()}</div>
+          </div>
+        </section>
+      </div>`;
+    return {
+      title: 'Aprender', crumbs: [{ label: 'Aprender' }, { label: cur.title }],
+      html,
+      mount(root) {
+        const v = $('#lv-video', root), steps = $$('.lv-step', root);
+        const srcs = $$('source', v);
+        srcs[srcs.length - 1].addEventListener('error', () => { $('#lv-fail', root).classList.remove('hidden'); v.classList.add('hidden'); });
+        v.addEventListener('timeupdate', () => {
+          let k = 0; cur.steps.forEach((st, i) => { if (v.currentTime + .15 >= st.t) k = i; });
+          steps.forEach((b, i) => b.classList.toggle('on', i === k));
+        });
+        v.addEventListener('ended', () => { done.add(cur.id); localStorage.setItem('gap-analysis:tutoriais', JSON.stringify([...done])); });
+        root.addEventListener('click', e => {
+          const st = e.target.closest('.lv-step');
+          if (st) { v.currentTime = +st.dataset.t; v.play().catch(() => {}); v.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+          const t = e.target.closest('[data-act]'); if (!t) return;
+          if (t.dataset.act === 'speed') { const sp = [1, 1.5, 2, .75]; const nx = sp[(sp.indexOf(v.playbackRate) + 1) % sp.length]; v.playbackRate = nx; $('#lv-speed', root).textContent = String(nx).replace('.', ',') + '×'; }
+          if (t.dataset.act === 'done') { done.has(cur.id) ? done.delete(cur.id) : done.add(cur.id); localStorage.setItem('gap-analysis:tutoriais', JSON.stringify([...done])); rerender(); }
+        });
+      },
+    };
+  }
+
   function SettingsView() {
     // As duas listas da ferramenta usam a mesma tela: blocos e ramos
     const KINDS = {
