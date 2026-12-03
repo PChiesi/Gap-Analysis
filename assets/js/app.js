@@ -253,7 +253,7 @@
   const blocoColor = id => Store.getBloco(id)?.color || 'var(--ink-400)';
   /** Linha de cabeçalho de grupo (por bloco) para tabelas. extra = HTML à direita. */
   const blocoHeaderRow = (blocoId, colspan, label, extra = '', lead = '') => `<tr class="grp-row" style="--c:${blocoColor(blocoId)}"><td colspan="${colspan}">
-      <div class="grp-in">${lead}<span class="grp-name">${icon('box')}${esc(blocoName(blocoId))}</span><span class="grp-count">${label}</span><span class="grow"></span>${extra}</div></td></tr>`;
+      <div class="grp-in">${lead}<span class="grp-ic">${icon('box')}</span><span class="grp-title"><span class="grp-eyebrow">Bloco</span><span class="grp-name">${esc(blocoName(blocoId))}</span></span><span class="grp-count">${label}</span><span class="grow"></span>${extra}</div></td></tr>`;
   function blocoPicker(selected) {
     const blocos = Store.state.blocos;
     const chip = (id, name, color, cls = '') => `<button type="button" class="chip chip-bloco ${cls} ${(selected || '') === id ? 'on' : ''}" ${color ? `style="--c:${color}"` : ''} data-bloco-pick="${id}" aria-pressed="${(selected || '') === id}">
@@ -1073,7 +1073,7 @@
         if (!grouped || (i > 0 && (rows[i - 1].bloco || null) === (r.bloco || null))) return '';
         const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
         const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
-        return blocoHeaderRow(r.bloco, 7, `${al} de ${UI.plural(inB.length, 'requisito', 'requisitos')} alocados`,
+        return blocoHeaderRow(r.bloco, 7, `${al} de ${inB.length} ${inB.length === 1 ? 'alocado' : 'alocados'}`,
           prodButton(p, r.bloco || '__sem', { compact: true }) + `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
           `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
       };
