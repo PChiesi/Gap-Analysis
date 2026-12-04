@@ -2443,14 +2443,19 @@ body.meet-focus .mt-name { font-size: 19px; }
   }
 
   /** Compara dois projetos. `sectionId` opcional restringe a análise a uma jornada. */
+  /** Filtros aceitam várias opções separadas por vírgula ('' = todas). */
   function compare(projA, projB, sectionId, ramoId, blocoId) {
+    const L = v => (v ? String(v).split(',').filter(Boolean) : []);
+    const secs = L(sectionId), ramos = L(ramoId), blocos = L(blocoId);
     const inProj = (p, r) => {
       const a = allocOf(p, r.id);
       if (!a) return null;
-      if (sectionId) return a.sections.includes(sectionId) ? a : null;
+      if (secs.length) return a.sections.some(x => secs.includes(x)) ? a : null;
       return a;
     };
-    const lib = state.requirements.filter(r => (!sectionId || r.sections.includes(sectionId)) && (!ramoId || (ramoId === '__geral' ? !r.ramos.length : r.ramos.includes(ramoId))) && (!blocoId || (blocoId === '__sem' ? !r.bloco : r.bloco === blocoId)));
+    const lib = state.requirements.filter(r => (!secs.length || r.sections.some(x => secs.includes(x)))
+      && (!ramos.length || ramos.some(x => x === '__geral' ? !r.ramos.length : r.ramos.includes(x)))
+      && (!blocos.length || blocos.some(x => x === '__sem' ? !r.bloco : r.bloco === x)));
     const res = { both: [], onlyA: [], onlyB: [], none: [], lib: lib.length };
     lib.forEach(r => {
       const a = inProj(projA, r), b = inProj(projB, r);
@@ -2651,7 +2656,7 @@ body.meet-focus .mt-name { font-size: 19px; }
       const p = getProject(projectId);
       const cur = allocOf(p, id);
       const curSecs = cur ? cur.sections : [];
-      const add = mode === 'all' ? r.sections : r.sections.filter(s => s === mode);
+      const add = mode === 'all' ? r.sections : r.sections.filter(s => String(mode).split(',').includes(s));
       setAllocation(projectId, id, Array.from(new Set([...curSecs, ...add])), { silent: true });
     });
     persist();
@@ -6692,19 +6697,28 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       <div class="hint">${hint}</div>
     </div>`;
   const ramoNames = ids => (ids || []).map(id => Store.getRamo(id)?.name).filter(Boolean).join(', ');
+  /* Filtros com várias opções: o valor é a lista das opções marcadas, separadas por vírgula ('' = todas). */
+  const fv = v => (v ? String(v).split(',').filter(Boolean) : []);
+  const fhas = (v, x) => fv(v).includes(x);
+  const fok = (v, x) => !v || fhas(v, x);                       // o valor do requisito está entre os marcados
+  const fany = (v, list) => !v || fv(v).some(x => list.includes(x)); // alguma das jornadas marcadas
+  const ftoggle = (v, x) => { const set = new Set(fv(v)); set.has(x) ? set.delete(x) : set.add(x); return [...set].join(','); };
+  const fsingle = v => (fv(v).length === 1 ? fv(v)[0] : '');
+  const secNamesOf = v => fv(v).map(id => Store.SECTION_MAP[id]?.name).filter(Boolean);
+  const joinE = list => list.length > 1 ? list.slice(0, -1).join(', ') + ' e ' + list[list.length - 1] : (list[0] || '');
   // Filtro de ramo: só aquele ramo; '__geral' = requisitos sem ramo
-  const ramoFilterOk = (r, f) => !f || (f === '__geral' ? !r.ramos.length : r.ramos.includes(f));
+  const ramoFilterOk = (r, f) => !f || fv(f).some(x => x === '__geral' ? !r.ramos.length : r.ramos.includes(x));
 
-  /* ----- Barra de filtro: rótulo + chips (escolha única; clicar no ativo desmarca) -----
+  /* ----- Barra de filtro: rótulo + chips (várias opções; clicar de novo desmarca; "Todos" limpa) -----
      options: [{ id, name, count, color, cls }]. count = quantos ficam se escolher a opção. */
   function filterBar({ key, label, iconName = 'filter', all = 'Todas', total, options, value, hint }) {
     const chip = (v, name, count, color, cls = '') => {
-      const on = (value || '') === v;
+      const on = v ? fhas(value, v) : !value;
       return `<button type="button" class="fchip ${cls} ${on ? 'on' : ''} ${count === 0 && !on ? 'zero' : ''}" ${color ? `style="--c:${color}"` : ''}
-          data-f="${key}" data-v="${v}" role="radio" aria-checked="${on}" title="${on && v ? 'Clique para remover este filtro' : 'Filtrar por ' + esc(name)}">
+          data-f="${key}" data-v="${v}" role="${v ? 'checkbox' : 'radio'}" aria-checked="${on}" title="${on && v ? 'Clique para tirar esta opção do filtro' : v ? (value ? 'Somar ao filtro: ' : 'Filtrar por ') + esc(name) : 'Mostrar todos'}">
         ${cls.includes('is-dev') ? icon(cls.includes('dev-dev') ? 'code' : cls.includes('dev-core') ? 'database' : 'help', 'fic') : cls.includes('is-ramo') ? icon('tag', 'fic') : cls.includes('is-bloco') ? icon('box', 'fic') : color ? '<span class="fdot"></span>' : ''}<span>${esc(name)}</span>${count !== undefined ? `<span class="fcount">${count}</span>` : ''}${on && v ? `<span class="fx">${icon('x')}</span>` : ''}</button>`;
     };
-    return `<div class="fbar ${value ? 'active' : ''}" role="radiogroup" aria-label="Filtrar por ${esc(label)}">
+    return `<div class="fbar ${value ? 'active' : ''}" role="group" aria-label="Filtrar por ${esc(label)} (pode marcar mais de uma opção)">
       <span class="fbar-label">${icon(iconName)}${esc(label)}${hint ? `<span class="fbar-hint">${hint}</span>` : ''}</span>
       <div class="fbar-chips">${chip('', all, total)}${options.map(o => chip(o.id, o.name, o.count, o.color, o.cls)).join('')}</div>
     </div>`;
@@ -6727,14 +6741,16 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const body = fp.querySelector('.fp-body'); if (!body) return;
       const act = [];
       $$('.fbar', body).forEach(bar => {
-        const on = bar.querySelector('.fchip.on:not([data-v=""])'); if (!on) return;
+        const ons = $$('.fchip.on:not([data-v=""])', bar); if (!ons.length) return;
         const lbl = bar.querySelector('.fbar-label')?.childNodes; let name = '';
         if (lbl) lbl.forEach(n => { if (n.nodeType === 3) name += n.textContent; });
-        act.push({ label: name.trim(), value: on.querySelector('span:not(.fcount):not(.fx):not(.fdot)')?.textContent || on.textContent.trim(), el: on });
+        const txt = on => on.querySelector('span:not(.fcount):not(.fx):not(.fdot)')?.textContent || on.textContent.trim();
+        // × tira o filtro inteiro (clica em "Todos")
+        act.push({ label: name.trim(), value: ons.map(txt).join(' ou '), el: bar.querySelector('.fchip[data-v=""]') || ons[0] });
       });
       $$('.segmented[data-fp-seg]', body).forEach(seg => {
-        const on = seg.querySelector('button.active'); if (!on || on.hasAttribute('data-fdef')) return;
-        act.push({ label: seg.dataset.fpSeg, value: on.textContent.trim(), el: seg.querySelector('[data-fdef]') });
+        const ons = $$('button.active:not([data-fdef])', seg); if (!ons.length) return;
+        act.push({ label: seg.dataset.fpSeg, value: ons.map(b => b.textContent.trim()).join(' ou '), el: seg.querySelector('[data-fdef]') });
       });
       fp._act = act.map(a => a.el);
       const html = act.map((a, i) => `<button type="button" class="fp-chip" data-fp-clear="${i}" title="Remover este filtro"><span class="fp-k">${esc(a.label)}</span>${esc(a.value)}${icon('x')}</button>`).join('')
@@ -6765,9 +6781,12 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   });
 
   // Blocos: filtro ('__sem' = requisitos sem bloco), opções de chip e seletor único do cadastro
-  const cotFilterOk = (r, f) => !f || (f === 'sim' ? r.cotador === true : f === 'nao' ? r.cotador === false : r.cotador !== true && r.cotador !== false);
-  const coreFilterOk = (r, f) => !f || (f === 'sim' ? r.core === true : f === 'nao' ? r.core === false : r.core !== true && r.core !== false);
-  const blocoFilterOk = (r, f) => !f || (f === '__sem' ? !r.bloco : r.bloco === f);
+  const cotFilterOk = (r, f) => !f || fv(f).some(x => x === 'sim' ? r.cotador === true : x === 'nao' ? r.cotador === false : r.cotador !== true && r.cotador !== false);
+  const coreFilterOk = (r, f) => !f || fv(f).some(x => x === 'sim' ? r.core === true : x === 'nao' ? r.core === false : r.core !== true && r.core !== false);
+  const blocoFilterOk = (r, f) => !f || fv(f).some(x => x === '__sem' ? !r.bloco : r.bloco === x);
+  const cleanBlocos = v => fv(v).filter(b => b === '__sem' || Store.getBloco(b)).join(',');
+  const cleanSecs = v => fv(v).filter(x => Store.SECTION_MAP[x]).join(',');
+  const cleanRamos = v => fv(v).filter(x => x === '__geral' || Store.getRamo(x)).join(',');
   const blocoOptions = countFn => Store.state.blocos.map(x => ({ id: x.id, name: x.name, color: x.color, cls: 'is-bloco', count: countFn ? countFn(x.id) : undefined }))
     .concat([{ id: '__sem', name: 'Sem bloco', cls: 'is-bloco is-sem', count: countFn ? countFn('__sem') : undefined }]);
   const blocoName = id => Store.getBloco(id)?.name || 'Sem bloco';
@@ -6804,7 +6823,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   const ramoOptions = countFn => Store.state.ramos.map(x => ({ id: x.id, name: x.name, color: x.color, cls: 'is-ramo', count: countFn ? countFn(x.id) : undefined }))
     .concat([{ id: '__geral', name: 'Só gerais (sem ramo)', cls: 'is-ramo is-geral', count: countFn ? countFn('__geral') : undefined }]);
   /** Lê o clique num chip de filtro: devolve o novo valor (clicar no ativo limpa) ou null se não foi chip. */
-  const fchipValue = (t, current) => t.dataset.v === (current || '') ? '' : t.dataset.v;
+  const fchipValue = (t, current) => (t.dataset.v ? ftoggle(current, t.dataset.v) : '');
 
   function csv(rows) {
     // Texto que começa com = + - @ vira fórmula no Excel: um apóstrofo na frente mantém como texto
@@ -7524,7 +7543,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
     const st = vs.proj[id] = vs.proj[id] || { tab: 'gap', section: '', bloco: '', core: '', q: '', sel: new Set(), view: 'list', showGap: true, collapsed: new Set(), openBlocks: new Set(), group: true };
     const hasBlocos = () => Store.state.blocos.length > 0;
-    if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
+    st.bloco = cleanBlocos(st.bloco); st.section = cleanSecs(st.section);
     if (!Store.state.requirements.length) st.tab = 'all';
     if (st.core === undefined) st.core = '';
     if (st.rstatus === undefined) st.rstatus = '';
@@ -7581,8 +7600,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
 
     function rowsFor(tab) {
       const sc = scopeIds();
-      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && (!st.rstatus || Store.statusOf(p, r.id) === st.rstatus) && cotFilterOk(r, st.cot) && matches(r, st.q));
-      const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
+      const reqs = relevant().filter(r => fany(st.section, r.sections) && blocoFilterOk(r, st.bloco) && fok(st.core, devKey(r.core)) && fok(st.rstatus, Store.statusOf(p, r.id)) && cotFilterOk(r, st.cot) && matches(r, st.q));
+      const isIn = r => { const a = Store.allocOf(p, r.id); return a && fany(st.section, a.sections); };
       // Backlog: continua alocado (não é gap), mas sai da lista de alocados — fica para uma segunda fase
       if (tab === 'alloc') return reqs.filter(r => isIn(r) && !Store.isBacklog(p, r.id));
       if (tab === 'backlog') return reqs.filter(r => isIn(r) && Store.isBacklog(p, r.id));
@@ -7609,12 +7628,12 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             </div>
           </div>
           <div class="ps-sections">
-            <div class="ps-hint">${icon('filter')}${st.section ? `Filtrando por <b>${esc(Store.SECTION_MAP[st.section].name)}</b> — clique de novo para ver todas` : 'Clique numa jornada para filtrar a lista'}</div>
+            <div class="ps-hint">${icon('filter')}${st.section ? `Filtrando por <b>${esc(joinE(secNamesOf(st.section)))}</b> — clique de novo para tirar` : 'Clique numa ou mais jornadas para filtrar a lista'}</div>
             ${c.bySection.map(s => `
-              <button class="ps-sec ${st.section === s.section.id ? 'active' : ''}" data-sec="${s.section.id}" style="--c:${s.section.color}" ${!s.total ? 'disabled' : ''}
-                title="${st.section === s.section.id ? 'Remover filtro' : 'Filtrar a lista por ' + esc(s.section.name)}" aria-pressed="${st.section === s.section.id}">
+              <button class="ps-sec ${fhas(st.section, s.section.id) ? 'active' : ''}" data-sec="${s.section.id}" style="--c:${s.section.color}" ${!s.total ? 'disabled' : ''}
+                title="${fhas(st.section, s.section.id) ? 'Remover filtro' : 'Filtrar a lista por ' + esc(s.section.name)}" aria-pressed="${fhas(st.section, s.section.id)}">
                 <div class="row" style="justify-content:space-between"><span class="ps-name"><span class="dot"></span>${esc(s.section.name)}</span>
-                <span class="ps-count">${s.done}<span>/${s.total}</span>${icon(st.section === s.section.id ? 'x' : 'filter', 'ps-fic')}</span></div>
+                <span class="ps-count">${s.done}<span>/${s.total}</span>${icon(fhas(st.section, s.section.id) ? 'x' : 'filter', 'ps-fic')}</span></div>
                 <div class="progress"><span style="width:${s.pct * 100}%"></span></div>
               </button>`).join('')}
           </div>
@@ -7627,7 +7646,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const d = Store.devSummary(p);
       if (!d.total) { box.innerHTML = ''; return; }
       const pc = n => Math.round(n / d.total * 100);
-      const tile = k => { const n = k === 'sim' ? d.core : k === 'nao' ? d.dev : d.ni, x = DEV[k], on = st.core === k;
+      const tile = k => { const n = k === 'sim' ? d.core : k === 'nao' ? d.dev : d.ni, x = DEV[k], on = fhas(st.core, k);
         return `<button class="dev-tile ${x.cls} ${on ? 'active' : ''}" data-pcore="${k}" aria-pressed="${on}" title="${on ? 'Remover filtro' : 'Ver na lista: ' + x.label}">
           <span class="dev-ic">${icon(x.icon)}</span>
           <span class="dev-num">${n}<small>${pc(n)}%</small></span>
@@ -7636,7 +7655,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       box.innerHTML = `<div class="card dev-card">
         <div class="dev-head"><div><h3>${icon('code')}Desenvolvimento</h3>
           <p class="subtle small">Dos <b>${UI.plural(d.total, 'requisito alocado', 'requisitos alocados')}</b> neste projeto, o que precisa ser desenvolvido e o que já existe no sistema core.</p></div>
-          ${st.core ? `<button class="btn btn-sm btn-ghost" data-pcore="${st.core}">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num indicador para filtrar a lista</span>'}</div>
+          ${st.core ? `<button class="btn btn-sm btn-ghost" data-pcore="__clear">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num indicador para filtrar a lista</span>'}</div>
         <div class="dev-bar" role="img" aria-label="${d.dev} a desenvolver, ${d.core} no core, ${d.ni} não avaliados">
           ${d.dev ? `<span class="dev-dev" style="flex:${d.dev}"></span>` : ''}${d.core ? `<span class="dev-core" style="flex:${d.core}"></span>` : ''}${d.ni ? `<span class="dev-ni" style="flex:${d.ni}"></span>` : ''}</div>
         <div class="dev-tiles">${tile('nao')}${tile('sim')}${tile('ni')}</div>
@@ -7655,11 +7674,11 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       box.innerHTML = `<div class="card dev-card st-card">
         <div class="dev-head"><div><h3>${icon('check')}Requisitos por status</h3>
           <p class="subtle small">${ss.total ? `Dos <b>${UI.plural(ss.total, 'requisito alocado', 'requisitos alocados')}</b>, <b>${ss.pending}</b> ainda ${ss.pending === 1 ? 'tem' : 'têm'} pendência — é onde focar a escrita.` : 'Nenhum requisito alocado fora do backlog.'}</p></div>
-          <div class="row gap-2">${st.rstatus ? `<button class="btn btn-sm btn-ghost" data-pstatus="${st.rstatus}">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num status para filtrar a lista</span>'}
+          <div class="row gap-2">${st.rstatus ? `<button class="btn btn-sm btn-ghost" data-pstatus="__clear">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num status para filtrar a lista</span>'}
             <a class="btn btn-sm" href="#/projeto/${p.id}/reuniao">${icon('users')}Abrir modo reunião</a></div></div>
         ${ss.total ? `<div class="dev-bar" role="img" aria-label="${Store.REQ_STATUS.map(x => ss.by[x.id].length + ' ' + x.name).join(', ')}">
           ${Store.REQ_STATUS.map(x => ss.by[x.id].length ? `<span style="flex:${ss.by[x.id].length};background:${x.color}"></span>` : '').join('')}</div>` : ''}
-        <div class="dev-tiles st-tiles">${Store.REQ_STATUS.map(x => { const n = ss.by[x.id].length, on = st.rstatus === x.id;
+        <div class="dev-tiles st-tiles">${Store.REQ_STATUS.map(x => { const n = ss.by[x.id].length, on = fhas(st.rstatus, x.id);
           return `<button class="dev-tile st-tile ${on ? 'active' : ''}" style="--c:${x.color}" data-pstatus="${x.id}" aria-pressed="${on}" title="${on ? 'Remover filtro' : 'Ver na lista: ' + esc(x.name)}" ${!n ? 'disabled' : ''}>
             <span class="dev-ic">${icon(STATUS_IC[x.id])}</span><span class="dev-num">${n}<small>${pc(n)}%</small></span>
             <span class="dev-lbl">${esc(x.name)}</span><span class="dev-sub">${sub[x.id]}</span></button>`; }).join('')}
@@ -7714,7 +7733,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       }
       if (!rows.length) {
         const msg = st.q ? ['search', 'Nada encontrado', `Nenhum requisito corresponde a “${esc(st.q)}”.`]
-          : st.tab === 'gap' ? ['check', 'Nenhum gap aqui 🎉', st.section ? `Todos os requisitos de ${esc(Store.SECTION_MAP[st.section].name)} estão alocados neste projeto.` : 'Todos os requisitos da biblioteca estão alocados neste projeto.']
+          : st.tab === 'gap' ? ['check', 'Nenhum gap aqui 🎉', st.section ? `Todos os requisitos de ${esc(joinE(secNamesOf(st.section)))} estão alocados neste projeto.` : 'Todos os requisitos da biblioteca estão alocados neste projeto.']
           : st.tab === 'backlog' ? ['archive', 'Backlog vazio', 'Requisitos movidos para o backlog continuam no projeto (não viram gap), mas ficam para um segundo momento. Use o botão “Backlog” na linha do requisito alocado.']
             : ['layers', 'Nenhum requisito alocado', 'Vá até a aba “Gap” e aloque os requisitos que fazem parte desta especificação.'];
         box.innerHTML = emptyState({ iconName: msg[0], title: msg[1], text: msg[2] });
@@ -7765,7 +7784,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const n = st.sel.size, box = $('#pj-bulk', root);
       box.innerHTML = n ? `<div class="bulk-bar">
         <span class="strong">${UI.plural(n, 'selecionado', 'selecionados')}</span>
-        <button class="btn btn-sm btn-primary" data-bulk="alloc">${icon('link')}Alocar ${st.section ? 'em ' + esc(Store.SECTION_MAP[st.section].name) : 'em todas as jornadas'}</button>
+        <button class="btn btn-sm btn-primary" data-bulk="alloc">${icon('link')}Alocar ${st.section ? 'em ' + esc(joinE(secNamesOf(st.section))) : 'em todas as jornadas'}</button>
         ${st.tab === 'backlog' ? `<button class="btn btn-sm" data-bulk="unbacklog">${icon('arrowLeft')}Tirar do backlog</button>` : `<button class="btn btn-sm" data-bulk="backlog" title="Só os já alocados vão para o backlog">${icon('archive')}Mover para backlog</button>`}
         <button class="btn btn-sm" data-bulk="unalloc">${icon('unlink')}Remover do projeto</button>
         <button class="btn btn-sm btn-ghost" data-bulk="clear">Limpar seleção</button></div>` : '';
@@ -7781,7 +7800,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         return;
       }
       const c = Store.coverage(p);
-      const secs = S.filter(s => !st.section || s.id === st.section);
+      const secs = S.filter(s => fok(st.section, s.id));
       const q = st.q;
       const allocIn = (r, sid) => { const a = Store.allocOf(p, r.id); return !!a && a.sections.includes(sid); };
 
@@ -8073,12 +8092,12 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             const qs = new URLSearchParams({ projeto: p.id });
             if (st.section) qs.set('secao', st.section);
             if (p.ramos.length) qs.set('ramo', p.ramos.join(','));
-            if (st.bloco && st.bloco !== '__sem') qs.set('bloco', st.bloco);
+            if (fsingle(st.bloco) && fsingle(st.bloco) !== '__sem') qs.set('bloco', fsingle(st.bloco));
             go('#/requisito/novo?' + qs.toString()); return;
           }
           if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, p.id, t.dataset.statusSet, () => refresh(root)); return; }
           if (t.dataset.pstatus) {
-            st.rstatus = st.rstatus === t.dataset.pstatus ? '' : t.dataset.pstatus;
+            st.rstatus = t.dataset.pstatus === '__clear' ? '' : ftoggle(st.rstatus, t.dataset.pstatus);
             if (st.rstatus) { st.tab = 'alloc'; st.view = 'list'; }
             st.sel.clear(); refresh(root);
             if (st.rstatus) setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -8099,14 +8118,14 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           else if (t.dataset.coreSet) { e.stopPropagation(); coreMenu(t, t.dataset.coreSet, () => refresh(root)); }
           else if (t.dataset.pcore) {
             const k = t.dataset.pcore;
-            st.core = 'pcoreOnly' in t.dataset ? k : st.core === k ? '' : k;
+            st.core = k === '__clear' ? '' : 'pcoreOnly' in t.dataset ? k : ftoggle(st.core, k);
             // os indicadores contam os alocados: ao filtrar por eles, mostra a aba Alocados na lista
             if (st.core) { st.tab = 'alloc'; if (st.view !== 'list') { st.view = 'list'; } }
             st.sel.clear(); refresh(root);
             if (st.core) setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
           }
           else if (t.dataset.tab) { st.tab = t.dataset.tab; st.sel.clear(); paintTabs(root); paintList(root); }
-          else if (t.dataset.sec) { st.section = st.section === t.dataset.sec ? '' : t.dataset.sec; sec.value = st.section; refresh(root); }
+          else if (t.dataset.sec) { st.section = ftoggle(st.section, t.dataset.sec); sec.value = st.section; refresh(root); }
           else if (t.dataset.toggle) {
             const r = Store.getReq(rid), a = Store.allocOf(p, rid);
             const cur = a ? a.sections.slice() : [];
@@ -8118,7 +8137,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           }
           else if ('alloc' in t.dataset) {
             const r = Store.getReq(rid);
-            const secs = st.section ? [st.section] : r.sections;
+            const secs = st.section ? r.sections.filter(x => fhas(st.section, x)) : r.sections;
             Store.setAllocation(p.id, rid, secs);
             UI.toast(`${r.code} alocado`, 'success', { action: 'Desfazer', onAction: () => { Store.setAllocation(p.id, rid, []); refresh(root); } });
             refresh(root);
@@ -8163,9 +8182,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     if (query.has('uso')) st.usage = query.get('uso');
     if (query.has('ramo')) st.ramo = query.get('ramo');
     if (query.has('bloco')) st.bloco = query.get('bloco');
-    if (st.section && !Store.SECTION_MAP[st.section]) st.section = '';
-    if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
-    if (st.ramo && st.ramo !== '__geral' && !Store.getRamo(st.ramo)) st.ramo = '';
+    st.section = cleanSecs(st.section); st.bloco = cleanBlocos(st.bloco); st.ramo = cleanRamos(st.ramo);
     const reqs = Store.state.requirements;
 
     const html = `
@@ -8186,11 +8203,11 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
               </div></div>
             <div class="fbar fbar-seg"><span class="fbar-label">${icon('layers')}Sistema core</span>
               <div class="segmented" data-fp-seg="Sistema core" aria-label="Filtrar por existir no sistema core">
-                ${[['', 'Todos'], ['sim', 'Sim'], ['nao', 'Não'], ['ni', 'Não informado']].map(([k, l]) => `<button data-core-f="${k}" ${k === '' ? 'data-fdef' : ''} class="${st.core === k ? 'active' : ''}">${l}</button>`).join('')}
+                ${[['', 'Todos'], ['sim', 'Sim'], ['nao', 'Não'], ['ni', 'Não informado']].map(([k, l]) => `<button data-core-f="${k}" ${k === '' ? 'data-fdef' : ''} class="${(k ? fhas(st.core, k) : !st.core) ? 'active' : ''}">${l}</button>`).join('')}
               </div></div>
             <div class="fbar fbar-seg"><span class="fbar-label">${icon('grid')}Cotador</span>
               <div class="segmented" data-fp-seg="Cotador" aria-label="Filtrar por existir no cotador">
-                ${[['', 'Todos'], ['sim', 'Sim'], ['nao', 'Não'], ['ni', 'Não informado']].map(([k, l]) => `<button data-cot-f="${k}" ${k === '' ? 'data-fdef' : ''} class="${st.cot === k ? 'active' : ''}">${l}</button>`).join('')}
+                ${[['', 'Todos'], ['sim', 'Sim'], ['nao', 'Não'], ['ni', 'Não informado']].map(([k, l]) => `<button data-cot-f="${k}" ${k === '' ? 'data-fdef' : ''} class="${(k ? fhas(st.cot, k) : !st.cot) ? 'active' : ''}">${l}</button>`).join('')}
               </div></div>`)}
           <div class="filters-foot" id="l-ffoot"></div>
         </div>
@@ -8209,7 +8226,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       }
       // Filtros com contagem "facetada": cada chip mostra quantos ficariam se ele fosse escolhido
       const used = new Set(Store.state.projects.flatMap(p => p.allocations.map(a => a.reqId)));
-      const pass = (r, skip) => (skip === 'sec' || !st.section || r.sections.includes(st.section))
+      const pass = (r, skip) => (skip === 'sec' || fany(st.section, r.sections))
         && (skip === 'ramo' || ramoFilterOk(r, st.ramo))
         && (skip === 'bloco' || blocoFilterOk(r, st.bloco))
         && (st.usage === 'all' || (st.usage === 'used' ? used.has(r.id) : !used.has(r.id)))
@@ -8223,7 +8240,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const baseB = reqs.filter(r => pass(r, 'bloco'));
       $('#l-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'bloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: baseB.length, options: blocoOptions(id => baseB.filter(r => blocoFilterOk(r, id)).length), value: st.bloco }) : '';
       let rows = reqs.filter(r => pass(r)).map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
-      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.bloco && (st.bloco === '__sem' ? 'Sem bloco' : Store.getBloco(st.bloco)?.name), st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.core && ({ sim: 'Existe no core', nao: 'Não existe no core', ni: 'Core não informado' })[st.core], st.cot && ({ sim: 'Existe no cotador', nao: 'Não existe no cotador', ni: 'Cotador não informado' })[st.cot], st.q && `“${st.q}”`].filter(Boolean);
+      const active = [st.section && secNamesOf(st.section).join(' ou '), st.bloco && fv(st.bloco).map(b => b === '__sem' ? 'Sem bloco' : Store.getBloco(b)?.name).join(' ou '), st.ramo && fv(st.ramo).map(x => x === '__geral' ? 'Só gerais' : Store.getRamo(x)?.name).join(' ou '), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.core && fv(st.core).map(k => ({ sim: 'Existe no core', nao: 'Não existe no core', ni: 'Core não informado' })[k]).join(' ou '), st.cot && fv(st.cot).map(k => ({ sim: 'Existe no cotador', nao: 'Não existe no cotador', ni: 'Cotador não informado' })[k]).join(' ou '), st.q && `“${st.q}”`].filter(Boolean);
       $('#l-ffoot', root).innerHTML = `<span class="subtle small"><b>${UI.plural(rows.length, 'requisito', 'requisitos')}</b>${rows.length !== reqs.length ? ` de ${reqs.length}` : ''}${active.length ? ` · filtrando por ${active.map(esc).join(', ')}` : ''}</span>
         ${active.length ? `<button class="btn btn-sm btn-ghost" data-act="clear">${icon('x')}Limpar filtros</button>` : ''}`;
       const key = st.sortKey, dir = st.sortDir;
@@ -8266,14 +8283,14 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           if (e.target.closest('[data-stop]')) return; // link no cabeçalho do bloco
           const t = e.target.closest('[data-f],[data-usage],[data-core-f],[data-cot-f],[data-sort],[data-menu],[data-act],tr[data-id]');
           if (!t) return;
-          if (t.dataset.cotF !== undefined) { st.cot = t.dataset.cotF; $$('[data-cot-f]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); return; }
+          if (t.dataset.cotF !== undefined) { st.cot = t.dataset.cotF ? ftoggle(st.cot, t.dataset.cotF) : ''; $$('[data-cot-f]', root).forEach(b => b.classList.toggle('active', b.dataset.cotF ? fhas(st.cot, b.dataset.cotF) : !st.cot)); list(root); return; }
           if (t.dataset.f === 'sec') {
             st.section = fchipValue(t, st.section); list(root);
             history.replaceState(null, '', '#/requisitos' + (st.section ? '?secao=' + st.section : '')); lastHash = location.hash;
           }
           else if (t.dataset.f === 'ramo') { st.ramo = fchipValue(t, st.ramo); list(root); }
           else if (t.dataset.f === 'bloco') { st.bloco = fchipValue(t, st.bloco); list(root); }
-          else if (t.dataset.coreF !== undefined) { st.core = t.dataset.coreF; $$('[data-core-f]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); }
+          else if (t.dataset.coreF !== undefined) { st.core = t.dataset.coreF ? ftoggle(st.core, t.dataset.coreF) : ''; $$('[data-core-f]', root).forEach(b => b.classList.toggle('active', b.dataset.coreF ? fhas(st.core, b.dataset.coreF) : !st.core)); list(root); }
           else if (t.dataset.usage) { st.usage = t.dataset.usage; $$('[data-usage]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); }
           else if (t.dataset.sort) { st.sortDir = st.sortKey === t.dataset.sort ? -st.sortDir : (t.dataset.sort === 'updated' ? -1 : 1); st.sortKey = t.dataset.sort; list(root); }
           else if (t.dataset.menu) {
@@ -8287,7 +8304,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
               { icon: 'trash', label: 'Excluir', danger: true, onClick: () => deleteReqFlow(r, rerender) },
             ]);
           }
-          else if (t.dataset.act === 'new') go('#/requisito/novo?' + [st.section && 'secao=' + st.section, st.bloco && st.bloco !== '__sem' && 'bloco=' + st.bloco].filter(Boolean).join('&'));
+          else if (t.dataset.act === 'new') go('#/requisito/novo?' + [st.section && 'secao=' + st.section, fsingle(st.bloco) && fsingle(st.bloco) !== '__sem' && 'bloco=' + fsingle(st.bloco)].filter(Boolean).join('&'));
           else if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
           else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.core = ''; st.cot = ''; st.section = ''; st.ramo = ''; st.bloco = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
           else if (t.dataset.id) go('#/requisito/' + t.dataset.id);
@@ -8654,8 +8671,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     if (query.get('b')) st.b = query.get('b');
     if (!Store.getProject(st.a)) st.a = projects[0]?.id || '';
     if (!Store.getProject(st.b) || st.b === st.a) st.b = (projects.find(p => p.id !== st.a) || {}).id || '';
-    if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
-    if (st.ramo && st.ramo !== '__geral' && !Store.getRamo(st.ramo)) st.ramo = '';
+    st.bloco = cleanBlocos(st.bloco); st.ramo = cleanRamos(st.ramo);
 
     const head = `<div class="ds-page-head"><div><h1>Comparar projetos</h1><p>Veja o que dois projetos têm em comum, o que é exclusivo de cada um e o que da biblioteca ficou de fora.</p></div></div>`;
     if (projects.length < 2) {
@@ -8708,7 +8724,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             ${venn(res, A, B)}
             <div class="venn-meta">
               <div><div class="stat-value">${UI.pct(jac)}</div><div class="stat-label">de similaridade <span class="th-hint" data-tip="Em ambos ÷ (união de A e B)">${icon('info')}</span></div></div>
-              <div><div class="stat-value">${res.lib}</div><div class="stat-label">requisitos ${st.section ? 'na jornada' : 'na biblioteca'}</div></div>
+              <div><div class="stat-value">${res.lib}</div><div class="stat-label">requisitos ${st.section ? (fv(st.section).length > 1 ? 'nas jornadas' : 'na jornada') : 'na biblioteca'}</div></div>
               ${!st.section ? `<div><div class="stat-value">${divergent}</div><div class="stat-label">em ambos com jornadas diferentes</div></div>` : ''}
             </div>
           </div>
@@ -8793,7 +8809,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           else if (t.dataset.to) {
             const rid = t.closest('tr').dataset.id, r = Store.getReq(rid);
             const pid = t.dataset.to === 'a' ? st.a : st.b;
-            const secs = st.section ? [st.section] : r.sections;
+            const secs = st.section ? r.sections.filter(x => fhas(st.section, x)) : r.sections;
             Store.setAllocation(pid, rid, Array.from(new Set([...(Store.allocOf(Store.getProject(pid), rid)?.sections || []), ...secs])));
             UI.toast(`${r.code} alocado em “${Store.getProject(pid).name}”`);
             out(root);
@@ -9066,8 +9082,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const st = vs.meet[id] = vs.meet[id] || { mode: (p.pauta || []).length ? 'pauta' : 'todos', status: '', q: '', done: new Set() };
     Object.entries({ bloco: '', section: '', core: '', cot: '', group: true }).forEach(([k, v]) => { if (st[k] === undefined) st[k] = v; });
     if (!st.closed) st.closed = new Set();
-    if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
-    if (st.section && !Store.SECTION_MAP[st.section]) st.section = '';
+    st.bloco = cleanBlocos(st.bloco); st.section = cleanSecs(st.section);
     const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 
     const S = r => Store.statusOf(p, r.id) || 'definicao'; // status NESTE projeto
@@ -9084,10 +9099,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       return pending().sort((a, b) => order(a) - order(b) || byCode(a, b));
     }
     /** Filtros; `skip` deixa um deles de fora (para contar as opções daquele filtro). */
-    const pass = (r, skip) => (skip === 'status' || !st.status || S(r) === st.status)
+    const pass = (r, skip) => (skip === 'status' || fok(st.status, S(r)))
       && (skip === 'bloco' || blocoFilterOk(r, st.bloco))
-      && (skip === 'section' || !st.section || secsOf(r).includes(st.section))
-      && (skip === 'core' || !st.core || devKey(r.core) === st.core)
+      && (skip === 'section' || fany(st.section, secsOf(r)))
+      && (skip === 'core' || fok(st.core, devKey(r.core)))
       && (skip === 'cot' || cotFilterOk(r, st.cot))
       && matches(r, st.q);
     const anyFilter = () => !!(st.status || st.bloco || st.section || st.core || st.cot || st.q);
@@ -9133,7 +9148,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       $('#mt-fstatus', root).innerHTML = filterBar({ key: 'mstatus', label: 'Status', iconName: 'check', all: 'Todos', total: cnt('status', () => true), value: st.status,
         options: opts.map(x => ({ id: x.id, name: x.name, color: x.color, count: cnt('status', r => S(r) === x.id) })) });
       $('#mt-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'mbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: cnt('bloco', () => true), value: st.bloco,
-        options: blocoOptions(b => cnt('bloco', r => blocoFilterOk(r, b))).filter(o => o.count || o.id === st.bloco) }) : '';
+        options: blocoOptions(b => cnt('bloco', r => blocoFilterOk(r, b))).filter(o => o.count || fhas(st.bloco, o.id)) }) : '';
       $('#mt-fsec', root).innerHTML = filterBar({ key: 'msec', label: 'Jornada', total: cnt('section', () => true), value: st.section,
         options: sectionOptions(sid => cnt('section', r => secsOf(r).includes(sid))) });
       $('#mt-fcore', root).innerHTML = filterBar({ key: 'mcore', label: 'Core', iconName: 'code', all: 'Todos', total: cnt('core', () => true), value: st.core,

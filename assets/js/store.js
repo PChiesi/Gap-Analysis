@@ -380,14 +380,19 @@
   }
 
   /** Compara dois projetos. `sectionId` opcional restringe a análise a uma jornada. */
+  /** Filtros aceitam várias opções separadas por vírgula ('' = todas). */
   function compare(projA, projB, sectionId, ramoId, blocoId) {
+    const L = v => (v ? String(v).split(',').filter(Boolean) : []);
+    const secs = L(sectionId), ramos = L(ramoId), blocos = L(blocoId);
     const inProj = (p, r) => {
       const a = allocOf(p, r.id);
       if (!a) return null;
-      if (sectionId) return a.sections.includes(sectionId) ? a : null;
+      if (secs.length) return a.sections.some(x => secs.includes(x)) ? a : null;
       return a;
     };
-    const lib = state.requirements.filter(r => (!sectionId || r.sections.includes(sectionId)) && (!ramoId || (ramoId === '__geral' ? !r.ramos.length : r.ramos.includes(ramoId))) && (!blocoId || (blocoId === '__sem' ? !r.bloco : r.bloco === blocoId)));
+    const lib = state.requirements.filter(r => (!secs.length || r.sections.some(x => secs.includes(x)))
+      && (!ramos.length || ramos.some(x => x === '__geral' ? !r.ramos.length : r.ramos.includes(x)))
+      && (!blocos.length || blocos.some(x => x === '__sem' ? !r.bloco : r.bloco === x)));
     const res = { both: [], onlyA: [], onlyB: [], none: [], lib: lib.length };
     lib.forEach(r => {
       const a = inProj(projA, r), b = inProj(projB, r);
@@ -588,7 +593,7 @@
       const p = getProject(projectId);
       const cur = allocOf(p, id);
       const curSecs = cur ? cur.sections : [];
-      const add = mode === 'all' ? r.sections : r.sections.filter(s => s === mode);
+      const add = mode === 'all' ? r.sections : r.sections.filter(s => String(mode).split(',').includes(s));
       setAllocation(projectId, id, Array.from(new Set([...curSecs, ...add])), { silent: true });
     });
     persist();

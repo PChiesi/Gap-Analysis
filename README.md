@@ -137,6 +137,11 @@ Biblioteca, lista do projeto, árvore e comparação usam a mesma barra de filtr
 clicáveis com a contagem de quantos requisitos ficam ao escolher cada opção, o filtro ativo em destaque com
 "×" para remover (clicar de novo também remove), e um resumo "filtrando por…" com **Limpar filtros**.
 No resumo do projeto, os cartões de jornada também filtram a lista.
+- **Várias opções por filtro**: em qualquer filtro (jornada, bloco, ramo, status, core, cotador — na biblioteca,
+  no projeto, na árvore, na comparação e no modo reunião) dá para marcar **mais de uma opção**; a lista mostra o
+  que bate com **qualquer uma** delas (ex.: Bloco = Dados do segurado **ou** Dados do corretor). Clique de novo
+  para tirar uma opção; *Todos* limpa o filtro. Filtros diferentes continuam somando (bloco **e** status).
+  Os cartões de jornada, de status e do sistema core no projeto também aceitam mais de um.
 - Renomear um ramo atualiza tudo; excluir tira o ramo dos requisitos e projetos (o histórico registra).
 
 ## Regra de nome
