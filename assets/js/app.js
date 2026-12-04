@@ -33,6 +33,7 @@
     [/^\/?$/, () => ProjectsView(), 'projects'],
     [/^\/projeto\/([^/]+)$/, m => ProjectView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/especificacao$/, m => SpecView(m[1]), 'projects'],
+    [/^\/projeto\/([^/]+)\/status$/, m => StatusView(m[1]), 'projects'],
     [/^\/requisitos$/, (m, q) => LibraryView(q), 'library'],
     [/^\/requisito\/novo$/, (m, q) => ReqView(null, q), 'library'],
     [/^\/requisito\/([^/]+)$/, (m, q) => ReqView(m[1], q), 'library'],
@@ -255,14 +256,23 @@
   /** Linha de cabeçalho de grupo (por bloco) para tabelas. extra = HTML à direita. */
   const blocoHeaderRow = (blocoId, colspan, label, extra = '', lead = '') => `<tr class="grp-row" style="--c:${blocoColor(blocoId)}"><td colspan="${colspan}">
       <div class="grp-in">${lead}<span class="grp-ic">${icon('box')}</span><span class="grp-title"><span class="grp-eyebrow">Bloco</span><span class="grp-name">${esc(blocoName(blocoId))}</span></span><span class="grp-count">${label}</span><span class="grow"></span>${extra}</div></td></tr>`;
+  /* Bloco do requisito: lista suspensa (um bloco por requisito) com busca + botão para criar um novo */
   function blocoPicker(selected) {
-    const blocos = Store.state.blocos;
-    const chip = (id, name, color, cls = '') => `<button type="button" class="chip chip-bloco ${cls} ${(selected || '') === id ? 'on' : ''}" ${color ? `style="--c:${color}"` : ''} data-bloco-pick="${id}" aria-pressed="${(selected || '') === id}">
-        ${icon('box', 'ramo-ic')}${esc(name)}${icon('check', 'check')}</button>`;
-    return `<div class="row row-wrap gap-2" role="radiogroup" aria-label="Bloco do requisito">
-      ${blocos.map(b => chip(b.id, b.name, b.color)).join('')}
-      ${chip('', 'Sem bloco', '', 'is-sem')}
-      <button type="button" class="chip chip-new" data-bloco-new>${icon('plus')}Novo bloco</button>
+    const blocos = Store.state.blocos, cur = selected ? Store.getBloco(selected) : null;
+    const n = id => Store.state.requirements.filter(r => (r.bloco || '') === id).length;
+    const opt = (id, name, color, cls = '') => `<button type="button" role="option" class="bsel-opt ${cls} ${(selected || '') === id ? 'on' : ''}" style="--c:${color || 'var(--ink-400)'}"
+        data-bloco-pick="${id}" data-q="${esc(UI.normalizeText(name))}" aria-selected="${(selected || '') === id}"><span class="bsel-dot"></span><span class="bsel-name">${esc(name)}</span><span class="bsel-n" title="Requisitos neste bloco">${n(id)}</span>${icon('check', 'bsel-ck')}</button>`;
+    return `<div class="bsel-row">
+      <div class="bsel" data-bsel>
+        <button type="button" class="bsel-btn ${cur ? '' : 'is-sem'}" id="rq-bloco" aria-haspopup="listbox" aria-expanded="false" style="--c:${cur ? cur.color : 'var(--ink-400)'}">
+          <span class="bsel-dot"></span><span class="bsel-val">${cur ? esc(cur.name) : 'Sem bloco'}</span>${icon('chevronDown', 'bsel-chev')}</button>
+        <div class="bsel-pop hidden" role="listbox" aria-label="Bloco do requisito">
+          ${blocos.length > 6 ? `<div class="bsel-search">${icon('search')}<input class="input" placeholder="Buscar bloco…" data-bsel-q autocomplete="off"></div>` : ''}
+          <div class="bsel-list">${opt('', 'Sem bloco', '', 'is-sem')}${blocos.map(b => opt(b.id, b.name, b.color)).join('')}</div>
+          <div class="bsel-empty hidden">Nenhum bloco com esse nome.</div>
+        </div>
+      </div>
+      <button type="button" class="btn" data-bloco-new>${icon('plus')}Novo bloco</button>
     </div>
     <div class="bloco-new hidden" data-bloco-form>
       <input class="input" maxlength="80" placeholder="Nome do novo bloco — ex.: Dados do corretor" data-bloco-name>
@@ -928,6 +938,7 @@
         <div class="row gap-2">
           <button class="btn btn-primary" data-act="batch">${icon('layers')}Editar em lote</button>
           <a class="btn" href="#/projeto/${p.id}/especificacao" title="Documento para enviar à TI, organizado por bloco">${icon('file')}Especificação</a>
+          <a class="btn" href="#/projeto/${p.id}/status" title="Status executivo em 3 slides: painel na tela, PowerPoint e PDF">${icon('chart')}Status executivo</a>
           <button class="btn" data-act="xlsx" title="Planilha com resumo, requisitos, alocação por seção, mapa de blocos, pendências, produtos e descrições — com cores e filtros">${icon('grid')}Excel</button>
           <button class="btn" data-act="edit">${icon('edit')}Editar</button>
           <a class="btn" href="#/comparar?a=${p.id}">${icon('compare')}Comparar</a>
@@ -1822,10 +1833,22 @@
         // Bloco: escolha única + criar um bloco novo sem sair do cadastro
         const blocoBox = $('#rq-bloco-box', root);
         const paintBloco = () => { blocoBox.innerHTML = blocoPicker(blocoSel); };
+        const bselOpen = open => {
+          const pop = $('.bsel-pop', blocoBox), btn = $('#rq-bloco', blocoBox); if (!pop) return;
+          pop.classList.toggle('hidden', !open); btn.setAttribute('aria-expanded', open);
+          if (open) { const q = $('[data-bsel-q]', pop); if (q) { q.value = ''; filterB(''); q.focus(); } const on = $('.bsel-opt.on', pop); if (on) on.scrollIntoView({ block: 'nearest' }); }
+        };
+        const filterB = q => { const t = UI.normalizeText(q.trim()); let any = false;
+          $$('.bsel-opt', blocoBox).forEach(o => { const ok = !t || o.dataset.q.includes(t); o.classList.toggle('hidden', !ok); any = any || ok; });
+          $('.bsel-empty', blocoBox).classList.toggle('hidden', any); };
+        blocoBox.addEventListener('input', e => { if (e.target.matches('[data-bsel-q]')) filterB(e.target.value); });
+        const outside = e => { if (!blocoBox.isConnected) { document.removeEventListener('click', outside); return; } if (!e.target.closest('[data-bsel]')) bselOpen(false); };
+        document.addEventListener('click', outside);
         blocoBox.addEventListener('click', e => {
+          if (e.target.closest('#rq-bloco')) { bselOpen($('.bsel-pop', blocoBox).classList.contains('hidden')); return; }
           const pick = e.target.closest('[data-bloco-pick]');
-          if (pick) { blocoSel = pick.dataset.blocoPick || null; paintBloco(); check(); dupCheck(); return; }
-          if (e.target.closest('[data-bloco-new]')) { const f = $('[data-bloco-form]', blocoBox); f.classList.remove('hidden'); $('[data-bloco-name]', f).focus(); return; }
+          if (pick) { blocoSel = pick.dataset.blocoPick || null; paintBloco(); check(); dupCheck(); $('#rq-bloco', blocoBox).focus(); return; }
+          if (e.target.closest('[data-bloco-new]')) { bselOpen(false); const f = $('[data-bloco-form]', blocoBox); f.classList.remove('hidden'); $('[data-bloco-name]', f).focus(); return; }
           if (e.target.closest('[data-bloco-cancel]')) { $('[data-bloco-form]', blocoBox).classList.add('hidden'); return; }
           if (e.target.closest('[data-bloco-create]')) createBlocoInline();
         });
@@ -1835,7 +1858,20 @@
           catch (er) { err.textContent = er.message; err.classList.remove('hidden'); }
         };
         // Enter no nome do bloco cria o bloco (e não salva o requisito)
-        blocoBox.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-bloco-name]')) { e.preventDefault(); createBlocoInline(); } });
+        blocoBox.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && e.target.matches('[data-bloco-name]')) { e.preventDefault(); createBlocoInline(); return; }
+          // Lista suspensa pelo teclado: setas navegam, Enter escolhe, Esc fecha
+          const pop = $('.bsel-pop', blocoBox); if (!pop || !e.target.closest('[data-bsel]')) return;
+          const open = !pop.classList.contains('hidden');
+          if (!open && e.target.matches('#rq-bloco') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); bselOpen(true); return; }
+          if (!open) return;
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); bselOpen(false); $('#rq-bloco', blocoBox).focus(); return; }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault(); const vis = $$('.bsel-opt:not(.hidden)', pop); if (!vis.length) return;
+            const k = vis.indexOf(document.activeElement); const nx = e.key === 'ArrowDown' ? Math.min(vis.length - 1, k + 1) : Math.max(0, k - 1);
+            vis[k < 0 ? 0 : nx].focus(); return; }
+          if (e.key === 'Enter' && e.target.matches('[data-bsel-q]')) { e.preventDefault(); const f = $('.bsel-opt:not(.hidden)', pop); if (f) f.click(); }
+        });
 
         const save = (andNew = false) => {
           const v = values();
@@ -2274,6 +2310,41 @@
   /* ------------------------------------------------------------------ */
   /* Tela: Especificação funcional do projeto (documento para a TI)      */
   /* ------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------ */
+  /* Tela: Status executivo do projeto (3 slides)                        */
+  /* ------------------------------------------------------------------ */
+  function StatusView(id) {
+    const p = Store.getProject(id);
+    if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
+    return {
+      title: 'Status executivo · ' + p.name,
+      crumbs: [{ label: 'Projetos', href: '#/' }, { label: p.name, href: '#/projeto/' + p.id }, { label: 'Status executivo' }],
+      html: `<div class="sx-view">
+        <div class="ds-page-head sx-head">
+          <div style="min-width:0"><div class="eyebrow">${icon('chart')}Status executivo</div>
+            <h1 class="ellipsis">${esc(p.name)}</h1>
+            <p>Três slides montados com os números do projeto: visão geral, onde está o desenvolvimento e o que falta. Sempre atualizados — baixe de novo quando o projeto mudar.</p></div>
+          <div class="row gap-2 spec-actions">
+            <a class="btn btn-ghost" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
+            <button class="btn btn-primary" data-act="pptx">${icon('download')}Baixar PowerPoint</button>
+            <button class="btn" data-act="print">${icon('file')}Imprimir / salvar PDF</button>
+          </div>
+        </div>
+        <div class="sx-deck" id="sx-deck">${Status.html(p)}</div>
+      </div>`,
+      mount(root) {
+        const fit = () => $$('.sx-wrap', root).forEach(w => w.style.setProperty('--k', w.clientWidth / Status.W));
+        fit();
+        const ro = new ResizeObserver(fit); ro.observe($('#sx-deck', root));
+        root.addEventListener('click', async e => {
+          const b = e.target.closest('[data-act]'); if (!b) return;
+          if (b.dataset.act === 'print') window.print();
+          if (b.dataset.act === 'pptx') { b.disabled = true; try { await Status.download(p); UI.toast('Apresentação baixada (3 slides)'); } catch (er) { UI.toast('Não foi possível gerar o PowerPoint', 'error'); } b.disabled = false; }
+        });
+      },
+    };
+  }
+
   function SpecView(id) {
     const p = Store.getProject(id);
     if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');

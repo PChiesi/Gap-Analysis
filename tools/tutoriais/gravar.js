@@ -91,7 +91,8 @@ S['criar-requisito'] = {
     await step(3, 'Dê um <b>nome</b> claro ao requisito — é por ele que todos vão encontrá-lo.', '#rq-name');
     await click('#rq-name'); await type('Data de nascimento do segurado'); await spotOff(); await wait(700);
     const bloco = await pg.evaluate(() => Store.state.blocos.find(b => b.name === 'Dados do segurado').id);
-    await step(4, 'Escolha o <b>bloco</b>: a parte da tela em que o requisito fica (aqui, <b>Dados do segurado</b>).', '#rq-bloco-box');
+    await step(4, 'Abra a lista e escolha o <b>bloco</b>: a parte da tela em que o requisito fica (aqui, <b>Dados do segurado</b>).', '#rq-bloco-box');
+    await click('#rq-bloco'); await wait(400); await type('segurado', 70); await wait(400);
     await click(`[data-bloco-pick="${bloco}"]`); await spotOff(); await wait(700);
     await step(5, 'Marque as <b>seções</b> em que ele vale. Pode ser mais de uma: Cotação, Proposta e Apólice.', '#rq-secs');
     for (const s of ['cotacao', 'proposta', 'apolice']) await click(`#rq-secs [data-chip="${s}"]`);

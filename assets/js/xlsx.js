@@ -231,5 +231,5 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     return zip(files);
   }
 
-  window.XLSX = { build, colName, ref };
+  window.XLSX = { build, colName, ref, zip };
 })();
