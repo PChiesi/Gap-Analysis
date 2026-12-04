@@ -2501,18 +2501,37 @@
     const p = Store.getProject(id);
     if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
     const st = vs.meet[id] = vs.meet[id] || { mode: (p.pauta || []).length ? 'pauta' : 'todos', status: '', q: '', done: new Set() };
+    Object.entries({ bloco: '', section: '', core: '', cot: '', group: true }).forEach(([k, v]) => { if (st[k] === undefined) st[k] = v; });
+    if (!st.closed) st.closed = new Set();
+    if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
+    if (st.section && !Store.SECTION_MAP[st.section]) st.section = '';
     const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 
     const active = () => p.allocations.filter(a => !a.backlog).map(a => Store.getReq(a.reqId)).filter(Boolean);
     const pautaIds = () => (p.pauta || []).filter(rid => { const a = Store.allocOf(p, rid); return a && !a.backlog; });
     const pending = () => active().filter(r => r.status !== 'completo' || st.done.has(r.id));
     const order = r => Store.REQ_STATUS.findIndex(x => x.id === r.status);
+    const byCode = (a, b) => a.code.localeCompare(b.code, 'pt-BR', { numeric: true });
+    const secsOf = r => { const a = Store.allocOf(p, r.id); return a ? a.sections : r.sections; };
+    /** Lista do modo atual (pauta, pendentes ou backlog), antes dos filtros. */
+    function base() {
+      if (st.mode === 'pauta') return pautaIds().map(Store.getReq).filter(Boolean);
+      if (st.mode === 'backlog') return Store.backlogOf(p).sort(byCode);
+      return pending().sort((a, b) => order(a) - order(b) || byCode(a, b));
+    }
+    /** Filtros; `skip` deixa um deles de fora (para contar as opções daquele filtro). */
+    const pass = (r, skip) => (skip === 'status' || !st.status || r.status === st.status)
+      && (skip === 'bloco' || blocoFilterOk(r, st.bloco))
+      && (skip === 'section' || !st.section || secsOf(r).includes(st.section))
+      && (skip === 'core' || !st.core || devKey(r.core) === st.core)
+      && (skip === 'cot' || cotFilterOk(r, st.cot))
+      && matches(r, st.q);
+    const anyFilter = () => !!(st.status || st.bloco || st.section || st.core || st.cot || st.q);
     function rows() {
-      let list;
-      if (st.mode === 'pauta') { const ids = pautaIds(); list = ids.map(Store.getReq).filter(Boolean); }
-      else if (st.mode === 'backlog') list = Store.backlogOf(p).sort(Store.byCode || ((a, b) => a.code.localeCompare(b.code, 'pt-BR', { numeric: true })));
-      else list = pending().sort((a, b) => order(a) - order(b) || a.code.localeCompare(b.code, 'pt-BR', { numeric: true }));
-      return list.filter(r => (!st.status || r.status === st.status) && matches(r, st.q));
+      const list = base().filter(r => pass(r));
+      // agrupado: na ordem dos blocos; dentro do bloco mantém a ordem do modo (pauta, status, código)
+      if (st.group) { const pos = new Map(list.map((r, i) => [r.id, i])); list.sort((a, b) => Store.blocoIndex(a.bloco || null) - Store.blocoIndex(b.bloco || null) || pos.get(a.id) - pos.get(b.id)); }
+      return list;
     }
 
     const html = `
@@ -2532,9 +2551,10 @@
         <div class="mt-bar">
           <div class="segmented mt-modes" role="tablist" aria-label="O que mostrar" id="mt-modes"></div>
           ${searchBox('mt-q', st.q, 'Buscar requisito…')}
+          <label class="toggle"><input type="checkbox" data-mgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Separar por bloco</label>
         </div>
-        <div id="mt-fstatus" class="mt-fstatus"></div>
-        <div id="mt-hint" class="mt-hint"></div>
+        <div class="mt-fstatus">${fpanel('meet', '<div id="mt-fstatus"></div><div id="mt-fbloco"></div><div id="mt-fsec"></div><div id="mt-fcore"></div><div id="mt-fcot"></div>')}</div>
+        <div class="mt-hintrow"><div id="mt-hint" class="mt-hint"></div><span id="mt-blocks"></span></div>
         <ol class="mt-list" id="mt-list"></ol>
       </div>`;
 
@@ -2543,29 +2563,55 @@
       $('#mt-sub', root).innerHTML = `<b>${UI.plural(pe.filter(r => r.status !== 'completo').length, 'requisito com pendência', 'requisitos com pendência')}</b> · ${UI.plural(pa.length, 'na pauta de hoje', 'na pauta de hoje')}${bl.length ? ` · ${UI.plural(bl.length, 'no backlog', 'no backlog')}` : ''}`;
       $('#mt-modes', root).innerHTML = [['pauta', 'Pauta da reunião', 'star', pa.length], ['todos', 'Todos pendentes', 'list', pe.length], ['backlog', 'Backlog', 'archive', bl.length]]
         .map(([k, l, ic, n]) => `<button data-mode="${k}" class="${st.mode === k ? 'active' : ''}" role="tab" aria-selected="${st.mode === k}">${icon(ic)}${l}<span class="mt-n">${n}</span></button>`).join('');
-      const base = st.mode === 'pauta' ? pa.map(Store.getReq) : st.mode === 'backlog' ? bl : pe;
-      const opts = Store.REQ_STATUS.filter(x => st.mode !== 'todos' || x.id !== 'completo' || base.some(r => r.status === 'completo'));
-      $('#mt-fstatus', root).innerHTML = filterBar({ key: 'mstatus', label: 'Status', iconName: 'check', all: 'Todos', total: base.length, value: st.status,
-        options: opts.map(x => ({ id: x.id, name: x.name, color: x.color, count: base.filter(r => r.status === x.id).length })) });
+      const all = base();
+      const cnt = (skip, fn) => all.filter(r => pass(r, skip) && fn(r)).length;
+      const opts = Store.REQ_STATUS.filter(x => st.mode !== 'todos' || x.id !== 'completo' || all.some(r => r.status === 'completo'));
+      $('#mt-fstatus', root).innerHTML = filterBar({ key: 'mstatus', label: 'Status', iconName: 'check', all: 'Todos', total: cnt('status', () => true), value: st.status,
+        options: opts.map(x => ({ id: x.id, name: x.name, color: x.color, count: cnt('status', r => r.status === x.id) })) });
+      $('#mt-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'mbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: cnt('bloco', () => true), value: st.bloco,
+        options: blocoOptions(b => cnt('bloco', r => blocoFilterOk(r, b))).filter(o => o.count || o.id === st.bloco) }) : '';
+      $('#mt-fsec', root).innerHTML = filterBar({ key: 'msec', label: 'Jornada', total: cnt('section', () => true), value: st.section,
+        options: sectionOptions(sid => cnt('section', r => secsOf(r).includes(sid))) });
+      $('#mt-fcore', root).innerHTML = filterBar({ key: 'mcore', label: 'Core', iconName: 'code', all: 'Todos', total: cnt('core', () => true), value: st.core,
+        options: ['nao', 'sim', 'ni'].map(k => ({ id: k, name: DEV[k].label, count: cnt('core', r => devKey(r.core) === k), cls: 'is-dev ' + DEV[k].cls })) });
+      $('#mt-fcot', root).innerHTML = filterBar({ key: 'mcot', label: 'Cotador', iconName: 'grid', all: 'Todos', total: cnt('cot', () => true), value: st.cot,
+        options: [['sim', 'Existe no cotador'], ['nao', 'Não existe'], ['ni', 'Não informado']].map(([k, n]) => ({ id: k, name: n, count: cnt('cot', r => cotFilterOk(r, k)) })) });
       $('#mt-hint', root).innerHTML = st.mode === 'pauta'
         ? (pa.length ? `${icon('info')}<span>Clique num requisito para abrir o resumo e registrar os comentários da reunião.</span>` : `${icon('star')}<span>A pauta está vazia. Vá em <button class="linklike" data-mode="todos">Todos pendentes</button> e marque com a estrela os requisitos que vão ser discutidos hoje.</span>`)
         : st.mode === 'backlog' ? `${icon('archive')}<span><b>Backlog:</b> continua no projeto, mas fica para um segundo momento — não entra no que vai ser feito agora.</span>`
           : `${icon('star')}<span>Marque com a estrela o que vai entrar na pauta de hoje. Mostra os requisitos alocados que ainda não estão <b>Completos</b>.</span>`;
       const list = rows(), box = $('#mt-list', root), pauta = new Set(pa);
+      const keys = [...new Set(list.map(r => r.bloco || '__sem'))], allClosed = keys.length && keys.every(k => st.closed.has(k));
+      $('#mt-blocks', root).innerHTML = st.group && keys.length > 1 ? `<button class="btn btn-sm btn-ghost" data-mblocks="${allClosed ? 'open' : 'close'}">${icon(allClosed ? 'expand' : 'box')}${allClosed ? 'Abrir todos os blocos' : 'Recolher todos os blocos'}</button>` : '';
       if (!list.length) {
         box.innerHTML = `<li class="mt-empty">${emptyState({ iconName: st.mode === 'backlog' ? 'archive' : 'check',
-          title: st.q || st.status ? 'Nada com esse filtro' : st.mode === 'pauta' ? 'Nenhum requisito na pauta' : st.mode === 'backlog' ? 'Backlog vazio' : 'Nenhuma pendência 🎉',
-          text: st.q || st.status ? 'Limpe a busca ou o filtro de status.' : st.mode === 'todos' ? 'Todos os requisitos alocados neste projeto estão completos.' : st.mode === 'backlog' ? 'Nada foi movido para o backlog deste projeto.' : 'Marque requisitos com a estrela em “Todos pendentes”.' })}</li>`;
+          title: anyFilter() ? 'Nada com esse filtro' : st.mode === 'pauta' ? 'Nenhum requisito na pauta' : st.mode === 'backlog' ? 'Backlog vazio' : 'Nenhuma pendência 🎉',
+          text: anyFilter() ? 'Limpe a busca ou os filtros.' : st.mode === 'todos' ? 'Todos os requisitos alocados neste projeto estão completos.' : st.mode === 'backlog' ? 'Nada foi movido para o backlog deste projeto.' : 'Marque requisitos com a estrela em “Todos pendentes”.' })}</li>`;
         return;
       }
+      // Cabeçalho do bloco: nome, quantos, distribuição por status; clique recolhe/abre o bloco
+      const head = (r, i) => {
+        if (!st.group || (i > 0 && (list[i - 1].bloco || null) === (r.bloco || null))) return '';
+        const key = r.bloco || '__sem', inB = list.filter(x => (x.bloco || null) === (r.bloco || null)), closed = st.closed.has(key);
+        const nPauta = st.mode === 'pauta' ? 0 : inB.filter(x => pauta.has(x.id)).length;
+        return `<li class="mt-grp ${closed ? 'closed' : ''}" style="--b:${blocoColor(r.bloco)}"><button type="button" class="mt-grp-btn" data-mblock="${key}" aria-expanded="${!closed}" title="${closed ? 'Abrir' : 'Recolher'} o bloco">
+          ${icon('chevronDown', 'mt-grp-chev')}<span class="grp-ic">${icon('box')}</span>
+          <span class="grp-title"><span class="grp-eyebrow">Bloco</span><span class="mt-grp-name">${esc(blocoName(r.bloco))}</span></span>
+          <span class="grp-count">${UI.plural(inB.length, 'requisito', 'requisitos')}</span>
+          ${nPauta ? `<span class="mt-grp-pauta">${icon('star')}${nPauta} na pauta</span>` : ''}
+          <span class="grow"></span>
+          <span class="mt-grp-st">${Store.REQ_STATUS.map(x => { const n = inB.filter(y => y.status === x.id).length; return n ? `<span class="mt-grp-dot" style="--c:${x.color}" title="${esc(x.name)}"><i></i>${n}</span>` : ''; }).join('')}</span>
+        </button></li>`;
+      };
       box.innerHTML = list.map((r, i) => {
+        if (st.group && st.closed.has(r.bloco || '__sem')) return head(r, i);
         const a = Store.allocOf(p, r.id), on = pauta.has(r.id), last = (r.comments || [])[0];
         const nC = (r.comments || []).length, doneNow = st.done.has(r.id) && r.status === 'completo';
-        return `<li class="mt-row ${on && st.mode !== 'pauta' ? 'is-pauta' : ''} ${doneNow ? 'is-done' : ''} ${a && a.backlog ? 'is-backlog' : ''}" data-rid="${r.id}" tabindex="0" style="--c:${Store.STATUS_MAP[r.status].color}">
+        return head(r, i) + `<li class="mt-row ${on && st.mode !== 'pauta' ? 'is-pauta' : ''} ${doneNow ? 'is-done' : ''} ${a && a.backlog ? 'is-backlog' : ''}" data-rid="${r.id}" tabindex="0" style="--c:${Store.STATUS_MAP[r.status].color}">
           ${st.mode === 'backlog' ? `<span class="mt-num">${i + 1}</span>` : `<button class="mt-star ${on ? 'on' : ''}" data-star aria-pressed="${on}" title="${on ? 'Tirar da pauta' : 'Colocar na pauta da reunião'}">${icon('star')}</button>`}
           <div class="mt-main">
             <div class="mt-title"><span class="mono">${esc(r.code)}</span><span class="mt-name">${esc(r.name)}</span>${doneNow ? `<span class="mt-donetag">${icon('check')}concluído agora</span>` : ''}</div>
-            <div class="mt-meta">${r.bloco ? UI.blocoBadge(r.bloco) : ''}
+            <div class="mt-meta">${r.bloco && !st.group ? UI.blocoBadge(r.bloco) : ''}
               ${(a ? a.sections : r.sections).map(sid => { const x = Store.SECTION_MAP[sid]; return x ? `<span class="mt-sec" style="--c:${x.color}"><span class="dot"></span>${esc(x.name)}</span>` : ''; }).join('')}
               ${nC ? `<span class="mt-cmt" title="${UI.plural(nC, 'comentário', 'comentários')}">${icon('chat')}${nC}</span>` : ''}</div>
             ${last ? `<div class="mt-last">${icon('chat')}<span><b>${esc(last.by || 'Sem nome')}</b> · ${UI.fmtDateTime(last.at)} — ${esc(snippet(last.text, 140))}</span></div>` : ''}
@@ -2648,9 +2694,14 @@
         paint(root);
         const q = $('#mt-q', root);
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; paint(root); }, 120));
+        root.addEventListener('change', e => { if (e.target.matches('[data-mgroup]')) { st.group = e.target.checked; paint(root); } });
         root.addEventListener('click', e => {
-          const fc = e.target.closest('[data-f="mstatus"]');
-          if (fc) { st.status = fchipValue(fc, st.status); paint(root); return; }
+          const fc = e.target.closest('[data-f="mstatus"],[data-f="mbloco"],[data-f="msec"],[data-f="mcore"],[data-f="mcot"]');
+          if (fc) { const k = { mstatus: 'status', mbloco: 'bloco', msec: 'section', mcore: 'core', mcot: 'cot' }[fc.dataset.f]; st[k] = fchipValue(fc, st[k]); paint(root); return; }
+          const ab = e.target.closest('[data-mblocks]');
+          if (ab) { if (ab.dataset.mblocks === 'open') st.closed.clear(); else rows().forEach(r => st.closed.add(r.bloco || '__sem')); paint(root); return; }
+          const gb = e.target.closest('[data-mblock]');
+          if (gb) { const k = gb.dataset.mblock; st.closed.has(k) ? st.closed.delete(k) : st.closed.add(k); paint(root); return; }
           const m = e.target.closest('[data-mode]');
           if (m) { st.mode = m.dataset.mode; st.status = ''; paint(root); return; }
           const act = e.target.closest('[data-mact]');

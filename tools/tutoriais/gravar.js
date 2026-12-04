@@ -276,11 +276,11 @@ S['reuniao'] = {
     await step(5, 'Em <b>Todos pendentes</b> estão os requisitos que não estão completos. A <b>estrela</b> põe o requisito na pauta de hoje.', '[data-mode=todos]');
     await click('[data-mode=todos]'); await spotOff(); await wait(900);
     await click('.mt-row:not(.is-pauta) [data-star]'); await wait(1000);
-    await step(6, 'Em <b>Pauta da reunião</b> fica só o que vai ser discutido. <b>Tela de apresentação</b> esconde o menu para compartilhar no Teams.', '[data-mode=pauta]');
+    await step(6, 'Em <b>Pauta da reunião</b> fica só o que vai ser discutido, separado por bloco. <b>Filtros</b> e <b>Tela de apresentação</b> ajudam ao compartilhar no Teams.', '[data-mode=pauta]');
     await click('[data-mode=pauta]'); await spotOff(); await wait(700);
     await click('[data-mact=focus]'); await wait(1200);
-    await step(7, 'Clique num requisito: o resumo abre com os <b>comentários</b> — a data e a hora entram sozinhas.', '.mt-row:nth-child(1)', true);
-    await click('.mt-row:nth-child(1) .mt-name'); await spotOff(); await wait(900);
+    await step(7, 'Clique num requisito: o resumo abre com os <b>comentários</b> — a data e a hora entram sozinhas.', '.mt-row', true);
+    await click('.mt-row .mt-name'); await spotOff(); await wait(900);
     await click('.modal [data-cmt-text]'); await type('Negócio validou a regra. TI detalha o cálculo até sexta.', 35); await wait(300);
     await click('.modal [data-cmt-add]'); await wait(1200);
     await step(8, 'Mude o <b>status</b> ali mesmo e passe para o <b>Próximo</b> da pauta.', '.modal #mt-st', true);

@@ -1269,6 +1269,24 @@ tr.is-backlog .req-link { color: var(--text-2); }
 .mt-side .st-badge { height: 30px; font-size: 13px; padding: 0 12px; }
 .mt-go { width: 18px; height: 18px; color: var(--text-3); }
 .mt-empty { list-style: none; }
+.mt-grp { list-style: none; margin-top: 8px; }
+.mt-grp:first-child { margin-top: 0; }
+.mt-grp-btn { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; cursor: pointer; font: inherit; color: var(--text); text-align: left;
+  background: color-mix(in srgb, var(--b) 8%, var(--surface-2)); border: 1px solid var(--border); box-shadow: inset 5px 0 0 var(--b); }
+.mt-grp-btn:hover { border-color: var(--border-strong); }
+.mt-grp-btn .grp-ic { color: var(--b); }
+.mt-grp-name { font: 750 17px/1.2 var(--font-display); color: var(--title); letter-spacing: -.01em; }
+.mt-grp-chev { width: 18px; height: 18px; flex: none; color: var(--text-3); transition: transform .2s; }
+.mt-grp.closed .mt-grp-chev { transform: rotate(-90deg); }
+.mt-grp-pauta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #9A7400; background: color-mix(in srgb, #E8B500 16%, var(--surface)); border-radius: 99px; padding: 3px 9px; }
+.mt-grp-pauta svg { width: 12px; height: 12px; fill: currentColor; }
+.mt-grp-st { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.mt-grp-dot { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.mt-grp-dot i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.mt-bar .toggle { margin-left: auto; }
+.mt-hintrow { display: flex; align-items: center; gap: 12px; padding-right: var(--sp-5); }
+.mt-hintrow .mt-hint { flex: 1; }
+
 .mt-modal { width: min(1100px, 96vw); max-width: none; }
 .mt-mgrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
 .mt-mleft { display: flex; flex-direction: column; gap: var(--sp-4); }
