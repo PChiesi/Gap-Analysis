@@ -511,15 +511,21 @@ kbd {
 .tl-head { font-size: 13.5px; font-weight: 600; }
 .tl-time { font-size: var(--fs-xs); color: var(--text-3); }
 
-/* Dica */
+/* Dica (data-tip): desenhada por UI (caixa única fixa no <body>, por cima de tudo) */
 [data-tip] { position: relative; }
-[data-tip]:hover::after {
-  content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-  background: var(--blue); color: #fff; font-size: 12px; font-weight: 500; padding: 5px 9px; border-radius: 8px;
-  white-space: nowrap; pointer-events: none; z-index: 30; box-shadow: 0 10px 24px -10px rgba(40,50,130,.6);
-  animation: fade-in .15s ease;
+.tipbox {
+  position: fixed; left: 0; top: 0; z-index: 1000; max-width: min(320px, calc(100vw - 16px)); width: max-content;
+  background: var(--blue); color: #fff; font-size: 12px; font-weight: 500; line-height: 1.4; padding: 6px 10px; border-radius: 8px;
+  white-space: normal; overflow-wrap: anywhere; pointer-events: none; box-shadow: 0 10px 24px -10px rgba(40,50,130,.6);
+  opacity: 0; visibility: hidden; transition: opacity .12s ease;
 }
-:root[data-theme="dark"] [data-tip]:hover::after { background: #272C55; }
+.tipbox.on { opacity: 1; visibility: visible; }
+.tipbox::after { content: ""; position: absolute; left: var(--ax, 50%); top: 100%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--blue); }
+.tipbox.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--blue); }
+:root[data-theme="dark"] .tipbox { background: #272C55; }
+:root[data-theme="dark"] .tipbox::after { border-top-color: #272C55; }
+:root[data-theme="dark"] .tipbox.below::after { border-top-color: transparent; border-bottom-color: #272C55; }
+@media print { .tipbox { display: none; } }
 
 /* Animações */
 @keyframes fade-in { from { opacity: 0; } }

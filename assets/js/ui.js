@@ -262,5 +262,55 @@
     return `<span class="badge badge-bloco" style="--c:${x.color}">${BOX}${esc(x.name)}</span>`;
   };
 
+  /* ----- Dicas (data-tip) -----
+     Uma única caixa presa ao <body>, em position: fixed: não fica atrás de barras fixas, cabeçalhos ou áreas com
+     rolagem, não sai da tela (vira para baixo quando não cabe em cima e encosta nas bordas) e quebra textos longos. */
+  (function tips() {
+    let box = null, cur = null, timer = 0, raf = 0;
+    const make = () => { box = document.createElement('div'); box.className = 'tipbox'; box.setAttribute('role', 'tooltip'); box.id = 'tipbox'; document.body.appendChild(box); };
+    function place() {
+      if (!cur || !box) return;
+      if (!cur.isConnected || !cur.getAttribute('data-tip')) { hide(); return; }
+      const r = cur.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 8, pad = 8;
+      if (r.bottom < 0 || r.top > vh) { hide(); return; }
+      const w = box.offsetWidth, h = box.offsetHeight;
+      let top = r.top - h - gap, below = false;
+      if (top < pad) { top = r.bottom + gap; below = true; }
+      if (below && top + h > vh - pad) { top = Math.max(pad, r.top - h - gap); below = false; }
+      const cx = r.left + r.width / 2;
+      const left = Math.min(Math.max(pad, cx - w / 2), vw - w - pad);
+      box.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+      box.style.setProperty('--ax', Math.round(Math.min(Math.max(12, cx - left), w - 12)) + 'px');
+      box.classList.toggle('below', below);
+      raf = requestAnimationFrame(place); // acompanha rolagem e telas que se redesenham
+    }
+    function show(t) {
+      const text = t.getAttribute('data-tip'); if (!text) return;
+      if (!box) make();
+      cur = t; box.textContent = text; box.classList.add('on');
+      t.setAttribute('aria-describedby', 'tipbox');
+      cancelAnimationFrame(raf); place();
+    }
+    function hide() {
+      clearTimeout(timer); cancelAnimationFrame(raf);
+      if (cur) cur.removeAttribute('aria-describedby');
+      cur = null; if (box) box.classList.remove('on');
+    }
+    const target = e => (e.target && e.target.closest ? e.target.closest('[data-tip]') : null);
+    document.addEventListener('pointerover', e => {
+      if (e.pointerType === 'touch') return;
+      const t = target(e); if (t === cur) return;
+      clearTimeout(timer);
+      if (!t) { hide(); return; }
+      if (cur) show(t); else timer = setTimeout(() => show(t), 180);
+    });
+    document.addEventListener('pointerout', e => { const t = target(e); if (t && !t.contains(e.relatedTarget)) { clearTimeout(timer); if (t === cur) hide(); } });
+    document.addEventListener('focusin', e => { const t = target(e); if (t && t.matches(':focus-visible')) show(t); });
+    document.addEventListener('focusout', e => { const t = target(e); if (t && t === cur) hide(); });
+    document.addEventListener('pointerdown', hide, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+    window.addEventListener('blur', hide);
+  })();
+
   window.UI = { esc, icon, fmtDateTime, fmtDate, relative, pct, plural, sectionBadge, sectionBadges, ramoBadge, ramoBadges, TAG, blocoBadge, BOX, ring, toast, modal, confirm, hasModal, openMenu, closeMenus, lineDiff, debounce, download, normalizeText };
 })();
