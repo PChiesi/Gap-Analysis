@@ -141,7 +141,8 @@
     });
     const reqIds = new Set(s.requirements.map(r => r.id));
     s.projects.forEach(p => {
-      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)), backlog: a.backlog === true, status: statusValue(a.status !== undefined ? a.status : legacyStatus.get(a.reqId)) }));
+      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)), backlog: a.backlog === true, status: statusValue(a.status !== undefined ? a.status : legacyStatus.get(a.reqId)),
+        semProd: [...new Set(arr(a.semProd).filter(k => typeof k === 'string' && k).map(k => k.slice(0, 120)))] }));
       { const alloc = new Set(p.allocations.map(a => a.reqId)); p.pauta = [...new Set(arr(p.pauta).filter(id => alloc.has(id)))]; }
       p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
       p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
@@ -542,7 +543,7 @@
     const src = getProject(id);
     if (!src) return null;
     const p = createProject({ name: src.name + ' (cópia)', description: src.description, ramos: src.ramos });
-    p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now(), backlog: !!a.backlog, status: 'definicao' }));
+    p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now(), backlog: !!a.backlog, status: 'definicao', semProd: (a.semProd || []).slice() }));
     if (src.produtos && Object.keys(src.produtos).length) p.produtos = JSON.parse(JSON.stringify(src.produtos));
     p.allocations.forEach(a => { const r = getReq(a.reqId); r && pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: a.sections }); });
     persist();
@@ -713,6 +714,31 @@
     p.updatedAt = now();
     persist();
   }
+  /* Produto retirado de UM requisito, só neste projeto (o bloco continua com o produto para os outros requisitos) */
+  const prodKey = x => nameKey(x.code || x.name);
+  const offList = a => (a && Array.isArray(a.semProd) ? a.semProd : []);
+  /** Produtos que valem para o requisito no projeto: os do bloco, menos os retirados deste requisito. */
+  function produtosOfReq(p, r) {
+    const a = p && r && allocOf(p, r.id), off = new Set(a ? offList(a) : []);
+    return produtosOf(p, r && r.bloco || '__sem').filter(x => !off.has(prodKey(x)));
+  }
+  /** Produtos do bloco que foram retirados deste requisito no projeto. */
+  function produtosRetirados(p, r) {
+    const a = p && r && allocOf(p, r.id), off = new Set(a ? offList(a) : []);
+    return off.size ? produtosOf(p, r.bloco || '__sem').filter(x => off.has(prodKey(x))) : [];
+  }
+  function setReqProduto(projectId, reqId, key, on) {
+    const p = getProject(projectId), r = getReq(reqId), a = p && allocOf(p, reqId);
+    if (!a || !r) return;
+    const x = produtosOf(p, r.bloco || '__sem').find(y => prodKey(y) === key); if (!x) return;
+    const off = new Set(offList(a));
+    if (on ? !off.has(key) : off.has(key)) return;
+    on ? off.delete(key) : off.add(key);
+    a.semProd = [...off]; p.updatedAt = now();
+    const label = [x.code, x.name].filter(Boolean).join(' – ');
+    pushHistory(r, { type: 'alloc', summary: on ? `Produto ${label} voltou para o requisito no projeto “${p.name}”` : `Produto ${label} retirado do requisito no projeto “${p.name}”`, project: p.name, sections: [] });
+    persist();
+  }
   /** Produtos usados no projeto (sem repetir), na ordem dos blocos, com os blocos em que aparecem. */
   function projectProdutos(p) {
     const map = new Map();
@@ -819,7 +845,7 @@
     createRequirement, updateRequirement, deleteRequirement, duplicateRequirement, findNameConflict, sameNameOtherTypes,
     createProject, updateProject, duplicateProject, deleteProject,
     setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
-    produtosOf, setBlocoProdutos, projectProdutos,
+    produtosOf, setBlocoProdutos, projectProdutos, prodKey, produtosOfReq, produtosRetirados, setReqProduto,
     exportData, importData, resetAll, seed,
     replaceData, useTeamStorage, setAuthor,
     getRamo, ramoOrder, appliesTo, scopeOf, outOfScope, createRamo, updateRamo, moveRamo, deleteRamo, ramoUsage, ramoNameTaken, RAMO_COLORS,

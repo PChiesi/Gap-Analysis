@@ -1340,3 +1340,18 @@ body.meet-focus .mt-name { font-size: 19px; }
 .dev-badge:has(.cot-lbl) { height: auto; min-height: 24px; padding: 3px 10px; border-radius: 12px; }
 .cot-lbl { display: inline-flex; flex-direction: column; line-height: 1.15; text-align: left; }
 .cot-lbl small { font-size: 10.5px; font-weight: 600; opacity: .8; }
+
+/* Produtos do bloco no requisito (por projeto): retirar só deste requisito */
+.rp-box { margin-top: 10px; padding: 9px 10px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.rp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; font-weight: 600; color: var(--text-2); margin-bottom: 7px; }
+.rp-head > span:first-child { display: inline-flex; align-items: center; gap: 5px; }
+.rp-head .icon { width: 13px; height: 13px; }
+.rp-off-n { color: var(--dev); font-weight: 600; }
+.rp-chip { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.rp-chip:hover { border-color: var(--text-3); }
+.rp-chip.off { background: transparent; border-style: dashed; color: var(--text-3); }
+.rp-chip.off .mono { text-decoration: line-through; }
+.rp-chip .rp-x { width: 12px; height: 12px; }
+.rp-hint { margin: 7px 0 0; font-size: 11px; color: var(--text-3); line-height: 1.35; }
+.rp-flag { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 1px 6px; border-radius: 99px; font-size: 11px; font-weight: 600; color: var(--dev); background: var(--dev-50); border: 1px solid var(--dev-bd); vertical-align: 1px; }
+.rp-flag .icon { width: 11px; height: 11px; }

@@ -336,6 +336,15 @@
       if (cur === x.id) return; Store.setStatus(pid, rid, x.id); after();
       UI.toast(`${r.code} em ${p.name}: ${x.name}`, 'success', { action: 'Desfazer', onAction: () => { Store.setStatus(pid, rid, cur); after(); } }); } })));
   }
+  /* Produtos do bloco para ESTE requisito neste projeto: clique para retirar (ou voltar) só aqui */
+  function reqProdutos(p, r) {
+    const all = Store.produtosOf(p, r.bloco || '__sem'); if (!all.length) return '';
+    const kept = new Set(Store.produtosOfReq(p, r).map(Store.prodKey)), nOff = all.length - kept.size;
+    return `<div class="rp-box"><div class="rp-head"><span>${icon('tag')}Produtos afetados</span>${nOff ? `<span class="rp-off-n">${nOff} retirado${nOff > 1 ? 's' : ''}</span>` : ''}</div>
+      <div class="row row-wrap gap-1">${all.map(x => { const k = Store.prodKey(x), on = kept.has(k), lbl = [x.code, x.name].filter(Boolean).join(' – ');
+        return `<button type="button" class="rp-chip ${on ? '' : 'off'}" data-rprod="${esc(k)}" data-pid="${p.id}" aria-pressed="${on}" data-tip="${esc(lbl)} — ${on ? 'retirar deste requisito (só neste projeto)' : 'retirado deste requisito; clique para voltar'}">${on ? '' : icon('x', 'rp-x')}<span class="mono">${esc(x.code || x.name)}</span></button>`; }).join('')}</div>
+      <p class="rp-hint">Vêm do bloco <b>${esc(r.bloco ? (Store.getBloco(r.bloco)?.name || '') : 'Sem bloco')}</b> neste projeto. Clique num produto para retirá-lo só deste requisito.</p></div>`;
+  }
   /* ----- Comentários do requisito (ex.: anotações das reuniões) ----- */
   function commentsCard(r, { title = 'Comentários', hint = '' } = {}) {
     const list = r.comments || [];
@@ -645,7 +654,7 @@
       if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), Store.coreLabel(Store.coreValue(r.cotador)), (Store.STATUS_MAP[Store.statusOf(p, r.id)] || { name: '—' }).name, secNames(r.sections), secNames(al), secNames(gap), a && a.backlog ? 'BACKLOG (segundo momento)' : !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOfReq(p, r).map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), Store.coreLabel(Store.coreValue(r.cotador)), (Store.STATUS_MAP[Store.statusOf(p, r.id)] || { name: '—' }).name, secNames(r.sections), secNames(al), secNames(gap), a && a.backlog ? 'BACKLOG (segundo momento)' : !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -1221,7 +1230,7 @@
           return groupHead(r, ri) + `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''} ${a && a.backlog ? 'is-backlog' : ''}">
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>
-            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
+            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${(() => { const off = a ? Store.produtosRetirados(p, r) : []; return off.length ? ` <span class="rp-flag" data-tip="Produto retirado só deste requisito: ${esc(off.map(x => [x.code, x.name].filter(Boolean).join(' – ')).join(', '))}">${icon('tag')}−${off.length}</span>` : ''; })()}${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
             <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
@@ -1900,7 +1909,8 @@
           ${projs.length ? `<ul class="proj-list">${projs.map(({ project, alloc }) => `
             <li><div class="grow" style="min-width:0"><a class="strong ellipsis" href="#/projeto/${project.id}">${esc(project.name)}</a>
               <div class="mt-2">${UI.sectionBadges(alloc.sections)}</div>
-              <div class="mt-2 row gap-2 row-wrap">${statusBadge(Store.statusOf(project, r.id), { button: true, id: r.id, pid: project.id })}${alloc.backlog ? `<span class="badge badge-backlog">${icon('archive')}Backlog</span>` : ''}</div></div>
+              <div class="mt-2 row gap-2 row-wrap">${statusBadge(Store.statusOf(project, r.id), { button: true, id: r.id, pid: project.id })}${alloc.backlog ? `<span class="badge badge-backlog">${icon('archive')}Backlog</span>` : ''}</div>
+              ${reqProdutos(project, r)}</div>
               <button class="btn btn-ghost btn-icon btn-sm" data-edit-alloc="${project.id}" aria-label="Editar alocação" data-tip="Editar jornadas">${icon('edit')}</button></li>`).join('')}</ul>`
             : `<div class="side-empty">Ainda não está em nenhum projeto. O status do requisito é dado em cada projeto em que ele for alocado.</div>`}
         </div>
@@ -2092,8 +2102,15 @@
         $('#rq-side', root).addEventListener('click', onCmt);
         $('#rq-side', root).addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('[data-cmt-text]')) { e.preventDefault(); onCmt(e); } });
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-hist],[data-edit-alloc],[data-status-set]');
+          const t = e.target.closest('[data-act],[data-hist],[data-edit-alloc],[data-status-set],[data-rprod]');
           if (!t) return;
+          if (t.dataset.rprod) {
+            const pj = Store.getProject(t.dataset.pid), key = t.dataset.rprod, on = t.getAttribute('aria-pressed') !== 'true';
+            const x = Store.produtosOf(pj, r.bloco || '__sem').find(y => Store.prodKey(y) === key), lbl = x ? (x.code || x.name) : '';
+            Store.setReqProduto(pj.id, r.id, key, on); side(root);
+            UI.toast(on ? `${lbl} voltou para ${r.code} em ${pj.name}` : `${lbl} retirado de ${r.code} em ${pj.name}`, 'success', { action: 'Desfazer', onAction: () => { Store.setReqProduto(pj.id, r.id, key, !on); side(root); } });
+            return;
+          }
           if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, t.dataset.pid, t.dataset.statusSet, () => side(root)); return; }
           if (t.dataset.act === 'save-new') save(true);
           else if (t.dataset.act === 'duplicate') go('#/requisito/novo?copia=' + r.id);

@@ -187,6 +187,7 @@
             ${row('Ramo', ramoText(x.r.ramos))}
             ${row('Bloco', blocoTitle(g))}
             ${row('Existe no sistema core', x.r.core === true ? '<b>Sim</b> — já existe, não precisa ser desenvolvido' : x.r.core === false ? '<b>Não — precisa ser desenvolvido</b>' : '<span class="sd-muted">Não avaliado</span>')}
+            ${(() => { const off = Store.produtosRetirados(p, x.r); return off.length ? row('Produtos afetados', Store.produtosOfReq(p, x.r).map(prodText).join('<br>') + `<br><span class="sd-muted">Retirado${off.length > 1 ? 's' : ''} deste requisito: ${off.map(y => esc(y.code || y.name)).join(', ')}</span>`) : ''; })()}
             ${row('Existe no cotador', cotText(x.r))}
             ${row('Status neste projeto', statusText(p, x.r))}
             ${x.outside.length ? row('Fora deste projeto', `${secList(x.outside)} <span class="sd-muted">— o requisito existe nessas jornadas na biblioteca, mas não faz parte deste projeto</span>`) : ''}

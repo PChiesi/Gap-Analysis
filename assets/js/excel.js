@@ -157,7 +157,7 @@
       const i = info.get(r.id);
       const desc = plain(r.description).replace(/\s+/g, ' ');
       return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'),
-        c(Store.produtosOf(p, r.bloco || '__sem').map(x => x.code || x.name).join(', '), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), rstat(p, r), c(i.status, statusStyle(i.status)),
+        c(Store.produtosOfReq(p, r).map(x => x.code || x.name).join(', ') + (Store.produtosRetirados(p, r).length ? ` (sem ${Store.produtosRetirados(p, r).map(x => x.code || x.name).join(', ')})` : ''), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), rstat(p, r), c(i.status, statusStyle(i.status)),
         ...S.map(s => !r.sections.includes(s.id) ? c('—', 'na') : i.al.includes(s.id) ? c(i.a.backlog ? 'Backlog' : 'Alocado', i.a.backlog ? 'stBl' : 'ok') : c('Gap', 'gap')),
         c(secNames(i.al), 'cell'), c(secNames(i.gap), i.gap.length ? 'cell' : 'cell'), c(i.gap.length, i.gap.length ? 'gap' : 'num'),
         c(desc.length > 300 ? desc.slice(0, 297) + '…' : desc, 'cell'), c(fmtDate(r.updatedAt), 'cell')];
@@ -207,7 +207,7 @@
     sheets.push(listSheet({
       name: 'Pendências', tab: '#C08A2E', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Existe no core', 'Status', 'Jornadas em gap', 'Nº de jornadas em gap', 'Jornadas já alocadas', 'Produtos afetados (bloco)'],
       rows: pend.map(r => { const i = info.get(r.id); return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), c(i.status, statusStyle(i.status)),
-        c(secNames(i.gap), 'cellW'), c(i.gap.length, 'gap'), c(secNames(i.al) || '—', 'cell'), c(Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), 'cell')]; }),
+        c(secNames(i.gap), 'cellW'), c(i.gap.length, 'gap'), c(secNames(i.al) || '—', 'cell'), c(Store.produtosOfReq(p, r).map(prodLabel).join('; '), 'cell')]; }),
       widths: [11, 44, 24, 26, 13, 14, 36, 11, 32, 34], freezeCol: 2, headStyles: { 4: 'headC', 7: 'headC' },
       pre: intro('Pendências do escopo', pend.length ? `${pend.length} requisitos do escopo com gap. Filtre por bloco ou status para distribuir o trabalho.` : 'Nenhuma pendência: todo o escopo está alocado.'),
     }));
