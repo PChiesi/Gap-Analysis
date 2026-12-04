@@ -342,8 +342,8 @@ async function record(id, b) {
   const wait = ms => pg.waitForTimeout(ms);
   const moveTo = async (sel, { dx = 0, dy = 0 } = {}) => {
     const el = await pg.waitForSelector(sel, { state: 'visible', timeout: 8000 });
-    const off = await el.evaluate(e => { const r = e.getBoundingClientRect(); return r.top < 90 || r.bottom > innerHeight * 0.72; });
-    if (off) { await el.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await pg.waitForTimeout(700); }
+    const off = await el.evaluate(e => { const r = e.getBoundingClientRect(); return r.top < 90 || r.bottom > innerHeight * 0.72 || r.right > innerWidth - 8 || r.left < 0; });
+    if (off) { await el.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })); await pg.waitForTimeout(700); }
     const r = await el.boundingBox();
     const x = r.x + r.width / 2 + dx, y = r.y + r.height / 2 + dy;
     const steps = Math.max(12, Math.round(Math.hypot(x - mx, y - my) / 14));
