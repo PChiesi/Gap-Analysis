@@ -5751,8 +5751,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const withDev = m.rows.filter(r => r.dev);
     let title;
     if (!d.dev) title = d.total ? 'Nenhum requisito especificado precisa ser desenvolvido' : 'Ainda não há requisitos especificados';
-    else if (withDev.length === 1) title = `Todo o desenvolvimento está em ${withDev[0].name}`;
-    else { const top = withDev.slice(0, 2), n = top[0].dev + top[1].dev; title = `${top[0].name} e ${top[1].name} concentram ${pct(share(n, d.dev))} do desenvolvimento`; }
+    else if (withDev.length === 1) title = `Todo o desenvolvimento está em “${withDev[0].name}”`;
+    else { const top = withDev.slice(0, 2), n = top[0].dev + top[1].dev; title = `“${top[0].name}” e “${top[1].name}” concentram ${pct(share(n, d.dev))} do desenvolvimento`; }
     const { S, R, T } = slideBase(m, 2, 'Status executivo · onde está o desenvolvimento', clip(title, 2 * (W - 2 * M), 28));
     // Barras por bloco
     const bx = M, bw = 784, by = 168, bh = 490;
