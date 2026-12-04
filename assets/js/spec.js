@@ -2,8 +2,8 @@
    Spec — especificação funcional de um projeto (para enviar à TI)
    --------------------------------------------------------------------------
    Monta um documento a partir das alocações do projeto, organizado por bloco:
-     capa → sumário → visão geral (escopo e mapa bloco × seção) → convenções →
-     um capítulo por bloco (seções, ramo e cada requisito com a descrição
+     capa → sumário → visão geral (escopo e mapa bloco × jornada) → convenções →
+     um capítulo por bloco (jornadas, ramo e cada requisito com a descrição
      completa) → anexos (pendências e matriz de rastreabilidade).
    O mesmo HTML serve para a prévia na tela, para imprimir/salvar em PDF e para
    o arquivo do Word (.doc). Por isso o CSS usa tabelas e classes simples, que o
@@ -23,7 +23,9 @@
   /* ----- Dados do documento ----- */
   function collect(p) {
     const scope = new Set(Store.scopeOf(p).map(r => r.id));
-    const reqs = Store.state.requirements.filter(r => Store.allocOf(p, r.id)).sort(Store.byBloco);
+    const allIn = Store.state.requirements.filter(r => Store.allocOf(p, r.id)).sort(Store.byBloco);
+    // Backlog: continua no projeto, mas fica para um segundo momento — sai dos capítulos e ganha uma seção própria
+    const reqs = allIn.filter(r => !Store.isBacklog(p, r.id));
     const item = r => {
       const secs = Store.allocOf(p, r.id).sections.slice();
       return { r, secs, outside: r.sections.filter(s => !secs.includes(s)), outOfScope: !scope.has(r.id) };
@@ -38,7 +40,7 @@
       g.produtos = Store.produtosOf(p, g.bloco ? g.bloco.id : '__sem');
     });
     const sections = Store.SECTIONS.filter(s => reqs.some(r => Store.allocOf(p, r.id).sections.includes(s.id)));
-    // Pendências: do escopo do projeto (ramo), com alguma seção da biblioteca ainda fora do projeto
+    // Pendências: do escopo do projeto (ramo), com alguma jornada da biblioteca ainda fora do projeto
     const pend = Store.scopeOf(p).map(r => {
       const a = Store.allocOf(p, r.id), al = a ? a.sections : [];
       return { r, missing: r.sections.filter(s => !al.includes(s)), allocated: !!a };
@@ -46,7 +48,8 @@
     // Produtos afetados: só os dos blocos que entram no documento
     const inDoc = new Set(groups.map(g => (g.bloco ? g.bloco.id : null)));
     const produtos = Store.projectProdutos(p).map(x => Object.assign({}, x, { blocos: x.blocos.filter(b => inDoc.has(b)) })).filter(x => x.blocos.length);
-    return { reqs, groups, sections, pend, produtos, cov: Store.coverage(p) };
+    const backlog = allIn.filter(r => Store.isBacklog(p, r.id)).map(item);
+    return { reqs, groups, sections, pend, produtos, backlog, cov: Store.coverage(p) };
   }
 
   /* ----- Pedaços de HTML ----- */
@@ -58,6 +61,8 @@
     if (!g.ramos.length) return 'Todos os ramos (requisitos gerais)';
     return esc(ramoNames(g.ramos)) + (g.hasGeneral ? ' e requisitos gerais (todos os ramos)' : '');
   };
+  const statusText = r => { const x = Store.STATUS_MAP[r.status] || Store.STATUS_MAP.definicao; return `<b style="color:${x.color}">●</b>&nbsp;${esc(x.name)}`; };
+  const cotText = r => r.cotador === true ? '<b>Sim</b> — já existe no cotador' : r.cotador === false ? '<b>Não</b>' : '<span class="sd-muted">Não avaliado</span>';
   const prodText = x => `<b>${esc(x.code)}</b> – ${esc(x.name)}`;
   /** Coluna Ramo da lista: até 2 nomes; acima disso, o ramo do projeto e "+N" (a lista completa fica no requisito). */
   const ramoShort = (ids, p) => {
@@ -102,7 +107,7 @@
         ${row('Versão', esc(opts.version || '1.0'))}
         ${row('Data', today)}
         ${opts.author ? row('Elaborado por', esc(opts.author)) : ''}
-        ${row('Conteúdo', `${UI.plural(d.reqs.length, 'requisito', 'requisitos')} em ${UI.plural(d.groups.length, 'bloco', 'blocos')}`)}
+        ${row('Conteúdo', `${UI.plural(d.reqs.length, 'requisito', 'requisitos')} em ${UI.plural(d.groups.length, 'bloco', 'blocos')}${d.backlog.length ? ` · <span class="sd-bl">+ ${d.backlog.length} no backlog (segundo momento — não serão feitos agora)</span>` : ''}`)}
       </table>
       <p class="sd-note">Documento gerado pelo Gap Analysis a partir dos requisitos alocados no projeto. A referência de cada requisito é o código (REQ-…), que é único na biblioteca.</p>
     </div>`;
@@ -114,6 +119,7 @@
         <tr><td class="sd-toc-n">2</td><td class="sd-toc-t"><a href="#sd-conv">Convenções</a></td></tr>
         ${d.groups.map((g, i) => `<tr><td class="sd-toc-n">${n0 + i}</td><td class="sd-toc-t"><a href="#sd-b${i}">${blocoTitle(g)}</a>
           <div class="sd-toc-sub">${g.items.map((x, j) => `${n0 + i}.${j + 1}&nbsp;${esc(x.r.code)}&nbsp;${esc(x.r.name)}`).join(' · ')}</div></td></tr>`).join('')}
+        ${d.backlog.length ? `<tr><td class="sd-toc-n">${n0 + d.groups.length}</td><td class="sd-toc-t"><a href="#sd-backlog">Backlog — fica para um segundo momento</a></td></tr>` : ''}
         ${opts.pend && d.pend.length ? '<tr><td class="sd-toc-n">A</td><td class="sd-toc-t"><a href="#sd-anexo-a">Anexo A — Pendências do escopo</a></td></tr>' : ''}
         ${opts.matrix ? `<tr><td class="sd-toc-n">${opts.pend && d.pend.length ? 'B' : 'A'}</td><td class="sd-toc-t"><a href="#sd-anexo-b">Anexo ${opts.pend && d.pend.length ? 'B' : 'A'} — Matriz de rastreabilidade</a></td></tr>` : ''}
       </table>`;
@@ -121,12 +127,14 @@
 
     // 1. Visão geral
     out += pb + `<h2 class="sd-h2" id="sd-visao">1. Visão geral e escopo</h2>
-      <p>Este documento descreve os <b>${UI.plural(d.reqs.length, 'requisito funcional', 'requisitos funcionais')}</b> do projeto <b>${esc(p.name)}</b>, organizados por bloco funcional. Para cada requisito constam as seções do ciclo do seguro em que ele deve ser implementado, o ramo a que se aplica e a descrição detalhada.</p>
+      <p>Este documento descreve os <b>${UI.plural(d.reqs.length, 'requisito funcional', 'requisitos funcionais')}</b> do projeto <b>${esc(p.name)}</b>, organizados por bloco funcional. Para cada requisito constam as jornadas do ciclo do seguro em que ele deve ser implementado, o ramo a que se aplica e a descrição detalhada.</p>
       <table class="sd-meta" cellspacing="0" cellpadding="0">
         ${row('Ramo do projeto', p.ramos.length ? `${esc(ramoNames(p.ramos))} — inclui também os requisitos gerais` : 'Todos os ramos')}
-        ${row('Seções envolvidas', secList(d.sections.map(s => s.id)))}
-        ${row('Cobertura do escopo', `${d.cov.allocated} de ${d.cov.total} requisitos do escopo alocados (${UI.pct(d.cov.pct)}) · ${d.cov.pairsDone} de ${d.cov.pairsTotal} itens por seção (${UI.pct(d.cov.pairsPct)})`)}
+        ${row('Jornadas envolvidas', secList(d.sections.map(s => s.id)))}
+        ${row('Cobertura do escopo', `${d.cov.allocated} de ${d.cov.total} requisitos do escopo alocados (${UI.pct(d.cov.pct)}) · ${d.cov.pairsDone} de ${d.cov.pairsTotal} itens por jornada (${UI.pct(d.cov.pairsPct)})`)}
         ${(() => { const dv = Store.devSummary(p); return dv.total ? row('Desenvolvimento', `<b>${dv.dev} a desenvolver</b> (não existem no sistema core) · ${dv.core} já existem no core${dv.ni ? ` · <span class="sd-warn">${dv.ni} não avaliados</span>` : ''}`) : ''; })()}
+        ${(() => { const ss = Store.statusSummary(p); return ss.total ? row('Status dos requisitos', Store.REQ_STATUS.map(x => `${esc(x.name)}: <b>${ss.by[x.id].length}</b>`).join(' · ')) : ''; })()}
+        ${d.backlog.length ? row('Backlog', `<span class="sd-bl">${UI.plural(d.backlog.length, 'requisito no backlog', 'requisitos no backlog')}</span> — continua${d.backlog.length === 1 ? '' : 'm'} no projeto, mas <b>não ${d.backlog.length === 1 ? 'será feito' : 'serão feitos'} agora</b> (ver capítulo ${n0 + d.groups.length})`) : ''}
         ${d.pend.length ? row('Pendências', `${UI.plural(d.pend.length, 'requisito do escopo ainda não está', 'requisitos do escopo ainda não estão')} completo${d.pend.length === 1 ? '' : 's'} neste projeto${opts.pend ? ' — ver Anexo A' : ''}`) : ''}
       </table>
       ${d.produtos.length ? `<h3 class="sd-h3">Produtos do projeto</h3>
@@ -135,8 +143,8 @@
         <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh" style="width:32%">Produto</th><th class="sd-lh">Blocos afetados</th></tr>
         ${d.produtos.map(x => `<tr><td class="sd-lc sd-code">${esc(x.code)}</td><td class="sd-lc">${esc(x.name)}</td><td class="sd-lc">${x.blocos.length === d.groups.length && d.groups.length > 1 ? 'Todos os blocos do projeto' : x.blocos.map(b => { const i = d.groups.findIndex(g => (g.bloco ? g.bloco.id : null) === b); return `${n0 + i}.&nbsp;${blocoTitle(d.groups[i])}`; }).join(' · ')}</td></tr>`).join('')}
       </table>` : ''}
-      <h3 class="sd-h3">Mapa de blocos por seção</h3>
-      <p class="sd-muted">Quantidade de requisitos de cada bloco em cada seção deste projeto.</p>
+      <h3 class="sd-h3">Mapa de blocos por jornada</h3>
+      <p class="sd-muted">Quantidade de requisitos de cada bloco em cada jornada deste projeto.</p>
       <table class="sd-grid" width="100%" cellspacing="0" cellpadding="5">
         <tr><th class="sd-gh sd-left" style="width:30%">Bloco</th>${d.sections.map(s => `<th class="sd-gh">${secTag(s.id)}</th>`).join('')}<th class="sd-gh">Requisitos</th></tr>
         ${d.groups.map((g, i) => `<tr><td class="sd-gc sd-left"><b>${n0 + i}. ${blocoTitle(g)}</b></td>${d.sections.map(s => { const n = g.items.filter(x => x.secs.includes(s.id)).length; return `<td class="sd-gc">${n || '<span class="sd-muted">—</span>'}</td>`; }).join('')}<td class="sd-gc"><b>${g.items.length}</b></td></tr>`).join('')}
@@ -146,10 +154,13 @@
     out += `<h2 class="sd-h2" id="sd-conv">2. Convenções</h2>
       <table class="sd-meta" cellspacing="0" cellpadding="0">
         ${row('Bloco', 'Agrupamento funcional que se repete entre as telas (ex.: Dados do segurado). Cada requisito pertence a um bloco.')}
-        ${row('Seção', 'Etapa do ciclo do seguro em que o requisito é implementado: ' + Store.SECTIONS.map(s => esc(s.name)).join(', ') + '. O mesmo requisito pode valer para várias seções.')}
+        ${row('Jornada', 'Etapa do ciclo do seguro em que o requisito é implementado: ' + Store.SECTIONS.map(s => esc(s.name)).join(', ') + '. O mesmo requisito pode valer para várias jornadas.')}
         ${row('Ramo', 'Linha de produto a que o requisito se aplica. Requisito sem ramo é <b>geral</b> e vale para todos os ramos.')}
         ${d.produtos.length ? row('Produto afetado', 'Produto comercial (código – nome) impactado pelas regras do bloco neste projeto. É informação do projeto: não faz parte do cadastro do bloco nem do requisito.') : ''}
         ${row('Existe no sistema core', '<b>Sim</b>: o requisito já é atendido pelo sistema core. <b>Não</b>: precisa ser desenvolvido. <b>Não informado</b>: ainda não foi avaliado.')}
+        ${row('Existe no cotador', '<b>Sim</b>: o requisito já é atendido pelo cotador. <b>Não</b>: não existe no cotador. <b>Não informado</b>: ainda não foi avaliado.')}
+        ${row('Status do requisito', Store.REQ_STATUS.map(x => esc(x.name)).join(' → ') + '. Mostra se a escrita do requisito está pronta ou ainda tem pendências.')}
+        ${d.backlog.length ? row('Backlog', 'Requisito que continua no projeto, mas fica para um segundo momento: <b>não faz parte da entrega atual</b>. Está listado à parte, no capítulo Backlog.') : ''}
         ${row('Código', 'Identificador único do requisito na biblioteca (REQ-…). Use-o nas histórias, testes e dúvidas.')}
       </table>`;
 
@@ -158,25 +169,27 @@
       const n = n0 + i;
       out += pb + `<h2 class="sd-h2" id="sd-b${i}">${g.bloco ? `<span style="color:${g.bloco.color}">■</span> ` : ''}${n}. ${blocoTitle(g)}</h2>
         <table class="sd-meta" cellspacing="0" cellpadding="0">
-          ${row('Seções em que o bloco aparece', secList(g.sections))}
+          ${row('Jornadas em que o bloco aparece', secList(g.sections))}
           ${row('Ramo', blocoRamos(g))}
           ${g.produtos.length ? row('Produtos afetados', g.produtos.map(prodText).join('<br>')) : d.produtos.length ? row('Produtos afetados', '<span class="sd-muted">Nenhum produto informado para este bloco</span>') : ''}
           ${row('Requisitos', (() => { const n = v => g.items.filter(x => x.r.core === v).length, ni = g.items.length - n(true) - n(false);
             return `${g.items.length} · <b>${n(false)} a desenvolver</b> · ${n(true)} no core${ni ? ` · ${ni} não avaliados` : ''}`; })())}
         </table>
         <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
-          <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:36%">Seções neste projeto</th><th class="sd-lh" style="width:18%">Ramo</th></tr>
+          <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:36%">Jornadas neste projeto</th><th class="sd-lh" style="width:18%">Ramo</th></tr>
           ${g.items.map(x => `<tr><td class="sd-lc sd-code">${esc(x.r.code)}</td><td class="sd-lc"><a href="#sd-r-${x.r.id}">${esc(x.r.name)}</a></td><td class="sd-lc">${secList(x.secs)}</td><td class="sd-lc">${ramoShort(x.r.ramos, p)}</td></tr>`).join('')}
         </table>`;
       g.items.forEach((x, j) => {
         out += `<div class="sd-req">
           <h3 class="sd-h3" id="sd-r-${x.r.id}">${n}.${j + 1} <span class="sd-code">${esc(x.r.code)}</span> · ${esc(x.r.name)}</h3>
           <table class="sd-attr" width="100%" cellspacing="0" cellpadding="0">
-            ${row('Seções neste projeto', secList(x.secs))}
+            ${row('Jornadas neste projeto', secList(x.secs))}
             ${row('Ramo', ramoText(x.r.ramos))}
             ${row('Bloco', blocoTitle(g))}
             ${row('Existe no sistema core', x.r.core === true ? '<b>Sim</b> — já existe, não precisa ser desenvolvido' : x.r.core === false ? '<b>Não — precisa ser desenvolvido</b>' : '<span class="sd-muted">Não avaliado</span>')}
-            ${x.outside.length ? row('Fora deste projeto', `${secList(x.outside)} <span class="sd-muted">— o requisito existe nessas seções na biblioteca, mas não faz parte deste projeto</span>`) : ''}
+            ${row('Existe no cotador', cotText(x.r))}
+            ${row('Status do requisito', statusText(x.r))}
+            ${x.outside.length ? row('Fora deste projeto', `${secList(x.outside)} <span class="sd-muted">— o requisito existe nessas jornadas na biblioteca, mas não faz parte deste projeto</span>`) : ''}
             ${x.outOfScope ? row('Atenção', '<span class="sd-warn">Requisito de outro ramo, alocado neste projeto.</span>') : ''}
           </table>
           <p class="sd-label">Descrição</p>
@@ -185,20 +198,30 @@
       });
     });
 
+    // Backlog: separado da entrega atual
+    if (d.backlog.length) {
+      out += pb + `<h2 class="sd-h2" id="sd-backlog">${n0 + d.groups.length}. Backlog — fica para um segundo momento</h2>
+        <p class="sd-blbox"><b>Atenção: estes requisitos NÃO fazem parte da entrega atual.</b> Continuam no projeto (não são gap), mas foram movidos para o backlog e ficam para uma segunda fase.</p>
+        <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
+          <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:20%">Bloco</th><th class="sd-lh" style="width:28%">Jornadas</th><th class="sd-lh" style="width:16%">Status</th></tr>
+          ${d.backlog.map(x => `<tr><td class="sd-lc sd-code">${esc(x.r.code)}</td><td class="sd-lc">${esc(x.r.name)} <span class="sd-bl">BACKLOG</span></td><td class="sd-lc">${esc(Store.getBloco(x.r.bloco)?.name || 'Sem bloco')}</td><td class="sd-lc">${secList(x.secs)}</td><td class="sd-lc">${statusText(x.r)}</td></tr>`).join('')}
+        </table>`;
+    }
+
     // Anexos
     let letter = 'A';
     if (opts.pend && d.pend.length) {
       out += pb + `<h2 class="sd-h2" id="sd-anexo-a">Anexo ${letter} — Pendências do escopo</h2>
         <p>Requisitos da biblioteca que valem para o ramo do projeto e ainda não estão completos nele. Servem de referência para decidir o que entra numa próxima versão.</p>
         <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
-          <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:22%">Bloco</th><th class="sd-lh" style="width:30%">Seções pendentes</th></tr>
+          <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:22%">Bloco</th><th class="sd-lh" style="width:30%">Jornadas pendentes</th></tr>
           ${d.pend.map(x => `<tr><td class="sd-lc sd-code">${esc(x.r.code)}</td><td class="sd-lc">${esc(x.r.name)}${x.allocated ? ' <span class="sd-muted">(parcial)</span>' : ''}</td><td class="sd-lc">${esc(Store.getBloco(x.r.bloco)?.name || 'Sem bloco')}</td><td class="sd-lc">${secList(x.missing)}</td></tr>`).join('')}
         </table>`;
       letter = 'B';
     }
     if (opts.matrix) {
       out += pb + `<h2 class="sd-h2" id="sd-anexo-b">Anexo ${letter} — Matriz de rastreabilidade</h2>
-        <p>Requisito × seção: ✓ indica que o requisito deve ser implementado naquela seção neste projeto.</p>
+        <p>Requisito × jornada: ✓ indica que o requisito deve ser implementado naquela jornada neste projeto.</p>
         <table class="sd-grid" width="100%" cellspacing="0" cellpadding="4">
           <tr><th class="sd-gh sd-left">Código</th><th class="sd-gh sd-left">Requisito</th>${d.sections.map(s => `<th class="sd-gh">${esc(s.name)}</th>`).join('')}</tr>
           ${d.groups.map((g, i) => `<tr><td class="sd-gb sd-left" colspan="${2 + d.sections.length}">${n0 + i}. ${blocoTitle(g)}</td></tr>` +
@@ -222,6 +245,8 @@
 .sd-h3 { font-family: "Bricolage Grotesque", Calibri, Arial, sans-serif; font-size: 12.5pt; line-height: 1.3; color: ${C.title}; margin: 20px 0 8px; page-break-after: avoid; break-after: avoid; }
 .sd-muted { color: ${C.muted}; }
 .sd-warn { color: ${C.warn}; font-weight: bold; }
+.sd-bl { color: #4B3F86; font-weight: bold; }
+.sd-blbox { padding: 8px 12px; border: 1px dashed #8E80C6; background: #F1EEFA; color: #2E2660; }
 .sd-code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; color: ${C.muted}; white-space: nowrap; }
 .sd-sec { white-space: nowrap; }
 .sd-label { font-size: 9pt; font-weight: bold; color: ${C.muted}; margin: 10px 0 4px !important; page-break-after: avoid; break-after: avoid; }

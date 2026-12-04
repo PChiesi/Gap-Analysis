@@ -15,8 +15,9 @@
   /* Estado de interface (filtros, abas) mantido entre navegações */
   const vs = {
     projects: { q: '', sort: 'recent' },
-    lib: { section: '', q: '', usage: 'all', core: '', ramo: '', bloco: '', group: true, sortKey: 'code', sortDir: 1 },
+    lib: { section: '', q: '', usage: 'all', core: '', cot: '', status: '', ramo: '', bloco: '', group: true, sortKey: 'code', sortDir: 1 },
     proj: {},   // por id de projeto: { tab, section, q, sel:Set }
+    meet: {},   // modo reunião, por id de projeto: { mode, status, q, done:Set }
     cmp: { a: '', b: '', section: '', ramo: '', bloco: '', group: 'both', q: '' },
     hist: 'all',
   };
@@ -34,6 +35,7 @@
     [/^\/projeto\/([^/]+)$/, m => ProjectView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/especificacao$/, m => SpecView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/status$/, m => StatusView(m[1]), 'projects'],
+    [/^\/projeto\/([^/]+)\/reuniao$/, m => MeetingView(m[1]), 'projects'],
     [/^\/requisitos$/, (m, q) => LibraryView(q), 'library'],
     [/^\/requisito\/novo$/, (m, q) => ReqView(null, q), 'library'],
     [/^\/requisito\/([^/]+)$/, (m, q) => ReqView(m[1], q), 'library'],
@@ -247,6 +249,7 @@
   });
 
   // Blocos: filtro ('__sem' = requisitos sem bloco), opções de chip e seletor único do cadastro
+  const cotFilterOk = (r, f) => !f || (f === 'sim' ? r.cotador === true : f === 'nao' ? r.cotador === false : r.cotador !== true && r.cotador !== false);
   const coreFilterOk = (r, f) => !f || (f === 'sim' ? r.core === true : f === 'nao' ? r.core === false : r.core !== true && r.core !== false);
   const blocoFilterOk = (r, f) => !f || (f === '__sem' ? !r.bloco : r.bloco === f);
   const blocoOptions = countFn => Store.state.blocos.map(x => ({ id: x.id, name: x.name, color: x.color, cls: 'is-bloco', count: countFn ? countFn(x.id) : undefined }))
@@ -317,6 +320,62 @@
   const coreBadge = v => v === true ? `<span class="badge badge-outline core-yes" data-tip="Existe no sistema core">${icon('check')}Sim</span>`
     : v === false ? '<span class="badge badge-outline core-no" data-tip="Não existe no sistema core">Não</span>'
     : '<span class="subtle xs" data-tip="Não informado se existe no sistema core">—</span>';
+  const ynPicker = (id, attr, v, label) => `<div class="segmented" id="${id}" role="radiogroup" aria-label="${label}">
+      ${[['sim', 'Sim', true], ['nao', 'Não', false]].map(([k, l, val]) => `<button type="button" data-${attr}="${k}" role="radio" aria-checked="${v === val}" class="${v === val ? 'active' : ''}">${l}</button>`).join('')}</div>`;
+  /* Status do requisito (biblioteca): Em definição → Em aprovação → Revisão apontada por TI → Completo */
+  const STATUS_IC = { definicao: 'edit', aprovacao: 'clock', revisao: 'alert', completo: 'check' };
+  const statusBadge = (v, { button, id } = {}) => { const x = Store.STATUS_MAP[v] || Store.STATUS_MAP.definicao;
+    return `<${button ? `button type="button" data-status-set="${id}" title="Clique para mudar o status"` : 'span'} class="st-badge st-${x.id}" style="--c:${x.color}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(x.name)}${button ? icon('chevronDown', 'st-chev') : ''}</${button ? 'button' : 'span'}>`; };
+  const statusPicker = v => `<div class="st-pick" id="rq-status" role="radiogroup" aria-label="Status do requisito">
+      ${Store.REQ_STATUS.map(x => `<button type="button" class="st-opt st-${x.id} ${v === x.id ? 'active' : ''}" style="--c:${x.color}" data-status="${x.id}" role="radio" aria-checked="${v === x.id}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(x.name)}</button>`).join('')}</div>`;
+  function statusMenu(anchor, rid, after) {
+    const r = Store.getReq(rid); if (!r) return;
+    UI.openMenu(anchor, Store.REQ_STATUS.map(x => ({ icon: STATUS_IC[x.id], label: (r.status === x.id ? '✓ ' : '') + x.name, onClick: () => {
+      const prev = r.status; if (prev === x.id) return; Store.setStatus(rid, x.id); after();
+      UI.toast(`${r.code}: ${x.name}`, 'success', { action: 'Desfazer', onAction: () => { Store.setStatus(rid, prev); after(); } }); } })));
+  }
+  /* ----- Comentários do requisito (ex.: anotações das reuniões) ----- */
+  function commentsCard(r, { title = 'Comentários', hint = '' } = {}) {
+    const list = r.comments || [];
+    return `<div class="card cmt-card" data-cmt-for="${r.id}">
+      <div class="card-head"><h3>${icon('chat')} ${title} <span class="count-pill">${list.length}</span></h3></div>
+      <div class="card-body">
+        <div class="cmt-new">
+          ${Store.author ? '' : `<input class="input cmt-author" data-cmt-author maxlength="60" placeholder="Seu nome (aparece nos comentários)">`}
+          <textarea class="input cmt-ta" data-cmt-text rows="3" maxlength="4000" placeholder="Escreva um comentário… (Ctrl + Enter registra)"></textarea>
+          <div class="row gap-2"><span class="subtle xs grow">${hint || 'A data e a hora ficam registradas automaticamente.'}${Store.author ? ` Comentando como <b>${esc(Store.author)}</b>.` : ''}</span>
+            <button type="button" class="btn btn-sm btn-primary" data-cmt-add>${icon('plus')}Comentar</button></div>
+        </div>
+        ${list.length ? `<ul class="cmt-list">${list.map(c => `<li class="cmt ${c.meeting ? 'is-meeting' : ''}">
+            <div class="cmt-head"><b>${esc(c.by || 'Sem nome')}</b><span class="subtle xs" title="${UI.fmtDateTime(c.at)}">${UI.fmtDateTime(c.at)}</span>
+              ${c.meeting ? `<span class="cmt-tag">${icon('users')}Reunião${c.project ? ' · ' + esc(c.project) : ''}</span>` : c.project ? `<span class="cmt-tag">${esc(c.project)}</span>` : ''}
+              <span class="grow"></span><button type="button" class="btn btn-ghost btn-icon btn-sm cmt-del" data-cmt-del="${c.id}" aria-label="Excluir comentário" data-tip="Excluir">${icon('x')}</button></div>
+            <div class="cmt-text">${esc(c.text)}</div></li>`).join('')}</ul>` : '<div class="side-empty" style="padding:0">Nenhum comentário ainda.</div>'}
+      </div></div>`;
+  }
+  /** Trata clique/atalho de comentário dentro de `root`. Devolve true se algo mudou. */
+  async function commentsAct(e, { projectId = '', meeting = false } = {}) {
+    const card = e.target.closest('.cmt-card'); if (!card) return false;
+    const rid = card.dataset.cmtFor;
+    if (e.target.closest('[data-cmt-add]') || (e.type === 'keydown' && e.target.matches('[data-cmt-text]'))) {
+      const ta = $('[data-cmt-text]', card), au = $('[data-cmt-author]', card);
+      if (au && au.value.trim()) Store.setAuthor(au.value);
+      const c = Store.addComment(rid, ta.value, { projectId, meeting });
+      if (!c) { ta.focus(); UI.toast('Escreva o comentário antes de registrar', 'info'); return false; }
+      UI.toast('Comentário registrado'); return true;
+    }
+    const del = e.target.closest('[data-cmt-del]');
+    if (del) {
+      const ok = await UI.confirm({ title: 'Excluir este comentário?', message: 'O comentário sai do requisito. Esta ação não pode ser desfeita.', confirmText: 'Excluir', danger: true });
+      if (!ok) return false;
+      Store.deleteComment(rid, del.dataset.cmtDel); UI.toast('Comentário excluído'); return true;
+    }
+    return false;
+  }
+
+  const cotBadge = v => v === true ? `<span class="badge badge-outline core-yes" data-tip="Existe no cotador">${icon('check')}Sim</span>`
+    : v === false ? '<span class="badge badge-outline core-no" data-tip="Não existe no cotador">Não</span>'
+    : '<span class="subtle xs" data-tip="Não informado se existe no cotador">—</span>';
   const corePicker = v => `<div class="segmented" id="rq-core" role="radiogroup" aria-label="Existe no sistema core">
       ${[['sim', 'Sim', true], ['nao', 'Não', false]].map(([k, l, val]) => `<button type="button" data-core="${k}" role="radio" aria-checked="${v === val}" class="${v === val ? 'active' : ''}">${l}</button>`).join('')}</div>`;
   const secNames = ids => ids.map(id => Store.SECTION_MAP[id]?.name).filter(Boolean).join(', ');
@@ -533,6 +592,7 @@
       ...(inside ? [] : [{ icon: 'arrowRight', label: 'Abrir projeto', onClick: () => go('#/projeto/' + p.id) }]),
       { icon: 'edit', label: 'Editar nome, descrição e ramo', onClick: () => projectModal(p) },
       { icon: 'copy', label: 'Duplicar projeto', onClick: () => { const c = Store.duplicateProject(p.id); UI.toast('Projeto duplicado'); go('#/projeto/' + c.id); } },
+      { icon: 'users', label: 'Modo reunião (pauta, status e comentários)', onClick: () => go('#/projeto/' + p.id + '/reuniao') },
       { icon: 'compare', label: 'Comparar com outro projeto', onClick: () => go('#/comparar?a=' + p.id) },
       { icon: 'file', label: 'Gerar especificação funcional', onClick: () => go('#/projeto/' + p.id + '/especificacao') },
       { icon: 'grid', label: 'Exportar para Excel (.xlsx)', onClick: () => exportExcel(p) },
@@ -543,7 +603,7 @@
     ]);
   }
 
-  /** Árvore inteira (projeto → seções → blocos → requisitos) num HTML autônomo. */
+  /** Árvore inteira (projeto → jornadas → blocos → requisitos) num HTML autônomo. */
   function exportTree(p, showGap = (vs.proj[p.id]?.showGap ?? true)) {
     try { TreeExport.download(p, { showGap }); UI.toast('Árvore exportada em HTML — abra o arquivo no navegador'); }
     catch (e) { console.error(e); UI.toast('Não foi possível gerar a árvore', 'error'); }
@@ -559,14 +619,14 @@
   }
 
   function exportProjectCsv(p) {
-    const rows = [['Código', 'Requisito', 'Bloco', 'Produtos afetados (bloco)', 'Ramo', 'Existe no sistema core', 'Seções do requisito', 'Seções alocadas', 'Seções em gap', 'Status', 'Última alteração']];
+    const rows = [['Código', 'Requisito', 'Bloco', 'Produtos afetados (bloco)', 'Ramo', 'Existe no sistema core', 'Existe no cotador', 'Status do requisito', 'Jornadas do requisito', 'Jornadas alocadas', 'Jornadas em gap', 'Alocação', 'Última alteração']];
     const inScope = new Set(Store.scopeOf(p).map(r => r.id));
     Store.state.requirements.slice().sort(Store.byBloco).forEach(r => {
       const a = Store.allocOf(p, r.id);
       if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), secNames(r.sections), secNames(al), secNames(gap), !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), Store.coreLabel(Store.coreValue(r.cotador)), (Store.STATUS_MAP[r.status] || Store.STATUS_MAP.definicao).name, secNames(r.sections), secNames(al), secNames(gap), a && a.backlog ? 'BACKLOG (segundo momento)' : !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -589,8 +649,8 @@
       subtitle: `<span class="mono">${esc(req.code)}</span> · ${esc(req.name)}`,
       body: `<div class="field"><label class="label" for="am-p">Projeto</label>
           <select class="select" id="am-p">${projects.map(p => `<option value="${p.id}" ${p.id === pick ? 'selected' : ''}>${esc(p.name)}${Store.allocOf(p, req.id) ? ' — já alocado' : ''}</option>`).join('')}</select></div>
-        <div class="field"><label class="label">Seções em que o requisito será considerado</label>
-          <div id="am-chips"></div><div class="hint">Somente as seções cadastradas no requisito estão disponíveis.</div></div>`,
+        <div class="field"><label class="label">Jornadas em que o requisito será considerado</label>
+          <div id="am-chips"></div><div class="hint">Somente as jornadas cadastradas no requisito estão disponíveis.</div></div>`,
       foot: `<button class="btn btn-ghost hidden" data-remove style="margin-right:auto;color:var(--danger-500)">${icon('unlink')}Remover do projeto</button>
         <button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-save>${icon('link')}Salvar alocação</button>`,
       onMount(m) {
@@ -613,7 +673,7 @@
     });
   }
 
-  /* ----- Edição em lote: matriz requisito × seção ----- */
+  /* ----- Edição em lote: matriz requisito × jornada ----- */
   function batchModal(p, onDone) {
     const reqs = Store.state.requirements;
     if (!reqs.length) { UI.toast('A biblioteca está vazia — cadastre requisitos primeiro', 'info'); return; }
@@ -657,7 +717,7 @@
             <button class="btn btn-sm btn-ghost" data-bm="reset" title="Voltar ao que está salvo">${icon('refresh')}Desfazer tudo</button>
           </div>
         </div>
-        <div class="bm-tip subtle xs">Dica: clique na linha para marcar ou desmarcar o requisito inteiro, use <kbd>Shift</kbd> + clique para um intervalo e o cabeçalho de cada seção para a coluna toda.</div>
+        <div class="bm-tip subtle xs">Dica: clique na linha para marcar ou desmarcar o requisito inteiro, use <kbd>Shift</kbd> + clique para um intervalo e o cabeçalho de cada jornada para a coluna toda.</div>
         <div class="bm-scroll" id="bm-scroll"><table class="table bm-table" id="bm-table"></table></div>`,
       foot: `<div class="bm-summary" id="bm-sum"></div><span class="grow"></span>
         <button class="btn" data-bm="cancel">Cancelar</button>
@@ -692,7 +752,7 @@
               return head + `<tr class="bm-row ${st}" data-rid="${r.id}" data-idx="${idx}">
                 <td class="bm-chk"><span class="bm-box ${rowOn}" role="checkbox" aria-checked="${rowOn === 'on' ? 'true' : rowOn ? 'mixed' : 'false'}"></span></td>
                 <td class="mono subtle nowrap">${esc(r.code)}</td>
-                <td class="bm-name"><span class="strong">${esc(r.name)}</span>${st ? `<span class="bm-tag ${st}">${st === 'enter' ? 'entra' : st === 'leave' ? 'sai' : 'seções'}</span>` : ''}</td>
+                <td class="bm-name"><span class="strong">${esc(r.name)}</span>${st ? `<span class="bm-tag ${st}">${st === 'enter' ? 'entra' : st === 'leave' ? 'sai' : 'jornadas'}</span>` : ''}</td>
                 ${S.map(s => {
                   if (!r.sections.includes(s.id)) return '<td class="bm-cell na"><span>—</span></td>';
                   const on = d.includes(s.id), was = o.includes(s.id);
@@ -702,7 +762,7 @@
             }).join('') : `<tr><td colspan="${3 + S.length}">${emptyState({ iconName: 'search', title: 'Nada encontrado', text: 'Ajuste o filtro.' })}</td></tr>`}</tbody>`;
           const d = diff();
           sum.innerHTML = d.total
-            ? `<span class="bm-pill enter">+${d.enter} entram</span><span class="bm-pill leave">−${d.leave} saem</span>${d.changed ? `<span class="bm-pill chg">${d.changed} com seções alteradas</span>` : ''}`
+            ? `<span class="bm-pill enter">+${d.enter} entram</span><span class="bm-pill leave">−${d.leave} saem</span>${d.changed ? `<span class="bm-pill chg">${d.changed} com jornadas alteradas</span>` : ''}`
             : '<span class="subtle small">Nenhuma alteração</span>';
           applyBtn.disabled = !d.total;
           api.dismissible = !d.total;
@@ -748,7 +808,7 @@
             const d = diff();
             Store.applyAllocations(p.id, changes);
             api.dismissible = true; api.close();
-            const parts = [d.enter && `${d.enter} ${d.enter === 1 ? 'entrou' : 'entraram'}`, d.leave && `${d.leave} ${d.leave === 1 ? 'saiu' : 'saíram'}`, d.changed && `${d.changed} com seções alteradas`].filter(Boolean);
+            const parts = [d.enter && `${d.enter} ${d.enter === 1 ? 'entrou' : 'entraram'}`, d.leave && `${d.leave} ${d.leave === 1 ? 'saiu' : 'saíram'}`, d.changed && `${d.changed} com jornadas alteradas`].filter(Boolean);
             UI.toast(`Projeto atualizado: ${parts.join(', ')}`, 'success', {
               action: 'Desfazer', timeout: 7000, onAction: () => { Store.applyAllocations(p.id, undo); onDone && onDone(); },
             });
@@ -877,7 +937,7 @@
             <span class="dev-badge dev-dev" data-tip="Requisitos alocados que não existem no sistema core">${icon('code')}${d.dev} a desenvolver</span>
             <span class="dev-badge dev-core" data-tip="Requisitos alocados que já existem no sistema core">${icon('database')}${d.core} no core</span>
             ${d.ni ? `<span class="dev-badge dev-ni" data-tip="Requisitos alocados sem essa informação">${icon('help')}${d.ni} a avaliar</span>` : ''}</div>` : ''; })()}
-          <div class="pc-sections" aria-label="Cobertura por seção">
+          <div class="pc-sections" aria-label="Cobertura por jornada">
             ${c.bySection.map(s => `<div class="pc-sec" data-tip="${esc(s.section.name)}: ${s.done}/${s.total}">
               <div class="pc-bar"><span style="--c:${s.section.color};height:${s.total ? Math.max(4, s.pct * 100) : 0}%"></span></div>
               <span class="pc-lbl">${esc(s.section.name.slice(0, 3))}</span></div>`).join('')}
@@ -923,10 +983,11 @@
     if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
     if (!Store.state.requirements.length) st.tab = 'all';
     if (st.core === undefined) st.core = '';
+    if (st.rstatus === undefined) st.rstatus = '';
 
     const html = `
       <div class="ds-page-head">
-        <div class="grow" style="min-width:0">
+        <div class="grow" style="min-width:min(380px, 100%)">
           <div class="eyebrow">${icon('folder')}Projeto</div>
           <h1 class="ellipsis">${esc(p.name)}</h1>
           <p>${p.description ? esc(p.description) : '<span class="subtle">Sem descrição</span>'}</p>
@@ -935,18 +996,19 @@
             <button class="btn btn-ghost btn-sm" data-act="edit">${icon('tag')}${p.ramos.length ? 'Alterar ramo' : 'Definir ramo'}</button></div>
           <div id="pj-prods"></div>
         </div>
-        <div class="row gap-2">
-          <button class="btn btn-primary" data-act="batch">${icon('layers')}Editar em lote</button>
+        <div class="row gap-2 row-wrap pj-actions">
+          <a class="btn btn-primary" href="#/projeto/${p.id}/reuniao" title="Lista para conduzir a reunião com negócio e TI: pauta, status e comentários">${icon('users')}Reunião</a>
+          <button class="btn" data-act="batch">${icon('layers')}Editar em lote</button>
           <a class="btn" href="#/projeto/${p.id}/especificacao" title="Documento para enviar à TI, organizado por bloco">${icon('file')}Especificação</a>
           <a class="btn" href="#/projeto/${p.id}/status" title="Status executivo em 3 slides: painel na tela, PowerPoint e PDF">${icon('chart')}Status executivo</a>
-          <button class="btn" data-act="xlsx" title="Planilha com resumo, requisitos, alocação por seção, mapa de blocos, pendências, produtos e descrições — com cores e filtros">${icon('grid')}Excel</button>
+          <button class="btn" data-act="xlsx" title="Planilha com resumo, requisitos, alocação por jornada, mapa de blocos, pendências, produtos e descrições — com cores e filtros">${icon('grid')}Excel</button>
           <button class="btn" data-act="edit">${icon('edit')}Editar</button>
-          <a class="btn" href="#/comparar?a=${p.id}">${icon('compare')}Comparar</a>
-          <button class="btn btn-icon" data-act="menu" aria-label="Mais ações">${icon('more')}</button>
+          <button class="btn btn-icon" data-act="menu" aria-label="Mais ações" title="Comparar, duplicar, exportar e mais">${icon('more')}</button>
         </div>
       </div>
       <div id="pj-summary"></div>
       <div id="pj-dev" class="mt-4"></div>
+      <div id="pj-status" class="mt-4"></div>
       <div class="view-bar mt-6">
         <div class="segmented" role="tablist" aria-label="Modo de visualização">
           <button data-view="list" class="${st.view === 'list' ? 'active' : ''}" role="tab">${icon('list')}Lista</button>
@@ -961,7 +1023,7 @@
         <div class="tabs" id="pj-tabs" role="tablist" style="padding:0 var(--sp-4)"></div>
         <div class="filters">
           <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span></div>
-          ${fpanel('proj-list', '<div id="pj-fsec"></div><div id="pj-fbloco"></div><div id="pj-fcore"></div>')}
+          ${fpanel('proj-list', '<div id="pj-fstatus"></div><div id="pj-fsec"></div><div id="pj-fbloco"></div><div id="pj-fcore"></div>')}
         </div>
         <div id="pj-bulk"></div>
         <div id="pj-list"></div>
@@ -973,9 +1035,11 @@
 
     function rowsFor(tab) {
       const sc = scopeIds();
-      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && matches(r, st.q));
+      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && (!st.rstatus || r.status === st.rstatus) && matches(r, st.q));
       const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
-      if (tab === 'alloc') return reqs.filter(isIn);
+      // Backlog: continua alocado (não é gap), mas sai da lista de alocados — fica para uma segunda fase
+      if (tab === 'alloc') return reqs.filter(r => isIn(r) && !Store.isBacklog(p, r.id));
+      if (tab === 'backlog') return reqs.filter(r => isIn(r) && Store.isBacklog(p, r.id));
       if (tab === 'gap') return reqs.filter(r => !isIn(r) && sc.has(r.id));
       return reqs;
     }
@@ -992,14 +1056,14 @@
               <div class="row gap-2 mt-4 row-wrap">
                 <span class="badge badge-success">${icon('check')}${c.allocated} alocados</span>
                 <span class="badge badge-warning">${icon('gap')}${c.missing} em gap</span>
-                <span class="badge" data-tip="Pares requisito × seção cobertos">${c.pairsDone}/${c.pairsTotal} itens por seção</span>
+                <span class="badge" data-tip="Pares requisito × jornada cobertos">${c.pairsDone}/${c.pairsTotal} itens por jornada</span>
                 ${hasBlocos() ? (() => { const bm = Store.blockMatrix(p); return `<button class="badge badge-bloco-sum" data-view="blocks" data-tip="Ver o mapa de blocos">${icon('box')}${bm.complete}/${bm.blocks} blocos completos</button>`; })() : ''}
                 ${c.outOfScope ? `<span class="badge badge-info" data-tip="Alocados, mas de outro ramo: não entram na cobertura">${icon('tag')}${c.outOfScope} de outro ramo</span>` : ''}
               </div>
             </div>
           </div>
           <div class="ps-sections">
-            <div class="ps-hint">${icon('filter')}${st.section ? `Filtrando por <b>${esc(Store.SECTION_MAP[st.section].name)}</b> — clique de novo para ver todas` : 'Clique numa seção para filtrar a lista'}</div>
+            <div class="ps-hint">${icon('filter')}${st.section ? `Filtrando por <b>${esc(Store.SECTION_MAP[st.section].name)}</b> — clique de novo para ver todas` : 'Clique numa jornada para filtrar a lista'}</div>
             ${c.bySection.map(s => `
               <button class="ps-sec ${st.section === s.section.id ? 'active' : ''}" data-sec="${s.section.id}" style="--c:${s.section.color}" ${!s.total ? 'disabled' : ''}
                 title="${st.section === s.section.id ? 'Remover filtro' : 'Filtrar a lista por ' + esc(s.section.name)}" aria-pressed="${st.section === s.section.id}">
@@ -1035,12 +1099,36 @@
       </div>`;
     }
 
-    // Barra de seção da lista: contagem por seção dentro da aba atual
+    /* Painel “Requisitos por status”: dos alocados (fora o backlog), onde focar a escrita */
+    function paintStatus(root) {
+      const box = $('#pj-status', root); if (!box) return;
+      const ss = Store.statusSummary(p);
+      if (!ss.total && !ss.backlog) { box.innerHTML = ''; return; }
+      const pc = n => ss.total ? Math.round(n / ss.total * 100) : 0;
+      const sub = { definicao: 'ainda sendo escrito', aprovacao: 'aguardando aprovação', revisao: 'TI pediu ajustes', completo: 'pronto para uso' };
+      box.innerHTML = `<div class="card dev-card st-card">
+        <div class="dev-head"><div><h3>${icon('check')}Requisitos por status</h3>
+          <p class="subtle small">${ss.total ? `Dos <b>${UI.plural(ss.total, 'requisito alocado', 'requisitos alocados')}</b>, <b>${ss.pending}</b> ainda ${ss.pending === 1 ? 'tem' : 'têm'} pendência — é onde focar a escrita.` : 'Nenhum requisito alocado fora do backlog.'}</p></div>
+          <div class="row gap-2">${st.rstatus ? `<button class="btn btn-sm btn-ghost" data-pstatus="${st.rstatus}">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num status para filtrar a lista</span>'}
+            <a class="btn btn-sm" href="#/projeto/${p.id}/reuniao">${icon('users')}Abrir modo reunião</a></div></div>
+        ${ss.total ? `<div class="dev-bar" role="img" aria-label="${Store.REQ_STATUS.map(x => ss.by[x.id].length + ' ' + x.name).join(', ')}">
+          ${Store.REQ_STATUS.map(x => ss.by[x.id].length ? `<span style="flex:${ss.by[x.id].length};background:${x.color}"></span>` : '').join('')}</div>` : ''}
+        <div class="dev-tiles st-tiles">${Store.REQ_STATUS.map(x => { const n = ss.by[x.id].length, on = st.rstatus === x.id;
+          return `<button class="dev-tile st-tile ${on ? 'active' : ''}" style="--c:${x.color}" data-pstatus="${x.id}" aria-pressed="${on}" title="${on ? 'Remover filtro' : 'Ver na lista: ' + esc(x.name)}" ${!n ? 'disabled' : ''}>
+            <span class="dev-ic">${icon(STATUS_IC[x.id])}</span><span class="dev-num">${n}<small>${pc(n)}%</small></span>
+            <span class="dev-lbl">${esc(x.name)}</span><span class="dev-sub">${sub[x.id]}</span></button>`; }).join('')}
+          <button class="dev-tile st-tile is-backlog ${st.tab === 'backlog' ? 'active' : ''}" data-tab="backlog" title="Ver o backlog do projeto" ${!ss.backlog ? 'disabled' : ''}>
+            <span class="dev-ic">${icon('archive')}</span><span class="dev-num">${ss.backlog}</span>
+            <span class="dev-lbl">Backlog</span><span class="dev-sub">fica para um segundo momento</span></button></div>
+      </div>`;
+    }
+
+    // Barra de jornada da lista: contagem por jornada dentro da aba atual
     function paintSecBar(root) {
       const box = $('#pj-fsec', root); if (!box) return;
       const keep = st.section;
       const count = sid => { st.section = sid; const n = rowsFor(st.tab).length; st.section = keep; return n; };
-      box.innerHTML = filterBar({ key: 'psec', label: 'Seção', total: count(''), options: sectionOptions(count), value: st.section, hint: 'ou clique numa seção no resumo acima' });
+      box.innerHTML = filterBar({ key: 'psec', label: 'Jornada', total: count(''), options: sectionOptions(count), value: st.section, hint: 'ou clique numa jornada no resumo acima' });
       const bb = $('#pj-fbloco', root), gb = $('#pj-group', root);
       if (hasBlocos()) {
         const keepB = st.bloco;
@@ -1048,6 +1136,10 @@
         bb.innerHTML = filterBar({ key: 'pbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: countB(''), options: blocoOptions(countB), value: st.bloco });
         gb.innerHTML = `<label class="toggle"><input type="checkbox" data-pgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Agrupar por bloco</label>`;
       } else { bb.innerHTML = ''; gb.innerHTML = ''; }
+      const sb = $('#pj-fstatus', root);
+      if (sb) { const keepS = st.rstatus; const countS = k => { st.rstatus = k; const n = rowsFor(st.tab).length; st.rstatus = keepS; return n; };
+        sb.innerHTML = filterBar({ key: 'pstatus', label: 'Status', iconName: 'check', all: 'Todos', total: countS(''), value: st.rstatus,
+          options: Store.REQ_STATUS.map(x => ({ id: x.id, name: x.name, color: x.color, count: countS(x.id) })) }); }
       const cb = $('#pj-fcore', root);
       if (cb) { const keepC = st.core; const countC = k => { st.core = k; const n = rowsFor(st.tab).length; st.core = keepC; return n; };
         cb.innerHTML = filterBar({ key: 'pcore', label: 'Core', iconName: 'code', all: 'Todos', total: countC(''), value: st.core,
@@ -1057,7 +1149,7 @@
     function paintTabs(root) {
       paintSecBar(root);
       const n = t => rowsFor(t).length;
-      $('#pj-tabs', root).innerHTML = [['gap', 'Gap · não alocados', 'gap'], ['alloc', 'Alocados', 'check'], ['all', 'Todos', 'list']]
+      $('#pj-tabs', root).innerHTML = [['gap', 'Gap · não alocados', 'gap'], ['alloc', 'Alocados', 'check'], ['backlog', 'Backlog', 'archive'], ['all', 'Todos', 'list']]
         .map(([k, l, ic]) => `<button class="tab ${st.tab === k ? 'active' : ''}" data-tab="${k}" role="tab">${icon(ic)}${l}<span class="count">${n(k)}</span></button>`).join('');
       $$('.tab svg', root).forEach(s => { s.style.width = '15px'; s.style.height = '15px'; });
     }
@@ -1073,6 +1165,7 @@
       if (!rows.length) {
         const msg = st.q ? ['search', 'Nada encontrado', `Nenhum requisito corresponde a “${esc(st.q)}”.`]
           : st.tab === 'gap' ? ['check', 'Nenhum gap aqui 🎉', st.section ? `Todos os requisitos de ${esc(Store.SECTION_MAP[st.section].name)} estão alocados neste projeto.` : 'Todos os requisitos da biblioteca estão alocados neste projeto.']
+          : st.tab === 'backlog' ? ['archive', 'Backlog vazio', 'Requisitos movidos para o backlog continuam no projeto (não viram gap), mas ficam para um segundo momento. Use o botão “Backlog” na linha do requisito alocado.']
             : ['layers', 'Nenhum requisito alocado', 'Vá até a aba “Gap” e aloque os requisitos que fazem parte desta especificação.'];
         box.innerHTML = emptyState({ iconName: msg[0], title: msg[1], text: msg[2] });
         paintBulk(root); return;
@@ -1085,32 +1178,34 @@
         if (!grouped || (i > 0 && (rows[i - 1].bloco || null) === (r.bloco || null))) return '';
         const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
         const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
-        return blocoHeaderRow(r.bloco, 7, `${al} de ${inB.length} ${inB.length === 1 ? 'alocado' : 'alocados'}`,
+        return blocoHeaderRow(r.bloco, 8, `${al} de ${inB.length} ${inB.length === 1 ? 'alocado' : 'alocados'}`,
           prodButton(p, r.bloco || '__sem', { compact: true }) + `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
           `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
       };
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
         <thead><tr>
           <th class="w-check"><input type="checkbox" class="cb" data-all ${allSel ? 'checked' : ''} aria-label="Selecionar todos"></th>
-          <th>Código</th><th>Requisito</th><th>Seções neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a seção">${icon('info')}</span></th><th>Status</th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th></th>
+          <th>Código</th><th>Requisito</th><th>Jornadas neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a jornada">${icon('info')}</span></th><th>Alocação</th><th>Status <span class="th-hint" data-tip="Status do requisito na biblioteca. Clique para alterar">${icon('info')}</span></th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th></th>
         </tr></thead>
         <tbody>${rows.map((r, ri) => {
           const a = Store.allocOf(p, r.id);
           const al = a ? a.sections : [];
           const fora = !Store.appliesTo(r, p.ramos);
           const status = fora ? `<span class="badge badge-info" data-tip="O requisito é de ${esc(ramoNames(r.ramos))}; o projeto é de ${esc(ramoNames(p.ramos))}">${icon('tag')}Outro ramo</span>`
-            : !a ? '<span class="badge">Não alocado</span>' : al.length === r.sections.length ? '<span class="badge badge-success">Completo</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} seções">Parcial</span>`;
-          return groupHead(r, ri) + `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''}">
+            : !a ? '<span class="badge">Não alocado</span>' : a.backlog ? `<span class="badge badge-backlog" data-tip="Continua no projeto, mas fica para um segundo momento">${icon('archive')}Backlog</span>` : al.length === r.sections.length ? '<span class="badge badge-success">Completo</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} jornadas">Parcial</span>`;
+          return groupHead(r, ri) + `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''} ${a && a.backlog ? 'is-backlog' : ''}">
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>
             <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
             <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
+            <td class="nowrap">${statusBadge(r.status, { button: true, id: r.id })}</td>
             <td class="nowrap">${devBadge(r.core, { button: true, id: r.id })}</td>
             <td class="nowrap" style="text-align:right">${a
-              ? `<button class="btn btn-sm btn-ghost" data-unalloc title="Remover do projeto">${icon('unlink')}Remover</button>`
-              : `<button class="btn btn-sm btn-soft" data-alloc title="Alocar em todas as seções">${icon('plus')}Alocar</button>`}</td>
+              ? `<button class="btn btn-sm btn-ghost" data-backlog="${a.backlog ? 'off' : 'on'}" title="${a.backlog ? 'Voltar para o escopo atual do projeto' : 'Mover para o backlog: continua no projeto, mas fica para um segundo momento'}">${icon(a.backlog ? 'arrowLeft' : 'archive')}${a.backlog ? 'Tirar do backlog' : 'Backlog'}</button>
+                <button class="btn btn-sm btn-ghost" data-unalloc title="Remover do projeto">${icon('unlink')}Remover</button>`
+              : `<button class="btn btn-sm btn-soft" data-alloc title="Alocar em todas as jornadas">${icon('plus')}Alocar</button>`}</td>
           </tr>`; }).join('')}</tbody></table></div>`;
       paintBulk(root);
     }
@@ -1119,18 +1214,19 @@
       const n = st.sel.size, box = $('#pj-bulk', root);
       box.innerHTML = n ? `<div class="bulk-bar">
         <span class="strong">${UI.plural(n, 'selecionado', 'selecionados')}</span>
-        <button class="btn btn-sm btn-primary" data-bulk="alloc">${icon('link')}Alocar ${st.section ? 'em ' + esc(Store.SECTION_MAP[st.section].name) : 'em todas as seções'}</button>
+        <button class="btn btn-sm btn-primary" data-bulk="alloc">${icon('link')}Alocar ${st.section ? 'em ' + esc(Store.SECTION_MAP[st.section].name) : 'em todas as jornadas'}</button>
+        ${st.tab === 'backlog' ? `<button class="btn btn-sm" data-bulk="unbacklog">${icon('arrowLeft')}Tirar do backlog</button>` : `<button class="btn btn-sm" data-bulk="backlog" title="Só os já alocados vão para o backlog">${icon('archive')}Mover para backlog</button>`}
         <button class="btn btn-sm" data-bulk="unalloc">${icon('unlink')}Remover do projeto</button>
         <button class="btn btn-sm btn-ghost" data-bulk="clear">Limpar seleção</button></div>` : '';
     }
 
-    /* ----- Visão em ramos: projeto → seções → requisitos ----- */
+    /* ----- Visão em ramos: projeto → jornadas → requisitos ----- */
     function paintTree(root) {
       const box = $('#pj-tree', root);
       const reqs = relevant();
       const scTree = scopeIds();
       if (!reqs.length) {
-        box.innerHTML = `<div class="card">${emptyState({ iconName: 'tree', title: 'A biblioteca está vazia', text: 'Cadastre requisitos para vê-los distribuídos pelas seções deste projeto.', actions: `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Novo requisito</a>` })}</div>`;
+        box.innerHTML = `<div class="card">${emptyState({ iconName: 'tree', title: 'A biblioteca está vazia', text: 'Cadastre requisitos para vê-los distribuídos pelas jornadas deste projeto.', actions: `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Novo requisito</a>` })}</div>`;
         return;
       }
       const c = Store.coverage(p);
@@ -1138,7 +1234,7 @@
       const q = st.q;
       const allocIn = (r, sid) => { const a = Store.allocOf(p, r.id); return !!a && a.sections.includes(sid); };
 
-      // Blocos dentro de cada seção: fechados por padrão (visão macro); a busca abre os que têm resultado
+      // Blocos dentro de cada jornada: fechados por padrão (visão macro); a busca abre os que têm resultado
       const blockKey = (sid, bid) => sid + '|' + (bid || '__sem');
       const blockCard = (sid, bid, all, shown) => {
         const done = all.filter(r => allocIn(r, sid)).length, total = all.length, missing = total - done;
@@ -1163,10 +1259,10 @@
         const others = (a ? a.sections : []).filter(x => x !== sid);
         return `<div class="tn-req ${on ? 'on' : 'gap'} ${q && !matches(r, q) ? 'dim' : ''} ${q && matches(r, q) ? 'match' : ''}" data-trid="${r.id}" data-tsid="${sid}" tabindex="0" title="${esc(r.name)}">
           <div class="tr-top"><span class="mono">${esc(r.code)}</span>
-            ${on ? '' : '<span class="tr-gap">gap</span>'}<span class="tr-dev ${DEV[devKey(r.core)].cls}" data-tip="${DEV[devKey(r.core)].tip}">${icon(DEV[devKey(r.core)].icon)}</span>
-            <button class="tr-act" data-tact="${on ? 'rm' : 'add'}" aria-label="${on ? 'Remover desta seção' : 'Alocar nesta seção'}" data-tip="${on ? 'Remover desta seção' : 'Alocar nesta seção'}">${icon(on ? 'x' : 'plus')}</button></div>
+            ${on ? (a && a.backlog ? '<span class="tr-gap tr-bl">backlog</span>' : '') : '<span class="tr-gap">gap</span>'}<span class="tr-dev ${DEV[devKey(r.core)].cls}" data-tip="${DEV[devKey(r.core)].tip}">${icon(DEV[devKey(r.core)].icon)}</span>
+            <button class="tr-act" data-tact="${on ? 'rm' : 'add'}" aria-label="${on ? 'Remover desta jornada' : 'Alocar nesta jornada'}" data-tip="${on ? 'Remover desta jornada' : 'Alocar nesta jornada'}">${icon(on ? 'x' : 'plus')}</button></div>
           <div class="tr-name">${esc(r.name)}</div>
-          ${others.length ? `<div class="tr-also">${others.map(o => `<span class="tr-dot" style="--c:${Store.SECTION_MAP[o].color}" title="${esc(Store.SECTION_MAP[o].name)}"></span>`).join('')}<span>+${UI.plural(others.length, 'seção', 'seções')}</span></div>` : ''}
+          ${others.length ? `<div class="tr-also">${others.map(o => `<span class="tr-dot" style="--c:${Store.SECTION_MAP[o].color}" title="${esc(Store.SECTION_MAP[o].name)}"></span>`).join('')}<span>+${UI.plural(others.length, 'jornada', 'jornadas')}</span></div>` : ''}
         </div>`;
       };
 
@@ -1181,7 +1277,7 @@
               <button class="btn btn-sm" data-act="tree-html" title="Arquivo HTML com a árvore inteira aberta até os requisitos, como um organograma (sem limite de tamanho)">${icon('download')}Exportar árvore (HTML)</button>
             </div>
           </div>
-          <div class="tree-filter">${fpanel('proj-tree', filterBar({ key: 'tsec', label: 'Seção', total: undefined, options: sectionOptions(), value: st.section, all: 'Todas as seções', hint: 'mostra só o ramo da árvore escolhido' }))}</div>
+          <div class="tree-filter">${fpanel('proj-tree', filterBar({ key: 'tsec', label: 'Jornada', total: undefined, options: sectionOptions(), value: st.section, all: 'Todas as jornadas', hint: 'mostra só o ramo da árvore escolhido' }))}</div>
           <div class="tree-legend">
             ${hasBlocos() ? `<span><i class="lg-bloco"></i>Bloco (clique para abrir)</span>` : ''}
             <span><i class="lg-box on"></i>Alocado</span>
@@ -1211,11 +1307,11 @@
                       <div class="progress"><span style="width:${pctS * 100}%"></span></div>
                     </button>
                     <div class="tn-group ${col ? 'collapsed' : ''}">
-                      ${!lib.length ? '<div class="tg-empty">Nenhum requisito desta seção na biblioteca</div>'
+                      ${!lib.length ? '<div class="tg-empty">Nenhum requisito desta jornada na biblioteca</div>'
                         : col ? `<button class="tg-more" data-tsec="${s.id}">${UI.plural(items.length, 'requisito oculto', 'requisitos ocultos')} — expandir</button>`
                           : hasBlocos() ? groupByBloco(s.id, lib, items)
                           : items.length ? items.map(([r, on]) => reqBox(r, s.id, on)).join('')
-                            : `<div class="tg-empty">Nenhum requisito alocado nesta seção${gap.length ? ` — ative “Mostrar gap” para ver os ${gap.length} disponíveis` : ''}</div>`}
+                            : `<div class="tg-empty">Nenhum requisito alocado nesta jornada${gap.length ? ` — ative “Mostrar gap” para ver os ${gap.length} disponíveis` : ''}</div>`}
                     </div>
                   </div>`;
                 }).join('')}
@@ -1237,7 +1333,7 @@
       requestAnimationFrame(() => drawTree(tree));
       if (window.ResizeObserver) new ResizeObserver(() => drawTree(tree)).observe(tree);
     }
-    // Ramos: da base da raiz (no topo) até o topo de cada seção; da seção desce até o grupo de caixas
+    // Ramos: da base da raiz (no topo) até o topo de cada jornada; da jornada desce até o grupo de caixas
     function drawTree(tree) {
       if (!tree || !tree.isConnected) return;
       const svg = $('.tree-lines', tree);
@@ -1262,7 +1358,7 @@
       svg.innerHTML = out;
     }
 
-    /* ----- Mapa de blocos: bloco × seção, o que falta em cada um ----- */
+    /* ----- Mapa de blocos: bloco × jornada, o que falta em cada um ----- */
     function paintMatrix(root) {
       const box = $('#pj-matrix', root);
       if (!hasBlocos()) {
@@ -1283,7 +1379,7 @@
       const all = m.rows.reduce((a, r) => ({ d: a.d + r.done, t: a.t + r.total }), { d: 0, t: 0 });
       box.innerHTML = `<div class="card mx-card">
         <div class="mx-head">
-          <div><h3>${icon('box')} Mapa de blocos</h3><p class="subtle small">Cada célula mostra quantos requisitos do bloco estão alocados naquela seção. Clique numa célula ou num bloco para ver os requisitos na lista.</p></div>
+          <div><h3>${icon('box')} Mapa de blocos</h3><p class="subtle small">Cada célula mostra quantos requisitos do bloco estão alocados naquela jornada. Clique numa célula ou num bloco para ver os requisitos na lista.</p></div>
           <div class="mx-legend"><span><i class="mx-sw full"></i>Completo</span><span><i class="mx-sw part"></i>Parcial</span><span><i class="mx-sw none"></i>Nada alocado</span><span><i class="mx-sw na"></i>Não se aplica</span></div>
         </div>
         <div class="table-wrap"><table class="mx-table">
@@ -1297,7 +1393,7 @@
             ${m.sections.map(sec => cell(row, sec)).join('')}
             <td class="mx-tot"><span class="mx-num">${row.done}<span>/${row.total}</span></span><div class="progress"><span style="width:${row.total ? row.done / row.total * 100 : 0}%;--c:${blocoColor(row.bloco && row.bloco.id)}"></span></div></td>
           </tr>`).join('')}</tbody>
-          <tfoot><tr><th class="mx-bl">Total por seção</th>${m.sections.map(sec => { const x = tot(sec); return `<td class="mx-tot"><span class="mx-num">${x.d}<span>/${x.t}</span></span></td>`; }).join('')}
+          <tfoot><tr><th class="mx-bl">Total por jornada</th>${m.sections.map(sec => { const x = tot(sec); return `<td class="mx-tot"><span class="mx-num">${x.d}<span>/${x.t}</span></span></td>`; }).join('')}
             <td class="mx-tot"><span class="mx-num">${all.d}<span>/${all.t}</span></span></td></tr></tfoot>
         </table></div></div>`;
     }
@@ -1308,8 +1404,8 @@
       $('#pj-tree', root).classList.toggle('hidden', v !== 'tree');
       $('#pj-matrix', root).classList.toggle('hidden', v !== 'blocks');
       $$('.view-bar [data-view]', root).forEach(b => b.classList.toggle('active', b.dataset.view === v));
-      $('#pj-view-hint', root).textContent = v === 'tree' ? (hasBlocos() ? 'Projeto → seções → blocos → requisitos. Clique num bloco para abrir.' : 'Projeto → seções → requisitos. Clique numa caixa para abrir o requisito.')
-        : v === 'blocks' ? 'O que falta em cada bloco, por seção.' : '';
+      $('#pj-view-hint', root).textContent = v === 'tree' ? (hasBlocos() ? 'Projeto → jornadas → blocos → requisitos. Clique num bloco para abrir.' : 'Projeto → jornadas → requisitos. Clique numa caixa para abrir o requisito.')
+        : v === 'blocks' ? 'O que falta em cada bloco, por jornada.' : '';
       if (v === 'tree') paintTree(root);
       if (v === 'blocks') paintMatrix(root);
     }
@@ -1323,7 +1419,7 @@
         <button class="btn btn-ghost btn-sm" data-prods-all>${icon(all.length ? 'grid' : 'plus')}${all.length ? 'Produtos por bloco' : 'Informar produtos'}</button></div>`;
     }
 
-    const refresh = root => { paintSummary(root); paintDev(root); paintProds(root); paintTabs(root); paintList(root); paintViewMode(root); };
+    const refresh = root => { paintSummary(root); paintDev(root); paintStatus(root); paintProds(root); paintTabs(root); paintList(root); paintViewMode(root); };
 
     let mountedRoot = null;
     return {
@@ -1343,13 +1439,13 @@
           else produtosGridModal(p, () => refresh(root));
         }, true);
         const q = $('#pj-q', root);
-        const sec = { set value(v) { /* a barra de seção é redesenhada pelo refresh */ } };
+        const sec = { set value(v) { /* a barra de jornada é redesenhada pelo refresh */ } };
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; paintTabs(root); paintList(root); }, 120));
 
         // Visão em ramos: alternância, recolher/expandir, alocar pela caixa, destaque do mesmo requisito
         root.addEventListener('click', e => {
-          const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"],[data-f="pcore"]');
-          if (fc) { if (fc.dataset.f === 'pcore') st.core = fchipValue(fc, st.core); else if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
+          const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"],[data-f="pcore"],[data-f="pstatus"]');
+          if (fc) { if (fc.dataset.f === 'pstatus') st.rstatus = fchipValue(fc, st.rstatus); else if (fc.dataset.f === 'pcore') st.core = fchipValue(fc, st.core); else if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
           const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tblock],[data-tact],[data-tall-sec],[data-mcell],[data-mrow],.tn-req');
           if (!t) return;
           if (t.dataset.view) { st.view = t.dataset.view; if (st.view === 'list') { paintTabs(root); paintList(root); $('#pj-q', root).value = st.q; } paintViewMode(root); return; }
@@ -1416,9 +1512,24 @@
         });
 
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set]');
+          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set],[data-status-set],[data-pstatus],[data-backlog]');
           if (!t) return;
           const rid = t.closest('tr')?.dataset.id;
+          if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, t.dataset.statusSet, () => refresh(root)); return; }
+          if (t.dataset.pstatus) {
+            st.rstatus = st.rstatus === t.dataset.pstatus ? '' : t.dataset.pstatus;
+            if (st.rstatus) { st.tab = 'alloc'; st.view = 'list'; }
+            st.sel.clear(); refresh(root);
+            if (st.rstatus) setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+            return;
+          }
+          if (t.dataset.backlog) {
+            const r = Store.getReq(rid), on = t.dataset.backlog === 'on';
+            Store.setBacklog(p.id, rid, on);
+            UI.toast(on ? `${r.code} movido para o backlog` : `${r.code} voltou para o escopo atual`, 'success', { action: 'Desfazer', onAction: () => { Store.setBacklog(p.id, rid, !on); refresh(root); } });
+            refresh(root); return;
+          }
+          if (t.dataset.tab && t.classList.contains('st-tile')) { st.tab = 'backlog'; st.view = 'list'; st.rstatus = ''; st.sel.clear(); refresh(root); setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); return; }
           if (t.dataset.act === 'batch') batchModal(p, () => refresh(root));
           else if (t.dataset.act === 'edit') projectModal(p);
           else if (t.dataset.act === 'menu') projectMenu(t, p, { inside: true });
@@ -1460,6 +1571,14 @@
           else if (t.dataset.bulk) {
             const ids = Array.from(st.sel);
             if (t.dataset.bulk === 'clear') { st.sel.clear(); paintList(root); return; }
+            if (t.dataset.bulk === 'backlog' || t.dataset.bulk === 'unbacklog') {
+              const on = t.dataset.bulk === 'backlog';
+              const moved = ids.filter(i => Store.allocOf(p, i) && Store.isBacklog(p, i) !== on);
+              if (!moved.length) { UI.toast(on ? 'Só requisitos alocados podem ir para o backlog' : 'Nenhum selecionado está no backlog', 'info'); return; }
+              moved.forEach(i => Store.setBacklog(p.id, i, on)); st.sel.clear();
+              UI.toast(`${UI.plural(moved.length, 'requisito', 'requisitos')} ${on ? 'no backlog' : 'de volta ao escopo atual'}`, 'success', { action: 'Desfazer', onAction: () => { moved.forEach(i => Store.setBacklog(p.id, i, !on)); refresh(root); } });
+              refresh(root); return;
+            }
             const snapshot = ids.map(i => [i, (Store.allocOf(p, i)?.sections || []).slice()]);
             if (t.dataset.bulk === 'alloc') Store.bulkAllocate(p.id, ids, st.section || 'all');
             else Store.bulkUnallocate(p.id, ids);
@@ -1483,13 +1602,15 @@
     if (query.has('uso')) st.usage = query.get('uso');
     if (query.has('ramo')) st.ramo = query.get('ramo');
     if (query.has('bloco')) st.bloco = query.get('bloco');
+    if (query.has('status')) st.status = Store.STATUS_MAP[query.get('status')] ? query.get('status') : '';
+    if (st.section && !Store.SECTION_MAP[st.section]) st.section = '';
     if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
     if (st.ramo && st.ramo !== '__geral' && !Store.getRamo(st.ramo)) st.ramo = '';
     const reqs = Store.state.requirements;
 
     const html = `
       <div class="ds-page-head">
-        <div><h1>Biblioteca de requisitos</h1><p>Todos os requisitos cadastrados, organizados por seção, prontos para reaproveitar entre projetos.</p></div>
+        <div><h1>Biblioteca de requisitos</h1><p>Todos os requisitos cadastrados, organizados por jornada, prontos para reaproveitar entre projetos.</p></div>
         <button class="btn btn-primary" data-act="new">${icon('plus')}Novo requisito</button>
       </div>
       <div class="card">
@@ -1498,7 +1619,7 @@
             ${searchBox('l-q', st.q, 'Buscar por código, nome ou descrição…')}
             ${Store.state.blocos.length ? `<label class="toggle"><input type="checkbox" data-lgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Agrupar por bloco</label>` : ''}
           </div>
-          ${fpanel('lib', `<div id="l-fsec"></div><div id="l-fbloco"></div><div id="l-framo"></div>
+          ${fpanel('lib', `<div id="l-fstatus"></div><div id="l-fsec"></div><div id="l-fbloco"></div><div id="l-framo"></div>
             <div class="fbar fbar-seg"><span class="fbar-label">${icon('folder')}Uso</span>
               <div class="segmented" data-fp-seg="Uso" aria-label="Filtrar por uso">
                 ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" ${k === 'all' ? 'data-fdef' : ''} class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
@@ -1506,6 +1627,10 @@
             <div class="fbar fbar-seg"><span class="fbar-label">${icon('layers')}Sistema core</span>
               <div class="segmented" data-fp-seg="Sistema core" aria-label="Filtrar por existir no sistema core">
                 ${[['', 'Todos'], ['sim', 'Sim'], ['nao', 'Não'], ['ni', 'Não informado']].map(([k, l]) => `<button data-core-f="${k}" ${k === '' ? 'data-fdef' : ''} class="${st.core === k ? 'active' : ''}">${l}</button>`).join('')}
+              </div></div>
+            <div class="fbar fbar-seg"><span class="fbar-label">${icon('grid')}Cotador</span>
+              <div class="segmented" data-fp-seg="Cotador" aria-label="Filtrar por existir no cotador">
+                ${[['', 'Todos'], ['sim', 'Sim'], ['nao', 'Não'], ['ni', 'Não informado']].map(([k, l]) => `<button data-cot-f="${k}" ${k === '' ? 'data-fdef' : ''} class="${st.cot === k ? 'active' : ''}">${l}</button>`).join('')}
               </div></div>`)}
           <div class="filters-foot" id="l-ffoot"></div>
         </div>
@@ -1517,7 +1642,7 @@
       if (!reqs.length) {
         box.innerHTML = emptyState({
           iconName: 'list', title: 'Sua biblioteca está vazia',
-          text: 'Cadastre requisitos uma vez e reaproveite em quantos projetos quiser. Cada requisito pode pertencer a várias seções.',
+          text: 'Cadastre requisitos uma vez e reaproveite em quantos projetos quiser. Cada requisito pode pertencer a várias jornadas.',
           actions: `<a class="btn btn-primary" href="#/requisito/novo">${icon('plus')}Novo requisito</a>` + (!Store.state.projects.length ? `<button class="btn" data-act="seed">${icon('sparkles')}Carregar dados de exemplo</button>` : ''),
         });
         return;
@@ -1529,19 +1654,24 @@
         && (skip === 'bloco' || blocoFilterOk(r, st.bloco))
         && (st.usage === 'all' || (st.usage === 'used' ? used.has(r.id) : !used.has(r.id)))
         && coreFilterOk(r, st.core)
+        && cotFilterOk(r, st.cot)
+        && (skip === 'status' || !st.status || r.status === st.status)
         && matches(r, st.q);
+      const baseS = reqs.filter(r => pass(r, 'status'));
+      $('#l-fstatus', root).innerHTML = filterBar({ key: 'lstatus', label: 'Status', iconName: 'check', all: 'Todos', total: baseS.length, value: st.status,
+        options: Store.REQ_STATUS.map(x => ({ id: x.id, name: x.name, color: x.color, count: baseS.filter(r => r.status === x.id).length })) });
       const base = reqs.filter(r => pass(r, 'sec'));
-      $('#l-fsec', root).innerHTML = filterBar({ key: 'sec', label: 'Seção', total: base.length, options: sectionOptions(id => base.filter(r => r.sections.includes(id)).length), value: st.section });
+      $('#l-fsec', root).innerHTML = filterBar({ key: 'sec', label: 'Jornada', total: base.length, options: sectionOptions(id => base.filter(r => r.sections.includes(id)).length), value: st.section });
       const baseR = reqs.filter(r => pass(r, 'ramo'));
       $('#l-framo', root).innerHTML = Store.state.ramos.length ? filterBar({ key: 'ramo', label: 'Ramo', iconName: 'tag', all: 'Todos', total: baseR.length, options: ramoOptions(id => baseR.filter(r => ramoFilterOk(r, id)).length), value: st.ramo }) : '';
       const baseB = reqs.filter(r => pass(r, 'bloco'));
       $('#l-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'bloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: baseB.length, options: blocoOptions(id => baseB.filter(r => blocoFilterOk(r, id)).length), value: st.bloco }) : '';
       let rows = reqs.filter(r => pass(r)).map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
-      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.bloco && (st.bloco === '__sem' ? 'Sem bloco' : Store.getBloco(st.bloco)?.name), st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.core && ({ sim: 'Existe no core', nao: 'Não existe no core', ni: 'Core não informado' })[st.core], st.q && `“${st.q}”`].filter(Boolean);
+      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.bloco && (st.bloco === '__sem' ? 'Sem bloco' : Store.getBloco(st.bloco)?.name), st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.core && ({ sim: 'Existe no core', nao: 'Não existe no core', ni: 'Core não informado' })[st.core], st.cot && ({ sim: 'Existe no cotador', nao: 'Não existe no cotador', ni: 'Cotador não informado' })[st.cot], st.status && Store.STATUS_MAP[st.status].name, st.q && `“${st.q}”`].filter(Boolean);
       $('#l-ffoot', root).innerHTML = `<span class="subtle small"><b>${UI.plural(rows.length, 'requisito', 'requisitos')}</b>${rows.length !== reqs.length ? ` de ${reqs.length}` : ''}${active.length ? ` · filtrando por ${active.map(esc).join(', ')}` : ''}</span>
         ${active.length ? `<button class="btn btn-sm btn-ghost" data-act="clear">${icon('x')}Limpar filtros</button>` : ''}`;
       const key = st.sortKey, dir = st.sortDir;
-      const val = x => key === 'name' ? x.r.name.toLowerCase() : key === 'projects' ? x.projs.length : key === 'updated' ? x.r.updatedAt : x.r.code;
+      const val = x => key === 'name' ? x.r.name.toLowerCase() : key === 'status' ? Store.REQ_STATUS.findIndex(s => s.id === x.r.status) : key === 'projects' ? x.projs.length : key === 'updated' ? x.r.updatedAt : x.r.code;
       const grouped = Store.state.blocos.length > 0 && st.group;
       rows.sort((a, b) => (grouped ? Store.blocoIndex(a.r.bloco) - Store.blocoIndex(b.r.bloco) : 0) || (() => { const va = val(a), vb = val(b); return (va < vb ? -1 : va > vb ? 1 : 0) * dir; })());
       if (!rows.length) {
@@ -1550,17 +1680,19 @@
       }
       const th = (k, l) => `<th class="sortable" data-sort="${k}" aria-sort="${key === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${l}${key === k ? `<span class="sort-ind">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`;
       box.innerHTML = `<div class="table-wrap"><table class="table">
-        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}${Store.state.blocos.length && !grouped ? '<th>Bloco</th>' : ''}<th>Tipo / Seções</th>${Store.state.ramos.length ? '<th>Ramo</th>' : ''}<th>Core</th>${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
+        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}${Store.state.blocos.length && !grouped ? '<th>Bloco</th>' : ''}<th>Jornadas</th>${Store.state.ramos.length ? '<th>Ramo</th>' : ''}${th('status', 'Status')}<th>Core</th><th>Cotador</th>${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
         <tbody>${rows.map(({ r, projs }, i) => `${grouped && (i === 0 || (rows[i - 1].r.bloco || null) !== (r.bloco || null))
-          ? blocoHeaderRow(r.bloco, 7 + (Store.state.ramos.length ? 1 : 0), UI.plural(rows.filter(x => (x.r.bloco || null) === (r.bloco || null)).length, 'requisito', 'requisitos'),
+          ? blocoHeaderRow(r.bloco, 9 + (Store.state.ramos.length ? 1 : 0), UI.plural(rows.filter(x => (x.r.bloco || null) === (r.bloco || null)).length, 'requisito', 'requisitos'),
             `<a class="btn btn-ghost btn-sm" href="#/requisito/novo?bloco=${r.bloco || ''}" data-stop>${icon('plus')}Novo neste bloco</a>`) : ''}
           <tr class="clickable" data-id="${r.id}">
             <td class="mono subtle nowrap">${esc(r.code)}</td>
             <td class="req-cell"><span class="strong">${esc(r.name)}</span>${r.description ? `<div class="desc-snip">${esc(snippet(r.description))}</div>` : ''}</td>
             ${Store.state.blocos.length && !grouped ? `<td>${UI.blocoBadge(r.bloco)}</td>` : ''}
-            <td>${UI.sectionBadges(r.sections)}</td>
+            <td class="lib-secs">${UI.sectionBadges(r.sections)}</td>
             ${Store.state.ramos.length ? `<td>${UI.ramoBadges(r.ramos, 'Todos', { max: 2 })}</td>` : ''}
+            <td>${statusBadge(r.status, { button: true, id: r.id })}</td>
             <td>${coreBadge(r.core)}</td>
+            <td>${cotBadge(r.cotador)}</td>
             <td>${projs.length ? `<span class="badge badge-outline" data-tip="${esc(projs.map(x => x.project.name).join(' · '))}">${icon('folder')}${projs.length}</span>` : '<span class="badge badge-warning">Sem projeto</span>'}</td>
             <td class="nowrap"><span data-tip="${UI.fmtDateTime(r.updatedAt)}">${UI.relative(r.updatedAt)}</span></td>
             <td style="text-align:right"><button class="btn btn-ghost btn-icon btn-sm" data-menu="${r.id}" aria-label="Ações">${icon('more')}</button></td>
@@ -1577,8 +1709,11 @@
         root.addEventListener('change', e => { if (e.target.matches('[data-lgroup]')) { st.group = e.target.checked; list(root); } });
         root.addEventListener('click', e => {
           if (e.target.closest('[data-stop]')) return; // link no cabeçalho do bloco
-          const t = e.target.closest('[data-f],[data-usage],[data-core-f],[data-sort],[data-menu],[data-act],tr[data-id]');
+          const t = e.target.closest('[data-f],[data-usage],[data-core-f],[data-cot-f],[data-status-set],[data-sort],[data-menu],[data-act],tr[data-id]');
           if (!t) return;
+          if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, t.dataset.statusSet, () => list(root)); return; }
+          if (t.dataset.f === 'lstatus') { st.status = fchipValue(t, st.status); list(root); return; }
+          if (t.dataset.cotF !== undefined) { st.cot = t.dataset.cotF; $$('[data-cot-f]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); return; }
           if (t.dataset.f === 'sec') {
             st.section = fchipValue(t, st.section); list(root);
             history.replaceState(null, '', '#/requisitos' + (st.section ? '?secao=' + st.section : '')); lastHash = location.hash;
@@ -1601,7 +1736,7 @@
           }
           else if (t.dataset.act === 'new') go('#/requisito/novo?' + [st.section && 'secao=' + st.section, st.bloco && st.bloco !== '__sem' && 'bloco=' + st.bloco].filter(Boolean).join('&'));
           else if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
-          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.core = ''; st.section = ''; st.ramo = ''; st.bloco = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
+          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.core = ''; st.cot = ''; st.status = ''; st.section = ''; st.ramo = ''; st.bloco = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
           else if (t.dataset.id) go('#/requisito/' + t.dataset.id);
         });
       },
@@ -1634,8 +1769,9 @@
     const initSections = r ? r.sections : src ? src.sections : (query.get('secao') || '').split(',').filter(x => Store.SECTION_MAP[x]);
     const initRamos = r ? r.ramos : src ? src.ramos : (query.get('ramo') || '').split(',').filter(x => Store.getRamo(x));
     const initBloco = r ? r.bloco : src ? src.bloco : (Store.getBloco(query.get('bloco')) ? query.get('bloco') : null);
-    const initial = { name: r?.name || '', sections: initSections.slice(), ramos: initRamos.slice(), bloco: initBloco || null, core: r ? Store.coreValue(r.core) : src ? Store.coreValue(src.core) : null, description: r?.description || '' };
-    let blocoSel = initial.bloco, coreSel = initial.core;
+    const initial = { name: r?.name || '', sections: initSections.slice(), ramos: initRamos.slice(), bloco: initBloco || null, core: r ? Store.coreValue(r.core) : src ? Store.coreValue(src.core) : null,
+      cotador: r ? Store.coreValue(r.cotador) : src ? Store.coreValue(src.cotador) : null, status: r ? r.status : 'definicao', description: r?.description || '' };
+    let blocoSel = initial.bloco, coreSel = initial.core, cotSel = initial.cotador, statusSel = initial.status;
     const prefill = src ? { name: src.name, description: src.description } : initial;
     let dirty = !!src;
 
@@ -1644,7 +1780,7 @@
         <div class="grow" style="min-width:0">
           <div class="eyebrow">${icon(src ? 'copy' : 'file')}${r ? `<span class="mono">${esc(r.code)}</span>` : src ? `Cópia de <span class="mono">${esc(src.code)}</span>` : 'Novo requisito'}</div>
           <h1 class="ellipsis" id="rq-title">${r ? esc(r.name) : src ? 'Duplicar requisito' : 'Cadastrar requisito'}</h1>
-          ${r ? `<p>Última alteração ${UI.relative(r.updatedAt)} · ${UI.fmtDateTime(r.updatedAt)}</p>` : src ? '<p>Os dados foram copiados. Ajuste o nome ou o tipo e salve para criar o novo requisito.</p>' : '<p>Descreva o requisito uma vez e reaproveite em todos os projetos.</p>'}
+          ${r ? `<p>Última alteração ${UI.relative(r.updatedAt)} · ${UI.fmtDateTime(r.updatedAt)}</p>` : src ? '<p>Os dados foram copiados. Ajuste o nome ou a jornada e salve para criar o novo requisito.</p>' : '<p>Descreva o requisito uma vez e reaproveite em todos os projetos.</p>'}
         </div>
         ${r ? `<div class="row gap-2">
           <button class="btn" data-act="duplicate">${icon('copy')}Duplicar</button>
@@ -1667,14 +1803,22 @@
               <div id="rq-bloco-box">${blocoPicker(initial.bloco)}</div>
             </div>
             <div class="field">
-              <label class="label">Tipo do requisito <span class="req">*</span> <span class="subtle xs" style="font-weight:500">— selecione uma ou mais seções</span></label>
+              <label class="label">Jornada <span class="req">*</span> <span class="subtle xs" style="font-weight:500">— selecione uma ou mais jornadas</span></label>
               <div id="rq-secs">${sectionChips(initial.sections, { name: 'rq' })}</div>
-              <div class="field-error hidden" id="rq-sec-err">Selecione ao menos uma seção.</div>
+              <div class="field-error hidden" id="rq-sec-err">Selecione ao menos uma jornada.</div>
             </div>
             ${ramoField(initial.ramos, { name: 'rq-ramo', hint: 'Deixe sem marcar para o requisito valer para <b>todos os ramos</b> (requisito geral).' })}
             <div class="field">
               <label class="label">Existe no sistema core? <span class="subtle xs" style="font-weight:500">— o requisito já está atendido pelo sistema core</span></label>
               <div class="row gap-2 row-wrap">${corePicker(initial.core)}<span class="subtle xs" id="rq-core-hint">${initial.core === null ? 'Não informado' : 'Clique de novo na opção marcada para deixar sem informar'}</span></div>
+            </div>
+            <div class="field">
+              <label class="label">Existe no cotador? <span class="subtle xs" style="font-weight:500">— o requisito já está atendido pelo cotador</span></label>
+              <div class="row gap-2 row-wrap">${ynPicker('rq-cot', 'cot', initial.cotador, 'Existe no cotador')}<span class="subtle xs" id="rq-cot-hint">${initial.cotador === null ? 'Não informado' : 'Clique de novo na opção marcada para deixar sem informar'}</span></div>
+            </div>
+            <div class="field">
+              <label class="label">Status do requisito <span class="subtle xs" style="font-weight:500">— se ele já está pronto para uso ou ainda tem pendências</span></label>
+              ${statusPicker(initial.status)}
             </div>
             <div class="field">
               <div class="row" style="justify-content:space-between"><label class="label" id="rq-desc-label">Descrição do requisito</label><span class="subtle xs" id="rq-count"></span></div>
@@ -1699,8 +1843,8 @@
         box.innerHTML = `<div class="card card-pad tip-card">
           <div class="row gap-2 strong">${icon('info')}Como funciona</div>
           <ul>
-            <li>Um requisito pode pertencer a <b>várias seções</b> — ex.: “Campo nome” em Cotação, Proposta e Impressão.</li>
-            <li>Depois de salvo, aloque-o em <b>quantos projetos</b> quiser, escolhendo as seções que se aplicam em cada um.</li>
+            <li>Um requisito pode pertencer a <b>várias jornadas</b> — ex.: “Campo nome” em Cotação, Proposta e Impressão.</li>
+            <li>Depois de salvo, aloque-o em <b>quantos projetos</b> quiser, escolhendo as jornadas que se aplicam em cada um.</li>
             <li>Toda alteração fica registrada no <b>histórico</b>, com o que mudou.</li>
           </ul>
           <a class="btn btn-sm mt-2" href="#/aprender/criar-requisito">${icon('sparkles')}Ver o vídeo: criar um requisito</a></div>`;
@@ -1715,19 +1859,22 @@
             <dt>Código</dt><dd class="mono">${esc(r.code)}</dd>
             <dt>Criado em</dt><dd>${UI.fmtDateTime(r.createdAt)}</dd>
             <dt>Última alteração</dt><dd>${UI.fmtDateTime(r.updatedAt)}</dd>
-            <dt>Seções</dt><dd>${UI.sectionBadges(r.sections)}</dd>
+            <dt>Jornadas</dt><dd>${UI.sectionBadges(r.sections)}</dd>
             <dt>Bloco</dt><dd>${UI.blocoBadge(r.bloco)}</dd>
             <dt>Ramo</dt><dd>${UI.ramoBadges(r.ramos, 'Todos os ramos')}</dd>
             <dt>Sistema core</dt><dd>${r.core === null || r.core === undefined ? '<span class="subtle">Não informado</span>' : coreBadge(r.core)}</dd>
+            <dt>Cotador</dt><dd>${r.cotador === null || r.cotador === undefined ? '<span class="subtle">Não informado</span>' : cotBadge(r.cotador)}</dd>
+            <dt>Status</dt><dd>${statusBadge(r.status)}</dd>
           </dl>
         </div>
+        ${commentsCard(r)}
         <div class="card">
           <div class="card-head"><h3>Projetos com este requisito <span class="count-pill">${projs.length}</span></h3>
             <button class="btn btn-sm btn-ghost" data-act="alloc">${icon('plus')}Alocar</button></div>
           ${projs.length ? `<ul class="proj-list">${projs.map(({ project, alloc }) => `
             <li><div class="grow" style="min-width:0"><a class="strong ellipsis" href="#/projeto/${project.id}">${esc(project.name)}</a>
               <div class="mt-2">${UI.sectionBadges(alloc.sections)}</div></div>
-              <button class="btn btn-ghost btn-icon btn-sm" data-edit-alloc="${project.id}" aria-label="Editar alocação" data-tip="Editar seções">${icon('edit')}</button></li>`).join('')}</ul>`
+              <button class="btn btn-ghost btn-icon btn-sm" data-edit-alloc="${project.id}" aria-label="Editar alocação" data-tip="Editar jornadas">${icon('edit')}</button></li>`).join('')}</ul>`
             : `<div class="side-empty">Ainda não está em nenhum projeto.</div>`}
         </div>
         <div class="card">
@@ -1741,7 +1888,7 @@
       const ic = h.type === 'create' ? 'plus' : h.type === 'alloc' ? 'link' : 'edit';
       let body = '';
       if (h.type === 'edit') body = (Array.isArray(h.changes) ? h.changes : []).map(c => {
-        if (c.field === 'name' || c.field === 'core') return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(c.from)}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(c.to)}</ins></div></div>`;
+        if (c.field === 'name' || c.field === 'core' || c.field === 'cotador' || c.field === 'status') return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(c.from)}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(c.to)}</ins></div></div>`;
         if (c.field === 'sections') {
           const add = c.to.filter(x => !c.from.includes(x)), rem = c.from.filter(x => !c.to.includes(x));
           return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div class="row row-wrap gap-1">
@@ -1797,23 +1944,23 @@
         function counter() { const t = editor.getText(); const words = t.trim() ? t.trim().split(/\s+/).length : 0; count.textContent = `${UI.plural(words, 'palavra', 'palavras')} · ${t.length} caracteres`; }
         // Se a descrição não mudou, mantém exatamente o que estava salvo (não converte texto antigo à toa)
         const descValue = () => { const h = desc.value; return h === initialDesc ? initial.description : h; };
-        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), ramos: Store.ramoOrder(readChips(root, 'rq-ramo')), bloco: blocoSel || null, core: coreSel, description: descValue() });
+        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), ramos: Store.ramoOrder(readChips(root, 'rq-ramo')), bloco: blocoSel || null, core: coreSel, cotador: cotSel, status: statusSel, description: descValue() });
         function check() {
           const v = values();
-          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.ramos.join() !== Store.ramoOrder(initial.ramos).join() || (v.bloco || null) !== (initial.bloco || null) || v.core !== initial.core || desc.value !== initialDesc;
+          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.ramos.join() !== Store.ramoOrder(initial.ramos).join() || (v.bloco || null) !== (initial.bloco || null) || v.core !== initial.core || v.cotador !== initial.cotador || v.status !== initial.status || desc.value !== initialDesc;
           flag.classList.toggle('hidden', !dirty);
         };
-        // Mesmo nome + mesma seção = bloqueado. Mesmo nome em outra seção = só um aviso.
+        // Mesmo nome + mesma jornada = bloqueado. Mesmo nome em outra jornada = só um aviso.
         const dupErr = $('#rq-dup-err', root);
         const dupCheck = () => {
           const v = values();
           const conflict = Store.findNameConflict(v.name, v.sections, r?.id, v.bloco);
           dupErr.classList.toggle('hidden', !conflict);
           name.classList.toggle('is-invalid', !!conflict);
-          if (conflict) dupErr.innerHTML = `${icon('alert')}<span>Já existe <a href="#/requisito/${conflict.req.id}">${esc(conflict.req.code)}</a> com esse nome em <b>${esc(secNames(conflict.shared))}</b>${v.bloco || conflict.req.bloco ? `, no bloco <b>${esc(blocoName(v.bloco))}</b>` : ''}. Mude pelo menos uma letra do nome, tire ${conflict.shared.length > 1 ? 'essas seções' : 'essa seção'} do tipo ou escolha outro bloco.</span>`;
+          if (conflict) dupErr.innerHTML = `${icon('alert')}<span>Já existe <a href="#/requisito/${conflict.req.id}">${esc(conflict.req.code)}</a> com esse nome em <b>${esc(secNames(conflict.shared))}</b>${v.bloco || conflict.req.bloco ? `, no bloco <b>${esc(blocoName(v.bloco))}</b>` : ''}. Mude pelo menos uma letra do nome, tire ${conflict.shared.length > 1 ? 'essas jornadas' : 'essa jornada'} do tipo ou escolha outro bloco.</span>`;
           const others = !conflict && v.name.trim() ? Store.sameNameOtherTypes(v.name, r?.id) : [];
           dupHint.classList.toggle('hidden', !others.length);
-          if (others.length) dupHint.innerHTML = `${icon('info')} Há um requisito com esse nome em outro tipo ou bloco: ${others.map(o => `<a href="#/requisito/${o.id}">${esc(o.code)}</a> (${esc(secNames(o.sections))}${Store.state.blocos.length ? ' · ' + esc(blocoName(o.bloco)) : ''})`).join(', ')}. Pode salvar.`;
+          if (others.length) dupHint.innerHTML = `${icon('info')} Há um requisito com esse nome em outra jornada ou bloco: ${others.map(o => `<a href="#/requisito/${o.id}">${esc(o.code)}</a> (${esc(secNames(o.sections))}${Store.state.blocos.length ? ' · ' + esc(blocoName(o.bloco)) : ''})`).join(', ')}. Pode salvar.`;
           return conflict;
         };
         counter();
@@ -1828,6 +1975,20 @@
           coreSel = coreSel === val ? null : val;
           $$('[data-core]', root).forEach(x => { const on = (x.dataset.core === 'sim') === coreSel && coreSel !== null; x.classList.toggle('active', on); x.setAttribute('aria-checked', on); });
           $('#rq-core-hint', root).textContent = coreSel === null ? 'Não informado' : 'Clique de novo na opção marcada para deixar sem informar';
+          check();
+        });
+        $('#rq-cot', root).addEventListener('click', e => {
+          const b = e.target.closest('[data-cot]'); if (!b) return;
+          const val = b.dataset.cot === 'sim';
+          cotSel = cotSel === val ? null : val;
+          $$('[data-cot]', root).forEach(x => { const on = (x.dataset.cot === 'sim') === cotSel && cotSel !== null; x.classList.toggle('active', on); x.setAttribute('aria-checked', on); });
+          $('#rq-cot-hint', root).textContent = cotSel === null ? 'Não informado' : 'Clique de novo na opção marcada para deixar sem informar';
+          check();
+        });
+        $('#rq-status', root).addEventListener('click', e => {
+          const b = e.target.closest('[data-status]'); if (!b) return;
+          statusSel = b.dataset.status;
+          $$('[data-status]', root).forEach(x => { const on = x.dataset.status === statusSel; x.classList.toggle('active', on); x.setAttribute('aria-checked', on); });
           check();
         });
         // Bloco: escolha única + criar um bloco novo sem sair do cadastro
@@ -1879,7 +2040,7 @@
           if (!v.name.trim()) { $('#rq-name-err', root).classList.remove('hidden'); name.classList.add('is-invalid'); name.focus(); ok = false; }
           if (!v.sections.length) { $('#rq-sec-err', root).classList.remove('hidden'); if (ok) $('#rq-secs', root).scrollIntoView({ block: 'center', behavior: 'smooth' }); ok = false; }
           if (!ok) { UI.toast('Revise os campos destacados', 'error'); return; }
-          if (dupCheck()) { name.focus(); UI.toast('Já existe um requisito com esse nome no mesmo tipo', 'error'); return; }
+          if (dupCheck()) { name.focus(); UI.toast('Já existe um requisito com esse nome na mesma jornada', 'error'); return; }
           dirty = false;
           if (isNew) {
             const nr = Store.createRequirement(v);
@@ -1891,13 +2052,16 @@
             const res = Store.updateRequirement(r.id, v);
             if (!res.changed) { UI.toast('Nenhuma alteração para salvar', 'info'); return; }
             UI.toast('Alterações salvas e registradas no histórico');
-            if (res.affected && res.affected.length) UI.toast(`Seções removidas também foram retiradas de: ${res.affected.join(', ')}`, 'info', { timeout: 6000 });
+            if (res.affected && res.affected.length) UI.toast(`Jornadas removidas também foram retiradas de: ${res.affected.join(', ')}`, 'info', { timeout: 6000 });
             rerender();
           }
         };
         view.save = () => save(false);
         form.addEventListener('submit', e => { e.preventDefault(); save(false); });
 
+        const onCmt = async e => { if (await commentsAct(e)) { const keep = $('#rq-side', root).scrollTop; side(root); $('#rq-side', root).scrollTop = keep; } };
+        $('#rq-side', root).addEventListener('click', onCmt);
+        $('#rq-side', root).addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('[data-cmt-text]')) { e.preventDefault(); onCmt(e); } });
         root.addEventListener('click', e => {
           const t = e.target.closest('[data-act],[data-hist],[data-edit-alloc]');
           if (!t) return;
@@ -1953,7 +2117,7 @@
       const A = Store.getProject(st.a), B = Store.getProject(st.b);
       const libOf = (sec, ramo, bloco = st.bloco) => (A && B ? Store.compare(A, B, sec, ramo, bloco).lib : 0);
       $('#c-filters', root).innerHTML = `
-        ${fpanel('compare', `${filterBar({ key: 'csec', label: 'Seção', total: libOf('', st.ramo), options: sectionOptions(id => libOf(id, st.ramo)), value: st.section })}
+        ${fpanel('compare', `${filterBar({ key: 'csec', label: 'Jornada', total: libOf('', st.ramo), options: sectionOptions(id => libOf(id, st.ramo)), value: st.section })}
         ${Store.state.blocos.length ? filterBar({ key: 'cbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: libOf(st.section, st.ramo, ''), options: blocoOptions(id => libOf(st.section, st.ramo, id)), value: st.bloco }) : ''}
         ${Store.state.ramos.length ? filterBar({ key: 'cramo', label: 'Ramo', iconName: 'tag', all: 'Todos', total: libOf(st.section, '', st.bloco), options: ramoOptions(id => libOf(st.section, id, st.bloco)), value: st.ramo }) : ''}`)}`;
     }
@@ -1981,8 +2145,8 @@
             ${venn(res, A, B)}
             <div class="venn-meta">
               <div><div class="stat-value">${UI.pct(jac)}</div><div class="stat-label">de similaridade <span class="th-hint" data-tip="Em ambos ÷ (união de A e B)">${icon('info')}</span></div></div>
-              <div><div class="stat-value">${res.lib}</div><div class="stat-label">requisitos ${st.section ? 'na seção' : 'na biblioteca'}</div></div>
-              ${!st.section ? `<div><div class="stat-value">${divergent}</div><div class="stat-label">em ambos com seções diferentes</div></div>` : ''}
+              <div><div class="stat-value">${res.lib}</div><div class="stat-label">requisitos ${st.section ? 'na jornada' : 'na biblioteca'}</div></div>
+              ${!st.section ? `<div><div class="stat-value">${divergent}</div><div class="stat-label">em ambos com jornadas diferentes</div></div>` : ''}
             </div>
           </div>
           <div class="group-cards">
@@ -2001,14 +2165,14 @@
           </div>
           ${items.length ? `<div class="table-wrap"><table class="table">
             <thead><tr><th>Código</th><th>Requisito</th>
-              ${st.group === 'both' ? `<th><span class="pill-a">A</span> Seções</th><th><span class="pill-b">B</span> Seções</th>` :
-                st.group === 'onlyA' ? `<th><span class="pill-a">A</span> Seções alocadas</th>` :
-                  st.group === 'onlyB' ? `<th><span class="pill-b">B</span> Seções alocadas</th>` : `<th>Seções do requisito</th><th style="text-align:right">Alocar em</th>`}
+              ${st.group === 'both' ? `<th><span class="pill-a">A</span> Jornadas</th><th><span class="pill-b">B</span> Jornadas</th>` :
+                st.group === 'onlyA' ? `<th><span class="pill-a">A</span> Jornadas alocadas</th>` :
+                  st.group === 'onlyB' ? `<th><span class="pill-b">B</span> Jornadas alocadas</th>` : `<th>Jornadas do requisito</th><th style="text-align:right">Alocar em</th>`}
             </tr></thead>
             <tbody>${items.map(({ req, a, b, divergent: dv }) => `<tr data-id="${req.id}">
               <td class="mono subtle nowrap">${esc(req.code)}</td>
               <td class="req-cell"><a class="strong req-link" href="#/requisito/${req.id}">${esc(req.name)}</a>
-                ${Store.state.blocos.length || dv ? `<div class="row row-wrap gap-1 mt-1">${Store.state.blocos.length ? UI.blocoBadge(req.bloco) : ''}${dv ? '<span class="badge badge-info" data-tip="As seções alocadas diferem entre A e B">Seções divergentes</span>' : ''}</div>` : ''}</td>
+                ${Store.state.blocos.length || dv ? `<div class="row row-wrap gap-1 mt-1">${Store.state.blocos.length ? UI.blocoBadge(req.bloco) : ''}${dv ? '<span class="badge badge-info" data-tip="As jornadas alocadas diferem entre A e B">Jornadas divergentes</span>' : ''}</div>` : ''}</td>
               ${st.group === 'both' ? `<td>${UI.sectionBadges(a.sections)}</td><td>${UI.sectionBadges(b.sections)}</td>` :
                 st.group === 'onlyA' ? `<td>${UI.sectionBadges(a.sections)}</td>` :
                   st.group === 'onlyB' ? `<td>${UI.sectionBadges(b.sections)}</td>` :
@@ -2037,7 +2201,7 @@
     function exportCsv() {
       const A = Store.getProject(st.a), B = Store.getProject(st.b);
       const res = Store.compare(A, B, st.section, st.ramo, st.bloco);
-      const rows = [['Grupo', 'Código', 'Requisito', 'Bloco', 'Seções do requisito', `Seções em A (${A.name})`, `Seções em B (${B.name})`]];
+      const rows = [['Grupo', 'Código', 'Requisito', 'Bloco', 'Jornadas do requisito', `Jornadas em A (${A.name})`, `Jornadas em B (${B.name})`]];
       [['Em ambos', res.both], ['Somente em A', res.onlyA], ['Somente em B', res.onlyB], ['Em nenhum', res.none]].forEach(([g, arr]) =>
         arr.forEach(x => rows.push([g, x.req.code, x.req.name, blocoName(x.req.bloco), secNames(x.req.sections), x.a ? secNames(x.a.sections) : '', x.b ? secNames(x.b.sections) : ''])));
       UI.download(`comparacao-${fileSafe(A.name)}-x-${fileSafe(B.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
@@ -2160,8 +2324,19 @@
   function SettingsView() {
     // As duas listas da ferramenta usam a mesma tela: blocos e ramos
     const KINDS = {
+      jornada: {
+        title: 'Jornadas', iconName: 'layers', one: 'jornada', many: 'jornadas', Label: 'Jornada', fem: true, list: () => Store.SECTIONS,
+        get: id => Store.SECTION_MAP[id], create: Store.createSection, update: Store.updateSection, move: Store.moveSection, del: Store.deleteSection,
+        usage: Store.sectionUsage, taken: Store.sectionNameTaken, colors: Store.SECTION_COLORS, max: 40, libParam: 'secao',
+        placeholder: 'Nome da jornada — ex.: Sinistro, Cancelamento…',
+        intro: 'A <b>jornada</b> é a etapa do seguro em que o requisito vale (Cotação, Proposta, Apólice…). Cada requisito tem uma ou mais jornadas; no projeto, a cobertura é medida por jornada. A ordem da lista é a ordem de exibição.',
+        sugg: ['Sinistro', 'Cancelamento', 'Cobrança', 'Portal do corretor', 'Pós-venda'],
+        usageText: u => `${UI.plural(u.reqs, 'requisito', 'requisitos')} · em ${UI.plural(u.projects, 'projeto', 'projetos')}`,
+        blocked: u => u.reqs ? `Esta jornada ainda está em ${UI.plural(u.reqs, 'requisito', 'requisitos')}. Tire-a desses requisitos antes de excluir (o ícone de lista mostra quais são) — todo requisito precisa de ao menos uma jornada.` : (Store.SECTIONS.length <= 1 ? 'É preciso ter ao menos uma jornada.' : ''),
+        delMsg: () => 'Nenhum requisito usa esta jornada.',
+      },
       bloco: {
-        title: 'Blocos', iconName: 'box', one: 'bloco', many: 'blocos', list: () => Store.state.blocos,
+        title: 'Blocos', iconName: 'box', one: 'bloco', many: 'blocos', Label: 'Bloco', list: () => Store.state.blocos,
         get: Store.getBloco, create: Store.createBloco, update: Store.updateBloco, move: Store.moveBloco, del: Store.deleteBloco,
         usage: Store.blocoUsage, taken: Store.blocoNameTaken, colors: Store.BLOCO_COLORS, max: 80, libParam: 'bloco',
         placeholder: 'Nome do bloco — ex.: Dados do segurado, Coberturas…',
@@ -2171,7 +2346,7 @@
         delMsg: (x, u) => u.reqs ? `Os ${UI.plural(u.reqs, 'requisito', 'requisitos')} deste bloco ficam “Sem bloco” — nada é apagado, e o histórico registra a mudança.` : 'Nenhum requisito usa este bloco.',
       },
       ramo: {
-        title: 'Ramos', iconName: 'tag', one: 'ramo', many: 'ramos', list: () => Store.state.ramos,
+        title: 'Ramos', iconName: 'tag', one: 'ramo', many: 'ramos', Label: 'Ramo', list: () => Store.state.ramos,
         get: Store.getRamo, create: Store.createRamo, update: Store.updateRamo, move: Store.moveRamo, del: Store.deleteRamo,
         usage: Store.ramoUsage, taken: Store.ramoNameTaken, colors: Store.RAMO_COLORS, max: 60, libParam: 'ramo',
         placeholder: 'Nome do ramo — ex.: Auto, Residencial, Vida…',
@@ -2201,16 +2376,16 @@
           <p>Valem para todos os projetos${Team.connected ? ' e para toda a equipe conectada ao arquivo' : ''}.</p></div>
       </div>
       <div class="settings-grid">
-        <div class="col gap-6">${card('bloco')}${card('ramo')}</div>
+        <div class="col gap-6">${card('jornada')}${card('bloco')}${card('ramo')}</div>
         <div class="col gap-6 side-col">
         <div class="card card-pad tip-card">
           <div class="row gap-2 strong">${icon('info')}Como funciona</div>
           <ul>
-            <li><b>Seção</b> é a tela (Cotação, Proposta…) — fixa da ferramenta.</li>
-            <li><b>Bloco</b> é o assunto dentro da tela (Dados do segurado, Coberturas…). Cada requisito fica em um bloco; o bloco aparece em todas as seções dos seus requisitos.</li>
-            <li>No projeto, a <b>Árvore</b> mostra seções → blocos → requisitos, e a visão <b>Blocos</b> mostra o que falta em cada bloco.</li>
+            <li><b>Jornada</b> é a etapa do seguro (Cotação, Proposta…). Dá para criar novas, renomear, mudar a cor e a ordem.</li>
+            <li><b>Bloco</b> é o assunto dentro da tela (Dados do segurado, Coberturas…). Cada requisito fica em um bloco; o bloco aparece em todas as jornadas dos seus requisitos.</li>
+            <li>No projeto, a <b>Árvore</b> mostra jornadas → blocos → requisitos, e a visão <b>Blocos</b> mostra o que falta em cada bloco.</li>
             <li><b>Ramo</b> (Auto, Vida…): requisito sem ramo vale para todos; o projeto considera os requisitos do seu ramo e os gerais.</li>
-            <li>Renomear atualiza tudo. Excluir tira o bloco/ramo dos requisitos (o histórico registra) — nada é apagado.</li>
+            <li>Renomear atualiza tudo. Excluir tira o bloco/ramo dos requisitos (o histórico registra) — nada é apagado. Jornada só sai quando nenhum requisito a usa.</li>
           </ul>
         </div>
         <div class="card card-pad tip-card demo-card">
@@ -2228,6 +2403,7 @@
     function paint(root, k) {
       const K = KINDS[k], list = $(`#${k}-list`, root), items = K.list();
       $(`#${k}-count`, root).textContent = UI.plural(items.length, K.one, K.many);
+      const art = K.fem ? 'da' : 'do';
       const sugestoes = K.sugg.filter(n => !K.taken(n));
       $(`#${k}-sugg`, root).innerHTML = sugestoes.length ? `<span class="subtle xs">Sugestões:</span>${sugestoes.map(n => `<button class="btn btn-sm btn-ghost" data-suggest="${esc(n)}" data-kind="${k}">${icon('plus')}${esc(n)}</button>`).join('')}` : '';
       if (!items.length) {
@@ -2235,16 +2411,16 @@
         return;
       }
       list.innerHTML = items.map((x, i) => `<li class="cfg-item ${k}-item" data-kind="${k}" data-rid="${x.id}" style="--c:${x.color}">
-          <span class="pop-wrap"><button class="ramo-color" data-color-of="${x.id}" title="Cor do ${K.one}" aria-label="Cor do ${K.one} ${esc(x.name)}"></button></span>
-          <input class="input ramo-input" value="${esc(x.name)}" data-rename="${x.id}" maxlength="${K.max}" aria-label="Nome do ${K.one}">
+          <span class="pop-wrap"><button class="ramo-color" data-color-of="${x.id}" title="Cor ${art} ${K.one}" aria-label="Cor ${art} ${K.one} ${esc(x.name)}"></button></span>
+          <input class="input ramo-input" value="${esc(x.name)}" data-rename="${x.id}" maxlength="${K.max}" aria-label="Nome ${art} ${K.one}">
           <span class="ramo-usage subtle xs">${K.usageText(K.usage(x.id))}</span>
-          <a class="btn btn-ghost btn-icon btn-sm" href="#/requisitos?${K.libParam}=${x.id}" data-tip="Ver requisitos do ${K.one}">${icon('list')}</a>
+          <a class="btn btn-ghost btn-icon btn-sm" href="#/requisitos?${K.libParam}=${x.id}" data-tip="Ver requisitos ${art} ${K.one}">${icon('list')}</a>
           <button class="btn btn-ghost btn-icon btn-sm" data-move="-1" ${i === 0 ? 'disabled' : ''} data-tip="Subir">${icon('arrowUp')}</button>
           <button class="btn btn-ghost btn-icon btn-sm" data-move="1" ${i === items.length - 1 ? 'disabled' : ''} data-tip="Descer">${icon('arrowDown')}</button>
           <button class="btn btn-ghost btn-icon btn-sm ramo-del" data-del="${x.id}" data-tip="Excluir">${icon('trash')}</button>
         </li>`).join('');
     }
-    const paintAll = root => { paint(root, 'bloco'); paint(root, 'ramo'); };
+    const paintAll = root => Object.keys(KINDS).forEach(k => paint(root, k));
 
     return {
       title: 'Configurações', crumbs: [{ label: 'Configurações' }],
@@ -2255,7 +2431,7 @@
         const errOf = k => { const name = $(`#${k}-name`, root), err = $(`#${k}-err`, root); return msg => { err.textContent = msg; err.classList.toggle('hidden', !msg); name.classList.toggle('is-invalid', !!msg); }; };
         const add = (k, n) => {
           const K = KINDS[k], showErr = errOf(k);
-          try { const x = K.create(n); showErr(''); $(`#${k}-name`, root).value = ''; paint(root, k); UI.toast(`${K.one === 'bloco' ? 'Bloco' : 'Ramo'} “${x.name}” adicionado`); }
+          try { const x = K.create(n); showErr(''); $(`#${k}-name`, root).value = ''; paint(root, k); UI.toast(`${K.Label} “${x.name}” ${K.fem ? 'adicionada' : 'adicionado'}`); }
           catch (e) { showErr(e.message); }
         };
         Object.keys(KINDS).forEach(k => {
@@ -2268,7 +2444,7 @@
           const inp = e.target.closest('[data-rename]'); if (!inp) return;
           const K = KINDS[kindOf(inp)], x = K.get(inp.dataset.rename);
           if (!x || inp.value.trim() === x.name) { inp.value = x ? x.name : inp.value; return; }
-          try { K.update(x.id, { name: inp.value }); UI.toast(`${K.one === 'bloco' ? 'Bloco' : 'Ramo'} renomeado em todos os requisitos${K.one === 'ramo' ? ' e projetos' : ''}`); paint(root, kindOf(inp)); }
+          try { K.update(x.id, { name: inp.value }); UI.toast(`${K.Label} ${K.fem ? 'renomeada' : 'renomeado'} em todos os requisitos${K.one !== 'bloco' ? ' e projetos' : ''}`); paint(root, kindOf(inp)); }
           catch (er) { UI.toast(er.message, 'error'); inp.value = x.name; }
         });
         root.addEventListener('keydown', e => {
@@ -2294,9 +2470,12 @@
           }
           if (t.dataset.del) {
             const x = K.get(rid), u = K.usage(rid);
-            const ok = await UI.confirm({ title: `Excluir o ${K.one} “${x.name}”?`, message: K.delMsg(x, u), confirmText: `Excluir ${K.one}`, danger: true });
+            const why = K.blocked && K.blocked(u);
+            if (why) { UI.toast(why, 'error'); return; }
+            const ok = await UI.confirm({ title: `Excluir ${K.fem ? 'a' : 'o'} ${K.one} “${x.name}”?`, message: K.delMsg(x, u), confirmText: `Excluir ${K.one}`, danger: true });
             if (!ok) return;
-            K.del(rid); paint(root, k); UI.toast(`${K.one === 'bloco' ? 'Bloco' : 'Ramo'} “${x.name}” excluído`);
+            try { K.del(rid); } catch (er) { UI.toast(er.message, 'error'); return; }
+            paint(root, k); UI.toast(`${K.Label} “${x.name}” ${K.fem ? 'excluída' : 'excluído'}`);
           }
         });
         document.addEventListener('mousedown', function close(ev) {
@@ -2313,6 +2492,191 @@
   /* ------------------------------------------------------------------ */
   /* Tela: Status executivo do projeto (3 slides)                        */
   /* ------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------ */
+  /* Tela: Modo reunião — lista ágil dos requisitos com pendência         */
+  /* Feita para compartilhar a tela (Teams): letra grande, pauta marcada, */
+  /* status com um clique e comentários com data e hora automáticas.     */
+  /* ------------------------------------------------------------------ */
+  function MeetingView(id) {
+    const p = Store.getProject(id);
+    if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
+    const st = vs.meet[id] = vs.meet[id] || { mode: (p.pauta || []).length ? 'pauta' : 'todos', status: '', q: '', done: new Set() };
+    const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+
+    const active = () => p.allocations.filter(a => !a.backlog).map(a => Store.getReq(a.reqId)).filter(Boolean);
+    const pautaIds = () => (p.pauta || []).filter(rid => { const a = Store.allocOf(p, rid); return a && !a.backlog; });
+    const pending = () => active().filter(r => r.status !== 'completo' || st.done.has(r.id));
+    const order = r => Store.REQ_STATUS.findIndex(x => x.id === r.status);
+    function rows() {
+      let list;
+      if (st.mode === 'pauta') { const ids = pautaIds(); list = ids.map(Store.getReq).filter(Boolean); }
+      else if (st.mode === 'backlog') list = Store.backlogOf(p).sort(Store.byCode || ((a, b) => a.code.localeCompare(b.code, 'pt-BR', { numeric: true })));
+      else list = pending().sort((a, b) => order(a) - order(b) || a.code.localeCompare(b.code, 'pt-BR', { numeric: true }));
+      return list.filter(r => (!st.status || r.status === st.status) && matches(r, st.q));
+    }
+
+    const html = `
+      <div class="ds-page-head mt-head">
+        <div class="grow" style="min-width:min(520px, 100%)">
+          <div class="eyebrow">${icon('users')}Reunião · ${esc(today)}</div>
+          <h1 class="ellipsis">${esc(p.name)}</h1>
+          <p id="mt-sub"></p>
+        </div>
+        <div class="row gap-2">
+          <a class="btn" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
+          <button class="btn" data-mact="focus" title="Esconde o menu lateral para compartilhar a tela">${icon('expand')}<span>Tela de apresentação</span></button>
+          <button class="btn btn-ghost" data-mact="clear" title="Tira todos os requisitos da pauta">${icon('x')}Limpar pauta</button>
+        </div>
+      </div>
+      <div class="card mt-card">
+        <div class="mt-bar">
+          <div class="segmented mt-modes" role="tablist" aria-label="O que mostrar" id="mt-modes"></div>
+          ${searchBox('mt-q', st.q, 'Buscar requisito…')}
+        </div>
+        <div id="mt-fstatus" class="mt-fstatus"></div>
+        <div id="mt-hint" class="mt-hint"></div>
+        <ol class="mt-list" id="mt-list"></ol>
+      </div>`;
+
+    function paint(root) {
+      const pa = pautaIds(), pe = pending(), bl = Store.backlogOf(p);
+      $('#mt-sub', root).innerHTML = `<b>${UI.plural(pe.filter(r => r.status !== 'completo').length, 'requisito com pendência', 'requisitos com pendência')}</b> · ${UI.plural(pa.length, 'na pauta de hoje', 'na pauta de hoje')}${bl.length ? ` · ${UI.plural(bl.length, 'no backlog', 'no backlog')}` : ''}`;
+      $('#mt-modes', root).innerHTML = [['pauta', 'Pauta da reunião', 'star', pa.length], ['todos', 'Todos pendentes', 'list', pe.length], ['backlog', 'Backlog', 'archive', bl.length]]
+        .map(([k, l, ic, n]) => `<button data-mode="${k}" class="${st.mode === k ? 'active' : ''}" role="tab" aria-selected="${st.mode === k}">${icon(ic)}${l}<span class="mt-n">${n}</span></button>`).join('');
+      const base = st.mode === 'pauta' ? pa.map(Store.getReq) : st.mode === 'backlog' ? bl : pe;
+      const opts = Store.REQ_STATUS.filter(x => st.mode !== 'todos' || x.id !== 'completo' || base.some(r => r.status === 'completo'));
+      $('#mt-fstatus', root).innerHTML = filterBar({ key: 'mstatus', label: 'Status', iconName: 'check', all: 'Todos', total: base.length, value: st.status,
+        options: opts.map(x => ({ id: x.id, name: x.name, color: x.color, count: base.filter(r => r.status === x.id).length })) });
+      $('#mt-hint', root).innerHTML = st.mode === 'pauta'
+        ? (pa.length ? `${icon('info')}<span>Clique num requisito para abrir o resumo e registrar os comentários da reunião.</span>` : `${icon('star')}<span>A pauta está vazia. Vá em <button class="linklike" data-mode="todos">Todos pendentes</button> e marque com a estrela os requisitos que vão ser discutidos hoje.</span>`)
+        : st.mode === 'backlog' ? `${icon('archive')}<span><b>Backlog:</b> continua no projeto, mas fica para um segundo momento — não entra no que vai ser feito agora.</span>`
+          : `${icon('star')}<span>Marque com a estrela o que vai entrar na pauta de hoje. Mostra os requisitos alocados que ainda não estão <b>Completos</b>.</span>`;
+      const list = rows(), box = $('#mt-list', root), pauta = new Set(pa);
+      if (!list.length) {
+        box.innerHTML = `<li class="mt-empty">${emptyState({ iconName: st.mode === 'backlog' ? 'archive' : 'check',
+          title: st.q || st.status ? 'Nada com esse filtro' : st.mode === 'pauta' ? 'Nenhum requisito na pauta' : st.mode === 'backlog' ? 'Backlog vazio' : 'Nenhuma pendência 🎉',
+          text: st.q || st.status ? 'Limpe a busca ou o filtro de status.' : st.mode === 'todos' ? 'Todos os requisitos alocados neste projeto estão completos.' : st.mode === 'backlog' ? 'Nada foi movido para o backlog deste projeto.' : 'Marque requisitos com a estrela em “Todos pendentes”.' })}</li>`;
+        return;
+      }
+      box.innerHTML = list.map((r, i) => {
+        const a = Store.allocOf(p, r.id), on = pauta.has(r.id), last = (r.comments || [])[0];
+        const nC = (r.comments || []).length, doneNow = st.done.has(r.id) && r.status === 'completo';
+        return `<li class="mt-row ${on && st.mode !== 'pauta' ? 'is-pauta' : ''} ${doneNow ? 'is-done' : ''} ${a && a.backlog ? 'is-backlog' : ''}" data-rid="${r.id}" tabindex="0" style="--c:${Store.STATUS_MAP[r.status].color}">
+          ${st.mode === 'backlog' ? `<span class="mt-num">${i + 1}</span>` : `<button class="mt-star ${on ? 'on' : ''}" data-star aria-pressed="${on}" title="${on ? 'Tirar da pauta' : 'Colocar na pauta da reunião'}">${icon('star')}</button>`}
+          <div class="mt-main">
+            <div class="mt-title"><span class="mono">${esc(r.code)}</span><span class="mt-name">${esc(r.name)}</span>${doneNow ? `<span class="mt-donetag">${icon('check')}concluído agora</span>` : ''}</div>
+            <div class="mt-meta">${r.bloco ? UI.blocoBadge(r.bloco) : ''}
+              ${(a ? a.sections : r.sections).map(sid => { const x = Store.SECTION_MAP[sid]; return x ? `<span class="mt-sec" style="--c:${x.color}"><span class="dot"></span>${esc(x.name)}</span>` : ''; }).join('')}
+              ${nC ? `<span class="mt-cmt" title="${UI.plural(nC, 'comentário', 'comentários')}">${icon('chat')}${nC}</span>` : ''}</div>
+            ${last ? `<div class="mt-last">${icon('chat')}<span><b>${esc(last.by || 'Sem nome')}</b> · ${UI.fmtDateTime(last.at)} — ${esc(snippet(last.text, 140))}</span></div>` : ''}
+          </div>
+          <div class="mt-side">${statusBadge(r.status, { button: true, id: r.id })}${icon('chevronRight', 'mt-go')}</div>
+        </li>`;
+      }).join('');
+    }
+
+    function openReq(root, rid) {
+      const r = Store.getReq(rid); if (!r) return;
+      const ids = rows().map(x => x.id), idx = ids.indexOf(rid);
+      const a = Store.allocOf(p, rid);
+      const inPauta = () => pautaIds().includes(rid);
+      const descHtml = RichText.toHtml(r.description || '');
+      const hasDesc = RichText.toText(descHtml).trim() || /<(table|hr)/i.test(descHtml);
+      const info = () => `<dl class="meta mt-kv">
+          <dt>Bloco</dt><dd>${r.bloco ? UI.blocoBadge(r.bloco) : '<span class="subtle">Sem bloco</span>'}</dd>
+          <dt>Jornadas</dt><dd><div class="row row-wrap gap-1">${(a ? a.sections : r.sections).map(sid => { const x = Store.SECTION_MAP[sid]; return x ? `<span class="mt-sec" style="--c:${x.color}"><span class="dot"></span>${esc(x.name)}</span>` : ''; }).join('')}</div></dd>
+          <dt>Sistema core</dt><dd>${r.core === null || r.core === undefined ? '<span class="subtle">Não informado</span>' : coreBadge(r.core)}</dd>
+          <dt>Cotador</dt><dd>${r.cotador === null || r.cotador === undefined ? '<span class="subtle">Não informado</span>' : cotBadge(r.cotador)}</dd>
+          ${a && a.backlog ? `<dt>Projeto</dt><dd><span class="badge badge-backlog">${icon('archive')}Backlog — fica para um segundo momento</span></dd>` : ''}
+        </dl>`;
+      const foot = () => `${a ? `<button class="btn" data-m="backlog">${icon(a.backlog ? 'arrowLeft' : 'archive')}${a.backlog ? 'Tirar do backlog' : 'Mover para backlog'}</button>` : ''}
+        ${a && !a.backlog ? `<button class="btn ${inPauta() ? 'btn-soft' : ''}" data-m="pauta">${icon('star')}${inPauta() ? 'Na pauta' : 'Pôr na pauta'}</button>` : ''}
+        <a class="btn btn-ghost" href="#/requisito/${r.id}" data-m="open">${icon('edit')}Abrir requisito</a>
+        <span class="grow"></span>
+        <button class="btn" data-m="prev" ${idx <= 0 ? 'disabled' : ''} title="Requisito anterior da lista">${icon('arrowLeft')}Anterior</button>
+        <button class="btn btn-primary" data-m="next" ${idx < 0 || idx >= ids.length - 1 ? 'disabled' : ''} title="Próximo requisito da lista">Próximo${icon('arrowRight')}</button>`;
+      let goTo = null;
+      UI.modal({
+        title: `${r.code} · ${r.name}`, size: 'modal-lg mt-modal',
+        subtitle: idx >= 0 ? `${idx + 1} de ${ids.length} · ${st.mode === 'pauta' ? 'pauta da reunião' : st.mode === 'backlog' ? 'backlog' : 'pendentes'}` : '',
+        iconHtml: `<span class="modal-ic" style="--c:${Store.STATUS_MAP[r.status].color}">${icon('users')}</span>`,
+        body: `<div class="mt-mgrid">
+            <div class="mt-mleft">
+              <div class="field"><label class="label">Status do requisito</label><div id="mt-st">${statusPicker(r.status)}</div></div>
+              ${info()}
+              <div class="field"><label class="label">Descrição</label><div class="mt-desc rte-body">${hasDesc ? descHtml : '<p class="subtle"><i>Sem descrição cadastrada.</i></p>'}</div></div>
+            </div>
+            <div class="mt-mright" id="mt-cmts">${commentsCard(r, { title: 'Comentários', hint: 'Vira comentário da reunião de hoje — data e hora entram sozinhas.' })}</div>
+          </div>`,
+        foot: foot(),
+        onMount(api) {
+          const el = api.el;
+          const repaintFoot = () => { $('.modal-foot', el).innerHTML = foot(); };
+          const onCmt = async e => { if (await commentsAct(e, { projectId: p.id, meeting: true })) { $('#mt-cmts', el).innerHTML = commentsCard(Store.getReq(rid), { title: 'Comentários', hint: 'Vira comentário da reunião de hoje — data e hora entram sozinhas.' }); $('[data-cmt-text]', el)?.focus(); } };
+          el.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('[data-cmt-text]')) { e.preventDefault(); onCmt(e); } });
+          el.addEventListener('click', e => {
+            if (e.target.closest('.cmt-card')) { onCmt(e); return; }
+            const sb = e.target.closest('#mt-st [data-status]');
+            if (sb) {
+              const prev = r.status, v = sb.dataset.status; if (prev === v) return;
+              Store.setStatus(rid, v); if (v === 'completo') st.done.add(rid);
+              $('#mt-st', el).innerHTML = statusPicker(v);
+              $('.modal-ic', el).style.setProperty('--c', Store.STATUS_MAP[v].color);
+              UI.toast(`${r.code}: ${Store.STATUS_MAP[v].name}`); paint(root); return;
+            }
+            const b = e.target.closest('[data-m]'); if (!b) return;
+            const m = b.dataset.m;
+            if (m === 'open') { api.close(); return; }
+            if (m === 'pauta') { Store.togglePauta(p.id, rid); repaintFoot(); paint(root); UI.toast(inPauta() ? `${r.code} na pauta` : `${r.code} saiu da pauta`); return; }
+            if (m === 'backlog') {
+              const on = !a.backlog; Store.setBacklog(p.id, rid, on);
+              UI.toast(on ? `${r.code} movido para o backlog` : `${r.code} voltou para o escopo atual`, 'success', { action: 'Desfazer', onAction: () => { Store.setBacklog(p.id, rid, !on); paint(root); } });
+              api.close(); return;
+            }
+            if (m === 'prev' || m === 'next') { goTo = ids[idx + (m === 'next' ? 1 : -1)]; api.close(); }
+          });
+        },
+        onClose() { paint(root); if (goTo) openReq(root, goTo); },
+      });
+    }
+
+    return {
+      title: 'Reunião · ' + p.name,
+      crumbs: [{ label: 'Projetos', href: '#/' }, { label: p.name, href: '#/projeto/' + p.id }, { label: 'Reunião' }],
+      html,
+      mount(root) {
+        paint(root);
+        const q = $('#mt-q', root);
+        q.addEventListener('input', UI.debounce(() => { st.q = q.value; paint(root); }, 120));
+        root.addEventListener('click', e => {
+          const fc = e.target.closest('[data-f="mstatus"]');
+          if (fc) { st.status = fchipValue(fc, st.status); paint(root); return; }
+          const m = e.target.closest('[data-mode]');
+          if (m) { st.mode = m.dataset.mode; st.status = ''; paint(root); return; }
+          const act = e.target.closest('[data-mact]');
+          if (act) {
+            if (act.dataset.mact === 'focus') { const on = document.body.classList.toggle('meet-focus'); act.classList.toggle('btn-soft', on); return; }
+            if (act.dataset.mact === 'clear') {
+              const prev = (p.pauta || []).slice(); if (!prev.length) { UI.toast('A pauta já está vazia', 'info'); return; }
+              Store.clearPauta(p.id); paint(root);
+              UI.toast('Pauta limpa', 'success', { action: 'Desfazer', onAction: () => { prev.forEach(rid => Store.togglePauta(p.id, rid, true)); paint(root); } });
+            }
+            return;
+          }
+          const sb = e.target.closest('[data-status-set]');
+          if (sb) { e.stopPropagation(); statusMenu(sb, sb.dataset.statusSet, () => { const r = Store.getReq(sb.dataset.statusSet); if (r && r.status === 'completo') st.done.add(r.id); paint(root); }); return; }
+          const row = e.target.closest('.mt-row'); if (!row) return;
+          if (e.target.closest('[data-star]')) { Store.togglePauta(p.id, row.dataset.rid); paint(root); return; }
+          openReq(root, row.dataset.rid);
+        });
+        root.addEventListener('keydown', e => { const row = e.target.closest && e.target.closest('.mt-row'); if (row && e.key === 'Enter' && e.target === row) openReq(root, row.dataset.rid); });
+        // sai do modo apresentação ao trocar de tela
+        const off = () => { if (!location.hash.includes('/reuniao')) { document.body.classList.remove('meet-focus'); window.removeEventListener('hashchange', off); } };
+        window.addEventListener('hashchange', off);
+      },
+    };
+  }
+
   function StatusView(id) {
     const p = Store.getProject(id);
     if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
@@ -2364,7 +2728,7 @@
         <div class="ds-page-head spec-head">
           <div style="min-width:0"><div class="eyebrow">${icon('file')}Especificação funcional</div>
             <h1 class="ellipsis">${esc(p.name)}</h1>
-            <p>Documento para enviar à TI: cada bloco com as seções em que aparece, o ramo e todos os requisitos com a descrição completa.</p></div>
+            <p>Documento para enviar à TI: cada bloco com as jornadas em que aparece, o ramo e todos os requisitos com a descrição completa.</p></div>
           <div class="row gap-2 spec-actions">
             <a class="btn btn-ghost" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
             <button class="btn btn-primary" data-act="print">${icon('download')}Imprimir / salvar PDF</button>

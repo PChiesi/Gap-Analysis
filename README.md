@@ -7,27 +7,46 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 
 | Tela | Rota | O que faz |
 |---|---|---|
-| **Projetos** | `#/` | Lista todos os projetos com cobertura (%), gap e cobertura por seção. Criar, editar, duplicar e excluir. |
-| **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais seções cada um se aplica. Visão **Lista** (abas *Gap*, *Alocados*, *Todos*; agrupada por bloco), **Árvore** (projeto no topo → seções → **blocos** com progresso, que se abrem até os requisitos; gap tracejado) ou **Blocos** (mapa bloco × seção com o que falta em cada um). Cada projeto tem seu **ramo**: gap e cobertura consideram os requisitos desse ramo e os gerais. **Editar em lote** (tecla `E`): matriz requisito × seção para marcar o que entra e o que sai, com prévia das mudanças e “desfazer”. |
-| **Especificação funcional** | `#/projeto/:id/especificacao` | Documento do projeto para enviar à TI, organizado **por bloco**: capa (ramo, versão, data, autor), sumário, visão geral com mapa bloco × seção, convenções e um capítulo por bloco com as seções em que aparece, o ramo e cada requisito com a descrição completa (formatação preservada). Anexos opcionais: pendências do escopo e matriz de rastreabilidade requisito × seção. Sai em **PDF** (imprimir), **Word (.doc)** ou **HTML**. Botão *Especificação* no projeto. Cada bloco traz também os **produtos afetados**. |
-| **Biblioteca de requisitos** | `#/requisitos` | Todos os requisitos, organizados por seção (Cotação, Proposta, Apólice, Endosso, Renovação, Impressão, Outros). Busca, filtro “sem projeto” e ordenação. |
-| **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, **bloco** (lista suspensa com busca; *Novo bloco* ao lado cria um sem sair do cadastro), tipo (uma ou mais seções), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. A descrição tem **editor com formatação** (veja abaixo). Marcação **Existe no sistema core** (Sim / Não / não informado), com filtro e coluna na biblioteca, e presente no Excel, no CSV e na especificação. No projeto, o painel **Desenvolvimento** mostra, dos requisitos alocados, quantos são *a desenvolver*, quantos *existem no core* e quantos *não foram avaliados*; clique num indicador para filtrar a lista e mude a marcação direto na coluna *Sistema core*. Os **filtros** ficam num painel recolhido (botão *Filtros*); recolhido, ele mostra só os filtros ativos, cada um com × para tirar. Na visão **Árvore**, *Exportar árvore (HTML)* gera um organograma completo — projeto → seções → blocos → requisitos, tudo aberto e ligado por linhas — num arquivo que abre em qualquer navegador, com zoom, “Ajustar à tela”, arrastar para navegar e imprimir. |
-| **Status executivo** | `#/projeto/:id/status` | Três slides montados com os números do projeto: visão geral (escopo, especificados, a desenvolver, já no core, cobertura por seção), onde está o desenvolvimento (por bloco) e pendências com próximos passos. Baixa em **PowerPoint (.pptx)** com formas editáveis ou imprime em **PDF**. Cores: verde escuro, verde, vermelho e branco. |
-| **Aprender** | `#/aprender` | Trilha de tutoriais em vídeo, do começo ao fim de cada tarefa, com o passo a passo ao lado (clique num passo para pular para ele no vídeo). Sete tutoriais: criar um requisito, criar um projeto, alocar requisitos, marcar o que existe no sistema core, ler a árvore e o mapa de blocos, gerar a especificação e o Excel, e trabalhar em equipe. Os vídeos ficam em `tutoriais/` e são gravados por `node tools/tutoriais/gravar.js <id|todos>` (Playwright + ffmpeg); no arquivo único, abrem a partir do site publicado. |
-| **Configurações** | `#/configuracoes` | Listas da ferramenta (valem para todos os projetos): **blocos** e **ramos** — adicionar, renomear, reordenar, mudar a cor e excluir. |
-| **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, seções divergentes, filtro por seção, alocação rápida e exportação CSV. |
+| **Projetos** | `#/` | Lista todos os projetos com cobertura (%), gap e cobertura por jornada. Criar, editar, duplicar e excluir. |
+| **Projeto** | `#/projeto/:id` | Aloca requisitos da biblioteca no projeto, escolhendo em quais jornadas cada um se aplica. Visão **Lista** (abas *Gap*, *Alocados*, *Todos*; agrupada por bloco), **Árvore** (projeto no topo → jornadas → **blocos** com progresso, que se abrem até os requisitos; gap tracejado) ou **Blocos** (mapa bloco × jornada com o que falta em cada um). Cada projeto tem seu **ramo**: gap e cobertura consideram os requisitos desse ramo e os gerais. **Editar em lote** (tecla `E`): matriz requisito × jornada para marcar o que entra e o que sai, com prévia das mudanças e “desfazer”. |
+| **Especificação funcional** | `#/projeto/:id/especificacao` | Documento do projeto para enviar à TI, organizado **por bloco**: capa (ramo, versão, data, autor), sumário, visão geral com mapa bloco × jornada, convenções e um capítulo por bloco com as jornadas em que aparece, o ramo e cada requisito com a descrição completa (formatação preservada). Anexos opcionais: pendências do escopo e matriz de rastreabilidade requisito × jornada. Sai em **PDF** (imprimir), **Word (.doc)** ou **HTML**. Botão *Especificação* no projeto. Cada bloco traz também os **produtos afetados**. |
+| **Biblioteca de requisitos** | `#/requisitos` | Todos os requisitos, organizados por jornada (Cotação, Proposta, Apólice, Endosso, Renovação, Impressão, Outros). Busca, filtro “sem projeto” e ordenação. |
+| **Requisito** | `#/requisito/:id` | Cadastro/edição: nome, **bloco** (lista suspensa com busca; *Novo bloco* ao lado cria um sem sair do cadastro), jornada (uma ou mais), descrição longa, projetos em que está alocado, data da última alteração e **histórico** com o que mudou (inclusive diff linha a linha da descrição). **Duplicar** abre uma cópia preenchida para ajustar antes de salvar. A descrição tem **editor com formatação** (veja abaixo). Marcação **Existe no sistema core** (Sim / Não / não informado), com filtro e coluna na biblioteca, e presente no Excel, no CSV e na especificação. No projeto, o painel **Desenvolvimento** mostra, dos requisitos alocados, quantos são *a desenvolver*, quantos *existem no core* e quantos *não foram avaliados*; clique num indicador para filtrar a lista e mude a marcação direto na coluna *Sistema core*. Os **filtros** ficam num painel recolhido (botão *Filtros*); recolhido, ele mostra só os filtros ativos, cada um com × para tirar. Na visão **Árvore**, *Exportar árvore (HTML)* gera um organograma completo — projeto → jornadas → blocos → requisitos, tudo aberto e ligado por linhas — num arquivo que abre em qualquer navegador, com zoom, “Ajustar à tela”, arrastar para navegar e imprimir. |
+| **Reunião** | `#/projeto/:id/reuniao` | Lista ágil para conduzir a reunião com negócio e TI (feita para compartilhar a tela no Teams): os requisitos alocados que ainda não estão **Completos**, com letra grande. A **estrela** coloca o requisito na **pauta** do dia; o seletor alterna entre *Pauta da reunião*, *Todos pendentes* e *Backlog*. O status muda com um clique. Clicar num requisito abre um **resumo** (status, bloco, jornadas, core, cotador, descrição) com os **comentários** — a data e a hora entram sozinhas — e os botões *Anterior/Próximo*, *Pôr na pauta* e *Mover para backlog*. *Tela de apresentação* esconde o menu lateral. Botão *Reunião* no projeto. |
+| **Status executivo** | `#/projeto/:id/status` | Três slides montados com os números do projeto: visão geral (escopo, especificados, a desenvolver, já no core, cobertura por jornada), onde está o desenvolvimento (por bloco) e pendências com próximos passos. Baixa em **PowerPoint (.pptx)** com formas editáveis ou imprime em **PDF**. Cores: verde escuro, verde, vermelho e branco. |
+| **Aprender** | `#/aprender` | Trilha de tutoriais em vídeo, do começo ao fim de cada tarefa, com o passo a passo ao lado (clique num passo para pular para ele no vídeo). Oito tutoriais: criar um requisito, criar um projeto, alocar requisitos, marcar o que existe no sistema core, ler a árvore e o mapa de blocos, gerar a especificação e o Excel, conduzir a reunião (status, pauta, comentários e backlog) e trabalhar em equipe. Os vídeos ficam em `tutoriais/` e são gravados por `node tools/tutoriais/gravar.js <id|todos>` (Playwright + ffmpeg); no arquivo único, abrem a partir do site publicado. |
+| **Configurações** | `#/configuracoes` | Listas da ferramenta (valem para todos os projetos): **jornadas**, **blocos** e **ramos** — adicionar, renomear, reordenar, mudar a cor e excluir. Uma jornada só pode ser excluída quando nenhum requisito a usa. |
+| **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, jornadas divergentes, filtro por jornada, alocação rápida e exportação CSV. |
 
 ### Exportar para Excel (.xlsx)
 
-- **No projeto**, botão *Excel* (ou menu ⋯ › *Exportar para Excel*). A planilha tem 7 abas:
-  **Resumo** (dados do projeto, indicadores, cobertura por seção, legenda), **Requisitos** (um por linha,
-  com colunas Alocado/Gap por seção), **Alocação por seção** (formato longo, bom para tabela dinâmica),
-  **Mapa de blocos** (bloco × seção, feito/total colorido), **Pendências**, **Produtos** (produto × bloco)
-  e **Descrições** (texto completo, agrupado por bloco).
-- **Em Projetos**, botão *Exportar Excel*: todos os projetos (cobertura por seção em %), alocação de todos,
+- **No projeto**, botão *Excel* (ou menu ⋯ › *Exportar para Excel*). A planilha tem 8 abas:
+  **Resumo** (dados do projeto, indicadores, status dos requisitos, backlog, cobertura por jornada, legenda),
+  **Requisitos** (um por linha, com existe no core/cotador, status do requisito, alocação e colunas
+  Alocado/Gap/Backlog por jornada), **Alocação por jornada** (formato longo, bom para tabela dinâmica),
+  **Mapa de blocos** (bloco × jornada, feito/total colorido), **Pendências**, **Backlog** (o que fica para um
+  segundo momento), **Produtos** (produto × bloco) e **Descrições** (texto completo, agrupado por bloco).
+- **Em Projetos**, botão *Exportar Excel*: todos os projetos (cobertura por jornada em %), alocação de todos,
   a biblioteca completa e os produtos.
 - Toda aba de lista tem **filtro** no cabeçalho e cabeçalho **congelado**. As cores seguem o app: verde =
   alocado/completo, âmbar = gap/parcial, cinza = não se aplica. O arquivo é gerado no navegador, sem internet.
+
+## Status, cotador, comentários e backlog
+
+- **Jornada** (antes "tipo do requisito"): a lista é configurável em Configurações, como blocos e ramos.
+- **Existe no cotador**: Sim / Não / não informado, igual ao *Existe no sistema core* — no cadastro, na
+  biblioteca (coluna e filtro), no Excel, no CSV e na especificação.
+- **Status do requisito**: *Em definição → Em aprovação → Revisão apontada por TI → Completo*. Diz se o
+  requisito da biblioteca está pronto para uso ou ainda tem pendência. Muda no cadastro ou direto nas listas
+  (clique na etiqueta). Fica no histórico.
+- **No projeto**, o painel **Requisitos por status** mostra, dos alocados, quantos há em cada status (clique
+  para filtrar a lista) — é onde focar a escrita. A lista tem a coluna e o filtro *Status*.
+- **Comentários**: cada requisito tem uma seção de comentários (só texto), com autor, **data e hora
+  automáticas** e, quando feitos no modo reunião, a marca *Reunião · projeto*.
+- **Backlog**: *Backlog* na linha do requisito alocado (ou em lote) — ele **continua no projeto e não vira
+  gap**, mas sai da entrega atual e vai para a aba **Backlog**. Fica fora do painel Desenvolvimento, do status
+  e dos "a desenvolver"; aparece marcado como **BACKLOG — segundo momento** no Excel (aba própria), no CSV, na
+  especificação (capítulo próprio) e no status executivo.
 
 ## Trabalho em equipe (SharePoint)
 
@@ -76,21 +95,21 @@ formatação e **tela cheia**.
 
 ## Blocos
 
-A hierarquia é **Seção (tela) → Bloco → Requisito**. Bloco é o assunto dentro da tela e se repete entre as telas:
+A hierarquia é **Jornada (tela) → Bloco → Requisito**. Bloco é o assunto dentro da tela e se repete entre as telas:
 *Dados do segurado*, *Dados do corretor*, *Dados do risco*, *Dados do item*, *Coberturas*, *Prêmio e pagamento*…
 
 - A lista de blocos fica em **Configurações** (com sugestões de seguros); a ordem da lista é a ordem de exibição.
-- Cada requisito fica amarrado a **um** bloco ("Nome do corretor" → *Dados do corretor*). As seções do requisito
+- Cada requisito fica amarrado a **um** bloco ("Nome do corretor" → *Dados do corretor*). As jornadas do requisito
   dizem em quais telas o bloco aparece. Dá para criar um bloco na hora, no próprio cadastro.
 - **Projeto**:
-  - **Árvore**: seções → blocos (fechados por padrão, com "2/3 · faltam 1" e barra de progresso) → requisitos.
+  - **Árvore**: jornadas → blocos (fechados por padrão, com "2/3 · faltam 1" e barra de progresso) → requisitos.
     Clique no bloco para abrir; "Abrir tudo"/"Fechar blocos"; a busca abre os blocos com resultado.
-  - **Blocos**: mapa bloco × seção, cada célula com alocados/total colorida pela cobertura. Clique numa célula
+  - **Blocos**: mapa bloco × jornada, cada célula com alocados/total colorida pela cobertura. Clique numa célula
     (ou no bloco) para abrir a lista já filtrada. O resumo mostra "X/Y blocos completos".
   - **Lista** e **Editar em lote**: agrupadas por bloco; o cabeçalho do bloco seleciona/marca o bloco inteiro.
 - **Biblioteca** e **comparação**: filtro por bloco ("Sem bloco" para os sem amarração); a biblioteca agrupa por bloco
   (com "Novo neste bloco").
-- Regra de nome: o mesmo nome no mesmo tipo só é bloqueado **dentro do mesmo bloco** — "Nome" em *Dados do segurado*
+- Regra de nome: o mesmo nome na mesma jornada só é bloqueado **dentro do mesmo bloco** — "Nome" em *Dados do segurado*
   e "Nome" em *Dados do corretor* são requisitos diferentes.
 - Excluir um bloco deixa os requisitos "Sem bloco" (nada é apagado; o histórico registra). Os blocos também são
   compartilhados pelo arquivo da equipe.
@@ -108,17 +127,17 @@ A hierarquia é **Seção (tela) → Bloco → Requisito**. Bloco é o assunto d
 
 ## Filtros
 
-Biblioteca, lista do projeto, árvore e comparação usam a mesma barra de filtros: rótulo (Seção, Ramo), chips
+Biblioteca, lista do projeto, árvore e comparação usam a mesma barra de filtros: rótulo (Jornada, Ramo), chips
 clicáveis com a contagem de quantos requisitos ficam ao escolher cada opção, o filtro ativo em destaque com
 "×" para remover (clicar de novo também remove), e um resumo "filtrando por…" com **Limpar filtros**.
-No resumo do projeto, os cartões de seção também filtram a lista.
+No resumo do projeto, os cartões de jornada também filtram a lista.
 - Renomear um ramo atualiza tudo; excluir tira o ramo dos requisitos e projetos (o histórico registra).
 
 ## Regra de nome
 
-Não é possível salvar dois requisitos com o **mesmo nome no mesmo tipo** (quando compartilham ao menos uma seção).
+Não é possível salvar dois requisitos com o **mesmo nome na mesma jornada** (quando compartilham ao menos uma jornada).
 É preciso ao menos uma letra de diferença — maiúsculas/minúsculas, acentos e espaços extras não contam como diferença.
-O mesmo nome em tipos diferentes é permitido (o sistema apenas avisa).
+O mesmo nome em jornadas diferentes é permitido (o sistema apenas avisa).
 
 ## Dados
 
@@ -136,7 +155,7 @@ Estrutura visual da ferramenta [Roadmap de projetos](https://github.com/PChiesi/
 movimento com efeito de mola) com a paleta **Moon haze**: grafite `#3A404E`, cinza-quente `#A19D98`,
 areia `#E2D8C7`, cinza-azulado `#747883` e noite `#232836` (barra lateral, raiz da árvore e botões principais
 em grafite; no tema escuro, os botões principais ficam em areia). Uso de cor mínimo: verde/âmbar só para
-status (completo, parcial, gap), um ponto pequeno identifica cada seção, e blocos e ramos são neutros,
+status (completo, parcial, gap), um ponto pequeno identifica cada jornada, e blocos e ramos são neutros,
 reconhecidos pelos ícones (caixa e etiqueta). Os tokens ficam no fim de `assets/css/app.css`.
 
 `assets/css/design-system.css` + `assets/fonts/` são independentes da aplicação: tokens e componentes

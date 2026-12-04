@@ -22,8 +22,10 @@
   function model(p) {
     const cov = Store.coverage(p), d = Store.devSummary(p);
     const allocIds = new Set(p.allocations.map(a => a.reqId));
+    // Backlog fica fora do que será desenvolvido agora (mas não é gap)
+    const nowIds = new Set(p.allocations.filter(a => !a.backlog).map(a => a.reqId));
     const scope = Store.scopeOf(p);
-    const allocated = Store.state.requirements.filter(r => allocIds.has(r.id));
+    const allocated = Store.state.requirements.filter(r => nowIds.has(r.id));
     const blocoOf = r => Store.getBloco(r.bloco);
     const rows = Store.state.blocos.map(b => ({ id: b.id, name: b.name })).concat([{ id: null, name: 'Sem bloco' }]).map(b => {
       const mine = allocated.filter(r => (blocoOf(r)?.id || null) === b.id);
@@ -33,7 +35,7 @@
     }).filter(x => x.total || x.gap).sort((a, b) => b.dev - a.dev || b.total - a.total);
     const devReqs = d.reqs.dev.slice().sort(Store.byBloco);
     return {
-      p, cov, d, rows, devReqs,
+      p, cov, d, rows, devReqs, backlog: Store.backlogOf(p).length, ss: Store.statusSummary(p),
       sections: cov.bySection.filter(s => s.total),
       produtos: Store.projectProdutos(p).length,
       ramos: (p.ramos || []).map(id => Store.getRamo(id)?.name).filter(Boolean),
@@ -71,7 +73,7 @@
     const { S, R, T } = slideBase(m, 1, 'Status executivo · visão geral', title);
     const cards = [
       { label: 'Escopo do projeto', v: cov.total, extra: '', sub: 'requisitos da biblioteca que valem para o ramo', ac: C.g9, vc: C.g9 },
-      { label: 'Especificados', v: cov.allocated, extra: pct(cov.pct), sub: `alocados no projeto · ${plural(cov.missing, 'em gap', 'em gap')}`, ac: C.g6, vc: C.g9 },
+      { label: 'Especificados', v: cov.allocated, extra: pct(cov.pct), sub: `alocados no projeto · ${plural(cov.missing, 'em gap', 'em gap')}${m.backlog ? ` · ${m.backlog} no backlog` : ''}`, ac: C.g6, vc: C.g9 },
       { label: 'A desenvolver', v: d.dev, extra: d.total ? pct(share(d.dev, d.total)) : '', sub: 'não existem no sistema core', ac: C.r, vc: C.r },
       { label: 'Já existe no core', v: d.core, extra: d.total ? pct(share(d.core, d.total)) : '', sub: 'atendidos sem desenvolvimento', ac: C.g6, vc: C.g6 },
     ];
@@ -87,7 +89,7 @@
     const bx = M, bw = 560;
     R(bx, 328, bw, 330, C.w, { r: 10, line: C.line });
     T(bx + 24, 346, bw - 48, 20, 'Especificados: desenvolvimento × sistema core', { size: 15, bold: true });
-    T(bx + 24, 370, bw - 48, 18, `Dos ${plural(d.total, 'requisito alocado', 'requisitos alocados')} no projeto`, { size: 12, color: C.muted });
+    T(bx + 24, 370, bw - 48, 18, `Dos ${plural(d.total, 'requisito alocado', 'requisitos alocados')} no projeto${m.backlog ? ` (fora os ${m.backlog} do backlog)` : ''}`.replace('fora os 1 do', 'fora o 1 do'), { size: 12, color: C.muted });
     const segs = [['A desenvolver', d.dev, C.r], ['Já existe no core', d.core, C.g6], ['Não avaliado', d.ni, C.gray]];
     let sx = bx + 24; const sw = bw - 48;
     if (!d.total) R(sx, 406, sw, 40, C.g1, { r: 6 });
@@ -99,13 +101,14 @@
       T(bx + bw - 24 - 160, y, 160, 20, [{ s: n, b: true }, { s: d.total ? '  ·  ' + pct(share(n, d.total)) : '', c: C.muted }], { size: 13, align: 'r' });
     });
     R(bx + 24, 572, sw, 1, C.line);
-    T(bx + 24, 584, sw, 60, cov.missing ? `${plural(cov.missing, 'requisito do escopo ainda não foi alocado', 'requisitos do escopo ainda não foram alocados')} (gap). ${d.ni ? `${plural(d.ni, 'requisito alocado está', 'requisitos alocados estão')} sem avaliação de core.` : ''}`
-      : `Todo o escopo está alocado. ${d.ni ? `${plural(d.ni, 'requisito está', 'requisitos estão')} sem avaliação de core.` : 'Todos os requisitos têm a avaliação de core.'}`, { size: 12, color: C.muted });
-    // Cobertura por seção
+    T(bx + 24, 584, sw, 60, (cov.missing ? `${plural(cov.missing, 'requisito do escopo ainda não foi alocado', 'requisitos do escopo ainda não foram alocados')} (gap). ${d.ni ? `${plural(d.ni, 'requisito alocado está', 'requisitos alocados estão')} sem avaliação de core.` : ''}`
+      : `Todo o escopo está alocado. ${d.ni ? `${plural(d.ni, 'requisito está', 'requisitos estão')} sem avaliação de core.` : 'Todos os requisitos têm a avaliação de core.'}`)
+      + (m.backlog ? ` Backlog: ${plural(m.backlog, 'requisito fica', 'requisitos ficam')} para um segundo momento — não ${m.backlog === 1 ? 'entra' : 'entram'} nesta entrega.` : ''), { size: 12, color: C.muted });
+    // Cobertura por jornada
     const rx = M + bw + 24, rw = W - M - rx;
     R(rx, 328, rw, 330, C.w, { r: 10, line: C.line });
-    T(rx + 24, 346, rw - 48, 20, 'Cobertura por seção', { size: 15, bold: true });
-    T(rx + 24, 370, rw - 48, 18, 'Requisitos alocados / previstos em cada seção', { size: 12, color: C.muted });
+    T(rx + 24, 346, rw - 48, 20, 'Cobertura por jornada', { size: 15, bold: true });
+    T(rx + 24, 370, rw - 48, 18, 'Requisitos alocados / previstos em cada jornada', { size: 12, color: C.muted });
     const secs = m.sections, rh = Math.min(32, 236 / Math.max(1, secs.length));
     secs.forEach((s, k) => {
       const y = 404 + k * rh, bxx = rx + 170, bww = rw - 170 - 100;
@@ -170,6 +173,8 @@
     return S;
   }
 
+  /** Quantas linhas o texto ocupa quebrando por palavra (estimativa para o espaçamento). */
+  const wrapCount = (text, max) => { let n = 1, len = 0; String(text).split(' ').forEach(w => { if (len && len + 1 + w.length > max) { n++; len = w.length; } else len += (len ? 1 : 0) + w.length; }); return n; };
   function slide3(m) {
     const { cov, d } = m;
     const incomplete = m.sections.filter(s => s.done < s.total);
@@ -184,7 +189,7 @@
     const att = [
       { n: cov.missing, l: cov.missing ? 'requisitos do escopo em gap' : 'Nenhum requisito em gap', s: cov.missing ? 'Ainda não alocados no projeto' : 'Todo o escopo do ramo está alocado' },
       { n: d.ni, l: d.ni ? 'sem avaliação de sistema core' : d.total ? 'Todos avaliados no core' : 'Nada alocado para avaliar', s: d.ni ? 'Não se sabe ainda se precisam ser desenvolvidos' : d.total ? 'Cada requisito diz se existe no core' : 'A avaliação de core começa após a alocação' },
-      { n: incomplete.length, l: incomplete.length ? (incomplete.length === 1 ? 'seção com requisitos pendentes' : 'seções com requisitos pendentes') : 'Todas as seções completas', s: incomplete.length ? clip(incomplete.map(x => x.section.name).join(', '), 2 * 260, 11.5) : 'Cobertura de 100% em cada seção' },
+      { n: incomplete.length, l: incomplete.length ? (incomplete.length === 1 ? 'jornada com requisitos pendentes' : 'jornadas com requisitos pendentes') : 'Todas as jornadas completas', s: incomplete.length ? clip(incomplete.map(x => x.section.name).join(', '), 2 * 260, 11.5) : 'Cobertura de 100% em cada jornada' },
     ];
     att.forEach((a, k) => {
       const y = top + 34 + k * 154, bad = a.n > 0;
@@ -216,12 +221,14 @@
       cov.missing && `Alocar os ${cov.missing} requisitos em gap — ou registrar que ficam fora do escopo.`,
       d.ni && `Avaliar com a TI se ${d.ni === 1 ? 'o requisito não avaliado já existe' : `os ${d.ni} requisitos não avaliados já existem`} no sistema core.`,
       d.dev && `Estimar com a TI os ${d.dev} requisitos a desenvolver${topDev.length ? `, começando por ${topDev.join(' e ')}` : ''}.`,
+      m.ss.pending && `Concluir a escrita de ${m.ss.pending === 1 ? '1 requisito com pendência' : `${m.ss.pending} requisitos com pendência`} (em definição, em aprovação ou com revisão da TI).`,
       'Enviar a especificação para validação das áreas e da TI.',
+      m.backlog && `Backlog: ${plural(m.backlog, 'requisito fica', 'requisitos ficam')} para um segundo momento — não ${m.backlog === 1 ? 'entra' : 'entram'} agora.`,
     ].filter(Boolean).map(s => s.replace('Alocar os 1 requisitos', 'Alocar o requisito').replace('Estimar com a TI os 1 requisitos', 'Estimar com a TI o requisito'));
     let sy = top + 58;
     steps.forEach((s, k) => {
-      const y = sy, lines = Math.ceil(s.length * 13.5 * 0.5 / (nw - 90));
-      sy += Math.max(52, lines * 16.2 + 34);
+      const y = sy, lines = wrapCount(s, Math.floor((nw - 90) / (13.5 * 0.47)));
+      sy += Math.max(46, lines * 16.6 + 20);
       R(nx + 24, y, 30, 30, C.w, { r: 15 });
       T(nx + 24, y, 30, 30, k + 1, { size: 14, bold: true, color: C.g9, align: 'c', valign: 'm' });
       T(nx + 66, y + 5, nw - 90, lines * 16.2 + 8, s, { size: 13.5, color: C.w });

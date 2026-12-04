@@ -680,6 +680,7 @@
       description: 'Novo fluxo de cotação, emissão, endosso e renovação dos seguros obrigatórios e facultativos do transportador (RCTR-C, RC-DC, RC-V, RCTA-C e RCTR-VI), adequado à Lei 14.599/2023.',
       ramos: ['R'],
       skip: ['seg-pep', 'ite-import', 'reg-antt', 'ren-congenere'],
+      backlog: ['cob-rctrvi', 'via-percursos', 'pgr-motorista'],
       partial: { 'pgr-motorista': ['proposta'], 'imp-envio': ['apolice', 'impressao'], 'cor-cocor': ['proposta', 'apolice'], 'ren-auto': ['renovacao'] },
       produtos: {
         all: [['953', 'RCTR-C Rodoviário de Carga'], ['954', 'RC-DC Desaparecimento de Carga'], ['955', 'RC-V Veículo'], ['956', 'RCTA-C Aéreo de Carga'], ['957', 'RCTR-VI Carta Azul']],
@@ -692,6 +693,7 @@
       ramos: ['V'],
       drop: ['renovacao'],
       skip: ['seg-pep', 'cor-cocor', 'via-transb', 'reg-ouvid'],
+      backlog: ['ave-ddr', 'cla-granel'],
       partial: { 'imp-cert': ['apolice'], 'cob-adic-carga': ['cotacao', 'proposta'], 'pre-pag': ['proposta'] },
       produtos: {
         all: [['961', 'Avulso Rodoviário'], ['962', 'Avulso Aéreo'], ['963', 'Avulso Cabotagem']],
@@ -741,13 +743,22 @@
       'imp-apolice imp-proposta imp-endosso imp-boleto imp-cg imp-envio reg-sro reg-pld reg-sancoes reg-lgpd reg-ouvid reg-audit').split(' '));
     const CORE_NI = new Set('ren-congenere end-avulsa ger-vig-avulsa mer-usada cla-usada via-transportadora imp-cert cob-despesas'.split(' '));
     const coreOf = k => CORE_SIM.has(k) ? true : CORE_NI.has(k) ? null : false;
-    REQS.forEach(([k, bl, name, secs, ramos, desc]) => {
+    // Existe no cotador: o que é de cotação/cálculo comum já está no cotador; o específico de transporte, não
+    const COT_AREA = /^(seg|cor|ger|ite|pre|lim|cob)-/;
+    const cotOf = k => CORE_NI.has(k) ? null : COT_AREA.test(k) ? CORE_SIM.has(k) : k.startsWith('imp-') ? false : null;
+    // Status do requisito: os comuns (já no core) estão completos; os de transporte variam — dá para ver o painel por status
+    const CYCLE = ['definicao', 'aprovacao', 'completo', 'revisao', 'definicao', 'completo', 'aprovacao'];
+    const statusOf = (k, i) => CORE_SIM.has(k) ? (i % 6 === 0 ? 'aprovacao' : 'completo') : CYCLE[i % CYCLE.length];
+    REQS.forEach(([k, bl, name, secs, ramos, desc], i) => {
       const sections = [...secs].map(c => SEC[c]);
       const bloco = B[bl];
       const c = Store.findNameConflict(name, sections, null, bloco);
       // Requisito do exemplo que já existe: só preenche a marcação se ainda não foi avaliada (não sobrescreve a sua)
-      if (c) { REQ[k] = c.req; if (Store.coreValue(c.req.core) === null && coreOf(k) !== null) Store.setCore(c.req.id, coreOf(k)); return; }
-      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco, core: coreOf(k) });
+      if (c) { REQ[k] = c.req;
+        if (Store.coreValue(c.req.core) === null && coreOf(k) !== null) Store.setCore(c.req.id, coreOf(k));
+        if (Store.coreValue(c.req.cotador) === null && cotOf(k) !== null) Store.setCotador(c.req.id, cotOf(k));
+        return; }
+      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco, core: coreOf(k), cotador: cotOf(k), status: statusOf(k, i) });
       newReqs++;
     });
     const created = [], existing = [];
@@ -763,6 +774,10 @@
         secs = secs.filter(s => r.sections.includes(s) && !(def.drop || []).includes(s));
         if (secs.length) Store.setAllocation(p.id, r.id, secs, { silent: true });
       });
+      // Backlog (fica para uma segunda fase) e pauta da próxima reunião: os primeiros pendentes fora do core
+      (def.backlog || []).forEach(k => REQ[k] && Store.setBacklog(p.id, REQ[k].id, true));
+      p.allocations.filter(a => !a.backlog).map(a => Store.getReq(a.reqId)).filter(r => r && r.status !== 'completo' && r.core !== true)
+        .slice(0, 4).forEach(r => Store.togglePauta(p.id, r.id, true));
       // Produtos afetados por bloco (só nos blocos que o projeto usa)
       const used = new Set(p.allocations.map(a => Store.getReq(a.reqId)?.bloco).filter(Boolean));
       const all = def.produtos.all.map(([code, name]) => ({ code, name }));

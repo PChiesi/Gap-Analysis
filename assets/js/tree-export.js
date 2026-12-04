@@ -1,6 +1,6 @@
 /* =========================================================================
    Gap Analysis — exportação da árvore do projeto em HTML (organograma)
-   Um arquivo .html autônomo, sem limite de tamanho: projeto → seções →
+   Um arquivo .html autônomo, sem limite de tamanho: projeto → jornadas →
    blocos → requisitos, tudo aberto e ligado por linhas. Abre em qualquer
    navegador, sem internet; tem zoom, “ajustar à tela” e impressão.
    ========================================================================= */
@@ -17,7 +17,7 @@
 
   /**
    * @param p projeto
-   * @param opts.showGap inclui os requisitos do escopo que ainda não estão na seção (tracejados)
+   * @param opts.showGap inclui os requisitos do escopo que ainda não estão na jornada (tracejados)
    */
   function build(p, { showGap = true } = {}) {
     const st = Store.state;
@@ -157,7 +157,7 @@
 <body>
 <div class="top" id="top"><header>
   <div><h1>${esc(p.name)}</h1>
-    <div class="sub">Árvore do projeto · projeto → seções${hasBlocos ? ' → blocos' : ''} → requisitos · exportado em ${esc(when)}${Store.author ? ' por ' + esc(Store.author) : ''}${p.ramos.length ? ' · ramo: ' + esc(ramoNames(p.ramos)) : ''}</div></div>
+    <div class="sub">Árvore do projeto · projeto → jornadas${hasBlocos ? ' → blocos' : ''} → requisitos · exportado em ${esc(when)}${Store.author ? ' por ' + esc(Store.author) : ''}${p.ramos.length ? ' · ramo: ' + esc(ramoNames(p.ramos)) : ''}</div></div>
   <div class="kpis">
     <span class="kpi"><b>${pct(cov.pct)}</b>cobertura</span>
     <span class="kpi"><b>${cov.allocated}</b>de ${cov.total} alocados</span>
@@ -171,17 +171,17 @@
   </div>
 </header>
 <div class="legend">
-  <span><i class="lg"></i>Alocado na seção</span>
-  ${showGap ? '<span><i class="lg gap"></i>Gap: no escopo, ainda fora da seção</span>' : ''}
+  <span><i class="lg"></i>Alocado na jornada</span>
+  ${showGap ? '<span><i class="lg gap"></i>Gap: no escopo, ainda fora da jornada</span>' : ''}
   <span><span class="dev dev-dev">A desenvolver</span><span class="dev dev-core">No core</span><span class="dev dev-ni">Não avaliado</span>sistema core</span>
-  <span>Os quadradinhos coloridos indicam em que outras seções o requisito também está alocado · arraste para navegar · “Ajustar à tela” mostra o desenho inteiro.</span>
+  <span>Os quadradinhos coloridos indicam em que outras jornadas o requisito também está alocado · arraste para navegar · “Ajustar à tela” mostra o desenho inteiro.</span>
 </div></div>
 <div class="stage"><div class="org" id="org">
   <div class="node root"><div class="ring" style="--p:${Math.round(cov.pct * 100)}%">${pct(cov.pct)}</div>
     <div><h2>${esc(p.name)}</h2><div class="m">${cov.allocated} de ${cov.total} requisitos alocados${cov.missing ? ` · ${cov.missing} em gap` : ''}</div></div></div>
   ${sections.length ? `<ul>${sections.join('')}</ul>` : '<p style="color:var(--mut)">Nenhum requisito alocado neste projeto.</p>'}
 </div></div>
-<footer>${sections.length} seções · ${hasBlocos ? nBloco + ' blocos · ' : ''}${nReq} caixas de requisito (um requisito aparece em cada seção em que está). Gerado pelo Gap Analysis.</footer>
+<footer>${sections.length} jornadas · ${hasBlocos ? nBloco + ' blocos · ' : ''}${nReq} caixas de requisito (um requisito aparece em cada jornada em que está). Gerado pelo Gap Analysis.</footer>
 <script>
 (function () {
   var org = document.getElementById('org'), zv = document.getElementById('zv'), z = 1;

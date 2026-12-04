@@ -94,7 +94,7 @@ S['criar-requisito'] = {
     await step(4, 'Abra a lista e escolha o <b>bloco</b>: a parte da tela em que o requisito fica (aqui, <b>Dados do segurado</b>).', '#rq-bloco-box');
     await click('#rq-bloco'); await wait(400); await type('segurado', 70); await wait(400);
     await click(`[data-bloco-pick="${bloco}"]`); await spotOff(); await wait(700);
-    await step(5, 'Marque as <b>seções</b> em que ele vale. Pode ser mais de uma: Cotação, Proposta e Apólice.', '#rq-secs');
+    await step(5, 'Marque as <b>jornadas</b> em que ele vale. Pode ser mais de uma: Cotação, Proposta e Apólice.', '#rq-secs');
     for (const s of ['cotacao', 'proposta', 'apolice']) await click(`#rq-secs [data-chip="${s}"]`);
     await spotOff(); await wait(500);
     await pg.evaluate(() => document.querySelector('#rq-core').scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(700);
@@ -143,11 +143,11 @@ S['alocar'] = {
   start: ids => '#/projeto/' + ids.pid,
   async run({ pg, step, click, wait, spotOff, cap, moveTo, scrollTo }) {
     await scrollTo('#pj-listcard', 70);
-    await step(1, 'A aba <b>Gap</b> mostra o que falta. Cada linha traz as seções do requisito.', '#pj-tabs');
+    await step(1, 'A aba <b>Gap</b> mostra o que falta. Cada linha traz as jornadas do requisito.', '#pj-tabs');
     await spotOff();
-    await step(2, 'Clique em <b>Alocar</b> para trazer o requisito em <b>todas as seções</b> dele.', '#pj-list tr[data-id] [data-alloc]');
+    await step(2, 'Clique em <b>Alocar</b> para trazer o requisito em <b>todas as jornadas</b> dele.', '#pj-list tr[data-id] [data-alloc]');
     await click('#pj-list tr[data-id] [data-alloc]'); await spotOff(); await wait(900);
-    await step(3, 'Na aba <b>Alocados</b>, clique numa seção para <b>ligar ou desligar</b> só ela.', '[data-tab=alloc]');
+    await step(3, 'Na aba <b>Alocados</b>, clique numa jornada para <b>ligar ou desligar</b> só ela.', '[data-tab=alloc]');
     await click('[data-tab=alloc]'); await spotOff(); await wait(600);
     await click('#pj-list tr[data-id] [data-toggle]:last-of-type'); await wait(900);
     await step(4, 'Para vários de uma vez, marque a caixa do <b>bloco</b> e use <b>Alocar</b> na barra que aparece.', '[data-tab=gap]');
@@ -155,14 +155,14 @@ S['alocar'] = {
     await click('#pj-list [data-selblock]'); await wait(500);
     await click('[data-bulk=alloc]'); await wait(1000);
     await scrollTo('.ds-page-head', 0);
-    await step(5, 'A <b>edição em lote</b> abre a matriz requisito × seção (atalho <kbd>E</kbd>).', '.ds-page-head [data-act=batch]');
+    await step(5, 'A <b>edição em lote</b> abre a matriz requisito × jornada (atalho <kbd>E</kbd>).', '.ds-page-head [data-act=batch]');
     await click('.ds-page-head [data-act=batch]'); await spotOff(); await wait(900);
     await step(6, 'Marque e desmarque à vontade: nada é salvo até <b>Aplicar alterações</b>.', '#bm-table');
     const cells = await pg.$$('#bm-table tr.bm-row button.bm-box[data-cell]:not(.on)');
     for (const c of cells.slice(0, 5)) { const r = await c.boundingBox(); if (!r) continue; await moveToBox(pg, r); await pg.mouse.down(); await wait(70); await pg.mouse.up(); await wait(350); }
     await spotOff(); await wait(500);
     await click('[data-bm=apply]'); await wait(1300);
-    await step(7, 'A <b>cobertura</b> sobe a cada alocação — por requisito e por seção.', '#pj-summary');
+    await step(7, 'A <b>cobertura</b> sobe a cada alocação — por requisito e por jornada.', '#pj-summary');
     await wait(1800); await spotOff();
     await cap('✓ Pronto! Tudo fica no <b>histórico</b> de cada requisito.'); await wait(2400);
   },
@@ -202,14 +202,14 @@ S['arvore'] = {
     await step(1, 'Troque a visão para <b>Árvore</b>.', '.view-bar [data-view=tree]');
     await click('.view-bar [data-view=tree]'); await spotOff(); await wait(900);
     await scrollTo('.tn-root', 90);
-    await step(2, 'No topo, o <b>projeto</b>; embaixo, as <b>seções</b> e, dentro delas, os <b>blocos</b> com o progresso.', '.tn-root');
+    await step(2, 'No topo, o <b>projeto</b>; embaixo, as <b>jornadas</b> e, dentro delas, os <b>blocos</b> com o progresso.', '.tn-root');
     await wait(1200); await spotOff();
     await step(3, 'Clique num <b>bloco</b> para abrir os requisitos. Tracejado = <b>gap</b>.', '[data-tblock]');
     await click('[data-tblock]'); await spotOff(); await wait(900);
-    await step(4, 'Passe o mouse num requisito: ele <b>acende</b> em todas as seções em que está.', '.tn-bloco.open .tn-req');
+    await step(4, 'Passe o mouse num requisito: ele <b>acende</b> em todas as jornadas em que está.', '.tn-bloco.open .tn-req');
     await moveTo('.tn-bloco.open .tn-req'); await spotOff(); await wait(1800);
     await scrollTo('.view-bar', 70);
-    await step(5, 'A visão <b>Blocos</b> mostra o mapa bloco × seção, com o que falta em cada um.', '.view-bar [data-view=blocks]');
+    await step(5, 'A visão <b>Blocos</b> mostra o mapa bloco × jornada, com o que falta em cada um.', '.view-bar [data-view=blocks]');
     await click('.view-bar [data-view=blocks]'); await spotOff(); await wait(2200);
     await click('.view-bar [data-view=tree]'); await wait(700);
     await step(6, '<b>Exportar árvore (HTML)</b> gera um organograma completo, aberto até os requisitos.', '[data-act=tree-html]');
@@ -247,7 +247,7 @@ S['exportar'] = {
     await Promise.all([pg.waitForEvent('download'), click('[data-act=word]')]); await spotOff(); await wait(900);
     await step(4, 'Volte ao projeto e clique em <b>Excel</b> para a planilha completa.', '#back-btn');
     await click('#back-btn'); await spotOff(); await wait(1000);
-    await step(5, 'O botão <b>Excel</b> baixa um .xlsx com 7 abas.', '.ds-page-head [data-act=xlsx]');
+    await step(5, 'O botão <b>Excel</b> baixa um .xlsx com 8 abas.', '.ds-page-head [data-act=xlsx]');
     await Promise.all([pg.waitForEvent('download'), click('.ds-page-head [data-act=xlsx]')]); await spotOff(); await wait(700);
     await step(6, 'Assim fica a planilha: <b>cores</b> de status, <b>filtros</b> no cabeçalho e cabeçalho fixo.', null);
     await pg.evaluate(src => window.__ttShade(`<img class="tt-pic" src="${src}">`, 'A planilha aberta (aba Resumo)'), extra.sheets[0]); await wait(4200);
@@ -256,6 +256,37 @@ S['exportar'] = {
     await step(7, 'Em <b>Projetos</b>, <b>Exportar Excel</b> junta todos os projetos, a biblioteca e os produtos.', '.ds-page-head [data-act=xlsx-all]');
     await Promise.all([pg.waitForEvent('download'), click('.ds-page-head [data-act=xlsx-all]')]); await spotOff(); await wait(900);
     await cap('✓ Pronto! O CSV do gap fica no menu <b>⋯</b> do projeto.'); await wait(2400);
+  },
+};
+
+S['reuniao'] = {
+  total: 8, start: ids => '#/projeto/' + ids.pid,
+  prep: () => { const p = Store.state.projects.find(x => x.name.startsWith('Produtos de RC')); Store.setAuthor('Ana Ribeiro'); return { pid: p.id }; },
+  async run({ pg, step, click, type, wait, spotOff, cap, scrollTo }) {
+    await scrollTo('#pj-status', 80);
+    await step(1, 'O painel <b>Requisitos por status</b> mostra, dos alocados, o que já está <b>completo</b> e onde ainda falta escrever.', '#pj-status');
+    await wait(1200); await spotOff();
+    await step(2, 'Clique num status — aqui, <b>Em definição</b> — para ver só esses requisitos na lista.', '.st-tile[data-pstatus=definicao]');
+    await click('.st-tile[data-pstatus=definicao]'); await spotOff(); await wait(1400);
+    await step(3, '<b>Backlog</b> tira o requisito da entrega atual sem virar gap: ele fica para um segundo momento, na aba Backlog.', '#pj-list tr[data-id] [data-backlog=on]');
+    await click('#pj-list tr[data-id] [data-backlog=on]'); await spotOff(); await wait(1200);
+    await scrollTo('.ds-page-head', 80);
+    await step(4, 'Para a reunião com negócio e TI, clique em <b>Reunião</b>.', '.ds-page-head a[href$="/reuniao"]');
+    await click('.ds-page-head a[href$="/reuniao"]'); await spotOff(); await wait(1200);
+    await step(5, 'Em <b>Todos pendentes</b> estão os requisitos que não estão completos. A <b>estrela</b> põe o requisito na pauta de hoje.', '[data-mode=todos]');
+    await click('[data-mode=todos]'); await spotOff(); await wait(900);
+    await click('.mt-row:not(.is-pauta) [data-star]'); await wait(1000);
+    await step(6, 'Em <b>Pauta da reunião</b> fica só o que vai ser discutido. <b>Tela de apresentação</b> esconde o menu para compartilhar no Teams.', '[data-mode=pauta]');
+    await click('[data-mode=pauta]'); await spotOff(); await wait(700);
+    await click('[data-mact=focus]'); await wait(1200);
+    await step(7, 'Clique num requisito: o resumo abre com os <b>comentários</b> — a data e a hora entram sozinhas.', '.mt-row:nth-child(1)', true);
+    await click('.mt-row:nth-child(1) .mt-name'); await spotOff(); await wait(900);
+    await click('.modal [data-cmt-text]'); await type('Negócio validou a regra. TI detalha o cálculo até sexta.', 35); await wait(300);
+    await click('.modal [data-cmt-add]'); await wait(1200);
+    await step(8, 'Mude o <b>status</b> ali mesmo e passe para o <b>Próximo</b> da pauta.', '.modal #mt-st', true);
+    await click('.modal #mt-st [data-status=aprovacao]'); await spotOff(); await wait(1000);
+    await click('.modal [data-m=next]'); await wait(1600);
+    await cap('✓ Pronto! Status, comentários e backlog aparecem no <b>Excel</b>, na <b>especificação</b> e no <b>status executivo</b>.'); await wait(2800);
   },
 };
 

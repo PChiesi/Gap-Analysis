@@ -14,7 +14,10 @@
   let STORAGE_KEY = lsGet(TEAM_NAME_KEY) ? TEAM_CACHE_KEY : PERSONAL_KEY;
   let author = lsGet(AUTHOR_KEY) || '';
 
-  const SECTIONS = [
+  /* Jornadas (Cotação, Proposta, Apólice…): lista da ferramenta, editável em Configurações.
+     SECTIONS e SECTION_MAP são objetos vivos — o mesmo array fica em state.sections e é
+     atualizado no lugar sempre que os dados são trocados (importação, arquivo da equipe). */
+  const DEFAULT_SECTIONS = [
     { id: 'cotacao',   name: 'Cotação',   color: '#4F74A8' },
     { id: 'proposta',  name: 'Proposta',  color: '#7D68A8' },
     { id: 'apolice',   name: 'Apólice',   color: '#4E8566' },
@@ -23,8 +26,27 @@
     { id: 'impressao', name: 'Impressão', color: '#A86478' },
     { id: 'outros',    name: 'Outros',    color: '#7C808B' },
   ];
+  const SECTION_COLORS = ['#4F74A8', '#7D68A8', '#4E8566', '#B5893A', '#4F8A96', '#A86478', '#7C808B', '#2F6F8F', '#8F5A2F', '#5E7D2F', '#8A3F6B', '#3F5F8A'];
+  const SECTIONS = DEFAULT_SECTIONS.map(x => Object.assign({}, x));
   const SECTION_MAP = Object.fromEntries(SECTIONS.map(s => [s.id, s]));
   const sectionOrder = ids => SECTIONS.map(s => s.id).filter(id => ids.includes(id));
+  function syncSections() {
+    const list = state.sections && state.sections.length ? state.sections.slice() : DEFAULT_SECTIONS.map(x => Object.assign({}, x));
+    SECTIONS.splice(0, SECTIONS.length, ...list);
+    state.sections = SECTIONS;
+    Object.keys(SECTION_MAP).forEach(k => delete SECTION_MAP[k]);
+    SECTIONS.forEach(x => { SECTION_MAP[x.id] = x; });
+  }
+
+  /* Status do requisito na biblioteca: mostra se ele já está pronto para uso */
+  const REQ_STATUS = [
+    { id: 'definicao', name: 'Em definição', color: '#7C808B' },
+    { id: 'aprovacao', name: 'Em aprovação', color: '#B5893A' },
+    { id: 'revisao', name: 'Revisão apontada por TI', color: '#B4533B' },
+    { id: 'completo', name: 'Completo', color: '#3E7D5A' },
+  ];
+  const STATUS_MAP = Object.fromEntries(REQ_STATUS.map(x => [x.id, x]));
+  const statusValue = v => (STATUS_MAP[v] ? v : 'definicao');
 
   const now = () => new Date().toISOString();
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36));
@@ -39,9 +61,10 @@
 
   const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   let state = load();
+  syncSections();
   const listeners = new Set();
 
-  function empty() { return { version: 1, seq: 0, ramos: [], blocos: [], requirements: [], projects: [] }; }
+  function empty() { return { version: 1, seq: 0, sections: DEFAULT_SECTIONS.map(x => Object.assign({}, x)), ramos: [], blocos: [], requirements: [], projects: [] }; }
 
   function load() {
     try {
@@ -86,6 +109,11 @@
     // Ids repetidos (arquivo editado à mão): fica só a primeira ocorrência, senão um dos itens não teria como ser editado
     const uniq = list => { const seen = new Set(); return list.filter(x => !seen.has(x.id) && seen.add(x.id)); };
     const okDate = v => (typeof v === 'string' && !isNaN(new Date(v).getTime()) ? v : '');
+    s.sections = uniq(arr(s.sections).filter(okItem)).map(x => ({ id: x.id, name: String(x.name).slice(0, 40), color: x.color }));
+    if (!s.sections.length) s.sections = DEFAULT_SECTIONS.map(x => Object.assign({}, x));
+    s.sections.forEach((x, i) => { if (!okColor(x.color)) x.color = SECTION_COLORS[i % SECTION_COLORS.length]; });
+    const secIds = s.sections.map(x => x.id);
+    const sectionOrder = ids => secIds.filter(id => ids.includes(id)); // (ordem da lista que está chegando)
     s.requirements = uniq(arr(s.requirements).filter(r => okItem(r)));
     s.projects = uniq(arr(s.projects).filter(p => okItem(p)));
     s.ramos = uniq(arr(s.ramos).filter(okItem));
@@ -97,6 +125,11 @@
       r.sections = sectionOrder(arr(r.sections)); r.ramos = orderBy(s.ramos, arr(r.ramos));
       r.bloco = blocoIds.has(r.bloco) ? r.bloco : null;
       r.core = coreValue(r.core);
+      r.cotador = coreValue(r.cotador);
+      r.status = statusValue(r.status);
+      r.comments = arr(r.comments).filter(c => c && typeof c === 'object' && typeof c.text === 'string' && c.text.trim()).map(c => ({
+        id: okId(c.id) ? c.id : uid(), at: okDate(c.at) || now(), by: typeof c.by === 'string' ? c.by.slice(0, 60) : '', text: c.text.slice(0, 4000),
+        project: typeof c.project === 'string' ? c.project.slice(0, 200) : '', projectId: okId(c.projectId) ? c.projectId : '', meeting: !!c.meeting }));
       r.history = arr(r.history).filter(h => h && typeof h === 'object').map(h => {
         if (h.type === 'edit') h.changes = arr(h.changes).filter(c => c && typeof c === 'object').map(c => (c.field === 'sections' || c.field === 'ramos') ? Object.assign(c, { from: arr(c.from), to: arr(c.to) }) : c);
         if (h.sections !== undefined) h.sections = sectionOrder(arr(h.sections));
@@ -107,7 +140,8 @@
     });
     const reqIds = new Set(s.requirements.map(r => r.id));
     s.projects.forEach(p => {
-      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)) }));
+      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)), backlog: a.backlog === true }));
+      { const alloc = new Set(p.allocations.map(a => a.reqId)); p.pauta = [...new Set(arr(p.pauta).filter(id => alloc.has(id)))]; }
       p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
       p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
       // Produtos afetados por bloco (só dentro do projeto). Só mexe se o campo existir, para não reescrever dados válidos.
@@ -125,12 +159,13 @@
   }
 
   /** Substitui os dados (usado pela sincronização da equipe). Não dispara nova gravação no arquivo. */
-  function replaceData(data, source = 'remote') { state = normalize(data); persist(source); }
+  function replaceData(data, source = 'remote') { state = normalize(data); syncSections(); persist(source); }
 
   /** Troca entre dados pessoais e dados da equipe. */
   function useTeamStorage(on, data) {
     STORAGE_KEY = on ? TEAM_CACHE_KEY : PERSONAL_KEY;
     state = data ? normalize(data) : load();
+    syncSections();
     persist('switch');
   }
 
@@ -168,8 +203,8 @@
   /** Ordena requisitos por bloco (na ordem da configuração) e depois por código. */
   const byBloco = (a, b) => (blocoIndex(a.bloco) - blocoIndex(b.bloco)) || String(a.code).localeCompare(String(b.code));
 
-  /** Mapa bloco × seção do projeto (só requisitos no escopo do ramo).
-      Cada célula: total = requisitos do bloco que têm a seção; done = alocados nessa seção. */
+  /** Mapa bloco × jornada do projeto (só requisitos no escopo do ramo).
+      Cada célula: total = requisitos do bloco que têm a jornada; done = alocados nessa jornada. */
   function blockMatrix(project) {
     const reqs = scopeOf(project);
     const rows = state.blocos.map(b => ({ bloco: b, reqs: reqs.filter(r => r.bloco === b.id) }))
@@ -191,7 +226,7 @@
     return { rows, sections, complete: rows.filter(r => r.bloco && r.complete).length, blocks: rows.filter(r => r.bloco).length };
   }
 
-  /** Cobertura do projeto: por requisito e por par (requisito × seção). */
+  /** Cobertura do projeto: por requisito e por par (requisito × jornada). */
   function coverage(project) {
     const reqs = scopeOf(project);
     const bySection = SECTIONS.map(sec => {
@@ -214,11 +249,21 @@
   /** Desenvolvimento do projeto: dos requisitos alocados, quantos já existem no sistema core,
       quantos precisam ser desenvolvidos e quantos ainda não foram avaliados. */
   function devSummary(project) {
-    const ids = new Set(project.allocations.map(a => a.reqId));
+    const ids = new Set(project.allocations.filter(a => !a.backlog).map(a => a.reqId));
     const reqs = state.requirements.filter(r => ids.has(r.id));
     const core = reqs.filter(r => r.core === true), dev = reqs.filter(r => r.core === false), ni = reqs.filter(r => r.core !== true && r.core !== false);
-    return { total: reqs.length, core: core.length, dev: dev.length, ni: ni.length, reqs: { core, dev, ni } };
+    return { total: reqs.length, core: core.length, dev: dev.length, ni: ni.length, reqs: { core, dev, ni }, backlog: project.allocations.filter(a => a.backlog).length };
   }
+
+  /** Requisitos do projeto por status (fora do backlog) — onde focar na escrita. */
+  function statusSummary(project) {
+    const ids = new Set(project.allocations.filter(a => !a.backlog).map(a => a.reqId));
+    const reqs = state.requirements.filter(r => ids.has(r.id));
+    const by = Object.fromEntries(REQ_STATUS.map(x => [x.id, reqs.filter(r => r.status === x.id)]));
+    return { total: reqs.length, by, pending: reqs.length - by.completo.length, backlog: project.allocations.filter(a => a.backlog).length };
+  }
+  const backlogOf = project => project.allocations.filter(a => a.backlog).map(a => getReq(a.reqId)).filter(Boolean);
+  const isBacklog = (project, reqId) => !!(allocOf(project, reqId) || {}).backlog;
 
   /** Muda só a marcação “Existe no sistema core” (fica no histórico). */
   function setCore(id, value) {
@@ -231,7 +276,104 @@
     return r;
   }
 
-  /** Compara dois projetos. `sectionId` opcional restringe a análise a uma seção. */
+  /** “Existe no cotador”: mesma regra do sistema core (Sim / Não / não informado). */
+  function setCotador(id, value) {
+    const r = getReq(id); if (!r) return null;
+    const next = coreValue(value), prev = coreValue(r.cotador);
+    if (next === prev) return r;
+    r.cotador = next; r.updatedAt = now();
+    pushHistory(r, { type: 'edit', summary: 'Requisito alterado', changes: [{ field: 'cotador', label: 'Existe no cotador', from: coreLabel(prev), to: coreLabel(next) }] });
+    persist();
+    return r;
+  }
+  function setStatus(id, value) {
+    const r = getReq(id); if (!r || !STATUS_MAP[value] || r.status === value) return r;
+    const prev = r.status; r.status = value; r.updatedAt = now();
+    pushHistory(r, { type: 'edit', summary: 'Status alterado', changes: [{ field: 'status', label: 'Status do requisito', from: STATUS_MAP[prev]?.name || prev, to: STATUS_MAP[value].name }] });
+    persist();
+    return r;
+  }
+
+  /* ----- Comentários (ex.: anotações das reuniões com negócio e TI) ----- */
+  function addComment(reqId, text, { projectId = '', meeting = false } = {}) {
+    const r = getReq(reqId); text = String(text || '').trim();
+    if (!r || !text) return null;
+    const p = projectId ? getProject(projectId) : null;
+    const c = { id: uid(), at: now(), by: author || '', text: text.slice(0, 4000), project: p ? p.name : '', projectId: p ? p.id : '', meeting: !!meeting };
+    r.comments.unshift(c);
+    persist();
+    return c;
+  }
+  function deleteComment(reqId, commentId) {
+    const r = getReq(reqId); if (!r) return;
+    r.comments = r.comments.filter(c => c.id !== commentId);
+    persist();
+  }
+
+  /* ----- Backlog e pauta de reunião (por projeto) ----- */
+  /** Backlog: continua no projeto (não é gap), mas fica para uma segunda fase. */
+  function setBacklog(projectId, reqId, on) {
+    const p = getProject(projectId), r = getReq(reqId), a = p && allocOf(p, reqId);
+    if (!a || !!a.backlog === !!on) return;
+    a.backlog = !!on; p.updatedAt = now();
+    if (on) p.pauta = (p.pauta || []).filter(x => x !== reqId);
+    pushHistory(r, { type: 'alloc', summary: on ? `Movido para o backlog do projeto “${p.name}” — fica para um segundo momento` : `Voltou do backlog para o escopo atual do projeto “${p.name}”`, project: p.name, sections: a.sections.slice() });
+    persist();
+  }
+  function togglePauta(projectId, reqId, on) {
+    const p = getProject(projectId); if (!p) return;
+    const set = new Set(p.pauta || []);
+    (on === undefined ? !set.has(reqId) : on) ? set.add(reqId) : set.delete(reqId);
+    p.pauta = [...set].filter(id => allocOf(p, id)); persist();
+  }
+  function clearPauta(projectId) { const p = getProject(projectId); if (!p) return; p.pauta = []; persist(); }
+
+  /* ----- Jornadas (configuração da ferramenta) ----- */
+  function sectionNameTaken(name, excludeId) { return SECTIONS.some(x => x.id !== excludeId && nameKey(x.name) === nameKey(name)); }
+  function createSection(name) {
+    name = String(name || '').trim().slice(0, 40);
+    if (!name) throw new Error('Informe o nome da jornada.');
+    if (sectionNameTaken(name)) throw new Error('Já existe uma jornada com esse nome.');
+    const used = new Set(SECTIONS.map(x => x.color));
+    const x = { id: uid(), name, color: SECTION_COLORS.find(c => !used.has(c)) || SECTION_COLORS[SECTIONS.length % SECTION_COLORS.length] };
+    SECTIONS.push(x); SECTION_MAP[x.id] = x;
+    persist();
+    return x;
+  }
+  function updateSection(id, { name, color }) {
+    const x = SECTION_MAP[id]; if (!x) return;
+    if (name !== undefined) {
+      name = String(name).trim().slice(0, 40);
+      if (!name) throw new Error('Informe o nome da jornada.');
+      if (sectionNameTaken(name, id)) throw new Error('Já existe uma jornada com esse nome.');
+      x.name = name;
+    }
+    if (color) x.color = color;
+    persist();
+  }
+  function moveSection(id, dir) {
+    const i = SECTIONS.findIndex(x => x.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= SECTIONS.length) return;
+    [SECTIONS[i], SECTIONS[j]] = [SECTIONS[j], SECTIONS[i]];
+    state.requirements.forEach(r => { r.sections = sectionOrder(r.sections); });
+    state.projects.forEach(p => p.allocations.forEach(a => { a.sections = sectionOrder(a.sections); }));
+    persist();
+  }
+  const sectionUsage = id => ({
+    reqs: state.requirements.filter(r => r.sections.includes(id)).length,
+    projects: state.projects.filter(p => p.allocations.some(a => a.sections.includes(id))).length,
+  });
+  /** Só exclui jornada sem requisitos: um requisito precisa de ao menos uma jornada. */
+  function deleteSection(id) {
+    const u = sectionUsage(id);
+    if (u.reqs) throw new Error('Esta jornada ainda tem requisitos. Tire-a dos requisitos antes de excluir.');
+    if (SECTIONS.length <= 1) throw new Error('É preciso ter ao menos uma jornada.');
+    const i = SECTIONS.findIndex(x => x.id === id); if (i < 0) return;
+    SECTIONS.splice(i, 1); delete SECTION_MAP[id];
+    persist();
+  }
+
+  /** Compara dois projetos. `sectionId` opcional restringe a análise a uma jornada. */
   function compare(projA, projB, sectionId, ramoId, blocoId) {
     const inProj = (p, r) => {
       const a = allocOf(p, r.id);
@@ -260,7 +402,7 @@
   }
 
   /* ----- Regra de nome único por tipo -----
-     Dois requisitos não podem ter o mesmo nome se compartilham alguma seção (tipo) e estão no mesmo bloco
+     Dois requisitos não podem ter o mesmo nome se compartilham alguma jornada (tipo) e estão no mesmo bloco
      ("Nome" em Dados do segurado e "Nome" em Dados do corretor são requisitos diferentes).
      A comparação ignora maiúsculas/minúsculas, acentos e espaços extras: precisa
      haver ao menos uma letra (ou número/símbolo) de diferença. */
@@ -282,9 +424,9 @@
   function coreValue(v) { return v === true || v === 'sim' ? true : v === false || v === 'nao' ? false : null; }
   const coreLabel = v => v === true ? 'Sim' : v === false ? 'Não' : 'Não informado';
 
-  function createRequirement({ name, sections, description, ramos, bloco, core }) {
+  function createRequirement({ name, sections, description, ramos, bloco, core, cotador, status }) {
     bloco = getBloco(bloco) ? bloco : null;
-    if (findNameConflict(name, sections, null, bloco)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
+    if (findNameConflict(name, sections, null, bloco)) throw new Error('Já existe um requisito com esse nome na mesma jornada.');
     state.seq += 1;
     const r = {
       id: uid(),
@@ -294,10 +436,13 @@
       ramos: ramoOrder(ramos || []),
       bloco,
       core: coreValue(core),
+      cotador: coreValue(cotador),
+      status: statusValue(status),
       description: description || '',
       createdAt: now(),
       updatedAt: now(),
       history: [],
+      comments: [],
     };
     pushHistory(r, { type: 'create', summary: 'Requisito criado', changes: [] });
     state.requirements.push(r);
@@ -305,25 +450,31 @@
     return r;
   }
 
-  function updateRequirement(id, { name, sections, description, ramos, bloco, core }) {
+  function updateRequirement(id, { name, sections, description, ramos, bloco, core, cotador, status }) {
     const r = getReq(id);
     if (!r) return null;
     const changes = [];
     const nextSections = sectionOrder(sections);
     const nextBloco = bloco === undefined ? r.bloco : (getBloco(bloco) ? bloco : null);
-    if (findNameConflict(name, nextSections, id, nextBloco)) throw new Error('Já existe um requisito com esse nome no mesmo tipo.');
+    if (findNameConflict(name, nextSections, id, nextBloco)) throw new Error('Já existe um requisito com esse nome na mesma jornada.');
     if (name.trim() !== r.name) changes.push({ field: 'name', label: 'Nome', from: r.name, to: name.trim() });
-    if (nextSections.join() !== r.sections.join()) changes.push({ field: 'sections', label: 'Tipo / Seções', from: r.sections.slice(), to: nextSections });
+    if (nextSections.join() !== r.sections.join()) changes.push({ field: 'sections', label: 'Jornada', from: r.sections.slice(), to: nextSections });
     const nextRamos = ramos === undefined ? r.ramos : ramoOrder(ramos);
     if (nextRamos.join() !== r.ramos.join()) changes.push({ field: 'ramos', label: 'Ramo', from: r.ramos.slice(), to: nextRamos });
     if ((nextBloco || null) !== (r.bloco || null)) changes.push({ field: 'bloco', label: 'Bloco', from: r.bloco || null, to: nextBloco || null, names: { [r.bloco]: getBloco(r.bloco)?.name, [nextBloco]: getBloco(nextBloco)?.name } });
     const nextCore = core === undefined ? coreValue(r.core) : coreValue(core);
     if (nextCore !== coreValue(r.core)) changes.push({ field: 'core', label: 'Existe no sistema core', from: coreLabel(coreValue(r.core)), to: coreLabel(nextCore) });
+    const nextCot = cotador === undefined ? coreValue(r.cotador) : coreValue(cotador);
+    if (nextCot !== coreValue(r.cotador)) changes.push({ field: 'cotador', label: 'Existe no cotador', from: coreLabel(coreValue(r.cotador)), to: coreLabel(nextCot) });
+    const nextStatus = status === undefined || !STATUS_MAP[status] ? r.status : status;
+    if (nextStatus !== r.status) changes.push({ field: 'status', label: 'Status do requisito', from: STATUS_MAP[r.status]?.name || r.status, to: STATUS_MAP[nextStatus].name });
     if ((description || '') !== (r.description || '')) changes.push({ field: 'description', label: 'Descrição', from: r.description || '', to: description || '' });
     if (!changes.length) return { req: r, changed: false };
     r.ramos = nextRamos;
     r.bloco = nextBloco || null;
     r.core = nextCore;
+    r.cotador = nextCot;
+    r.status = nextStatus;
 
     r.name = name.trim();
     r.description = description || '';
@@ -332,7 +483,7 @@
     r.updatedAt = now();
     pushHistory(r, { type: 'edit', summary: 'Requisito alterado', changes });
 
-    // Remove das alocações seções que o requisito deixou de ter
+    // Remove das alocações jornadas que o requisito deixou de ter
     let affected = [];
     if (removed.length) {
       state.projects.forEach(p => {
@@ -345,7 +496,7 @@
           p.updatedAt = now();
           if (!a.sections.length) {
             p.allocations = p.allocations.filter(x => x !== a);
-            pushHistory(r, { type: 'alloc', summary: `Removido do projeto “${p.name}” — as seções em que estava foram retiradas do requisito`, project: p.name, sections: [] });
+            pushHistory(r, { type: 'alloc', summary: `Removido do projeto “${p.name}” — as jornadas em que estava foram retiradas do requisito`, project: p.name, sections: [] });
           }
         }
       });
@@ -363,7 +514,7 @@
   function duplicateRequirement(id) {
     const r = getReq(id);
     if (!r) return null;
-    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description, ramos: r.ramos, bloco: r.bloco, core: r.core });
+    return createRequirement({ name: r.name + ' (cópia)', sections: r.sections, description: r.description, ramos: r.ramos, bloco: r.bloco, core: r.core, cotador: r.cotador });
   }
 
   /* ----- Projetos ----- */
@@ -390,7 +541,7 @@
     const src = getProject(id);
     if (!src) return null;
     const p = createProject({ name: src.name + ' (cópia)', description: src.description, ramos: src.ramos });
-    p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now() }));
+    p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now(), backlog: !!a.backlog }));
     if (src.produtos && Object.keys(src.produtos).length) p.produtos = JSON.parse(JSON.stringify(src.produtos));
     p.allocations.forEach(a => { const r = getReq(a.reqId); r && pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: a.sections }); });
     persist();
@@ -405,7 +556,7 @@
     persist();
   }
 
-  /** Define as seções de um requisito no projeto. Lista vazia = desalocar. */
+  /** Define as jornadas de um requisito no projeto. Lista vazia = desalocar. */
   function setAllocation(projectId, reqId, sections, { silent = false } = {}) {
     const p = getProject(projectId), r = getReq(reqId);
     if (!p || !r) return;
@@ -415,10 +566,11 @@
     if (prev.join() === next.join()) return;
     if (!next.length) {
       p.allocations = p.allocations.filter(a => a.reqId !== reqId);
+      if (p.pauta) p.pauta = p.pauta.filter(x => x !== reqId);
       pushHistory(r, { type: 'alloc', summary: `Removido do projeto “${p.name}”`, project: p.name, sections: [] });
     } else if (cur) {
       cur.sections = next;
-      pushHistory(r, { type: 'alloc', summary: `Seções alteradas no projeto “${p.name}”`, project: p.name, from: prev, sections: next });
+      pushHistory(r, { type: 'alloc', summary: `Jornadas alteradas no projeto “${p.name}”`, project: p.name, from: prev, sections: next });
     } else {
       p.allocations.push({ reqId, sections: next, at: now() });
       pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: next });
@@ -440,7 +592,7 @@
     persist();
   }
 
-  /** Aplica várias alocações de uma vez: { reqId: [seções] } (lista vazia = sai do projeto). */
+  /** Aplica várias alocações de uma vez: { reqId: [jornadas] } (lista vazia = sai do projeto). */
   function applyAllocations(projectId, map) {
     Object.entries(map).forEach(([rid, secs]) => setAllocation(projectId, rid, secs, { silent: true }));
     persist();
@@ -580,9 +732,10 @@
     const data = JSON.parse(json);
     if (!data || !Array.isArray(data.requirements) || !Array.isArray(data.projects)) throw new Error('Arquivo inválido');
     state = normalize(data);
+    syncSections();
     persist();
   }
-  function resetAll() { state = empty(); persist(); }
+  function resetAll() { state = empty(); syncSections(); persist(); }
 
   /* ----- Dados de exemplo ----- */
   function seed() {
@@ -656,6 +809,9 @@
 
   window.Store = {
     SECTIONS, SECTION_MAP, sectionOrder, coreValue, coreLabel, devSummary, setCore,
+    SECTION_COLORS, createSection, updateSection, moveSection, deleteSection, sectionUsage, sectionNameTaken,
+    REQ_STATUS, STATUS_MAP, statusSummary, setStatus, setCotador, addComment, deleteComment,
+    setBacklog, isBacklog, backlogOf, togglePauta, clearPauta,
     get state() { return state; },
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
     getReq, getProject, projectsOfReq, allocOf, coverage, compare,
