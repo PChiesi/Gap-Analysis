@@ -379,16 +379,19 @@
     : v === false ? '<span class="badge badge-outline core-no" data-tip="Não existe no cotador">Não</span>'
     : '<span class="subtle xs" data-tip="Não informado se existe no cotador">—</span>';
   /* Cotador no projeto: etiqueta clicável, igual à do sistema core */
-  const COT = { sim: { label: 'Sim', cls: 'cot-yes', icon: 'check', tip: 'Existe no cotador' }, nao: { label: 'Não', cls: 'cot-no', icon: 'x', tip: 'Não existe no cotador' }, ni: { label: 'Avaliar', cls: 'cot-ni', icon: 'help', tip: 'Não informado se existe no cotador' } };
+  // Mesma lógica visual do sistema core: verde = já está no cotador, laranja = precisa desenvolver no cotador
+  const COT = { sim: { label: 'No cotador', cls: 'cot-yes', icon: 'grid', tip: 'Já existe no cotador: não precisa ser desenvolvido no cotador' },
+    nao: { label: 'A desenvolver (cotador)', cls: 'cot-no', icon: 'code', tip: 'Não existe no cotador: precisa ser desenvolvido no cotador', html: '<span class="cot-lbl">A desenvolver<small>(cotador)</small></span>' },
+    ni: { label: 'Não avaliado', short: 'Avaliar', cls: 'cot-ni', icon: 'help', tip: 'Ainda não foi informado se existe no cotador' } };
   const cotButton = (v, id) => { const d = COT[devKey(v) === 'sim' ? 'sim' : devKey(v) === 'nao' ? 'nao' : 'ni'];
-    return `<button type="button" class="dev-badge ${d.cls}" data-cot-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.tip}. Alterar">${icon(d.icon)}${d.label}${icon('chevronDown', 'dev-caret')}</button>`; };
+    return `<button type="button" class="dev-badge ${d.cls}" data-cot-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.tip}. Alterar">${icon(d.icon)}${d.html || d.short || d.label}${icon('chevronDown', 'dev-caret')}</button>`; };
   function cotMenu(anchor, rid, after) {
     const r = Store.getReq(rid); if (!r) return;
     const set = v => { const prev = Store.coreValue(r.cotador); Store.setCotador(rid, v); after();
-      UI.toast(`${r.code}: ${v === true ? 'existe no cotador' : v === false ? 'não existe no cotador' : 'cotador não avaliado'}`, 'success', { action: 'Desfazer', onAction: () => { Store.setCotador(rid, prev); after(); } }); };
+      UI.toast(`${r.code}: ${v === true ? 'no cotador' : v === false ? 'a desenvolver no cotador' : 'cotador não avaliado'}`, 'success', { action: 'Desfazer', onAction: () => { Store.setCotador(rid, prev); after(); } }); };
     UI.openMenu(anchor, [
-      { icon: 'check', label: 'Existe no cotador', onClick: () => set(true) },
-      { icon: 'x', label: 'Não existe no cotador', onClick: () => set(false) },
+      { icon: 'grid', label: 'No cotador (já existe)', onClick: () => set(true) },
+      { icon: 'code', label: 'A desenvolver (cotador)', onClick: () => set(false) },
       { icon: 'help', label: 'Não avaliado', onClick: () => set(null) },
     ]);
   }
@@ -1165,7 +1168,7 @@
       const tb = $('#pj-fcot', root);
       if (tb) { const keepT = st.cot; const countT = k => { st.cot = k; const n = rowsFor(st.tab).length; st.cot = keepT; return n; };
         tb.innerHTML = filterBar({ key: 'pcot', label: 'Cotador', iconName: 'grid', all: 'Todos', total: countT(''), value: st.cot,
-          options: [['sim', 'Existe no cotador'], ['nao', 'Não existe'], ['ni', 'Não avaliado']].map(([k, n]) => ({ id: k, name: n, count: countT(k) })) }); }
+          options: [['nao', 'A desenvolver (cotador)', 'dev-dev'], ['sim', 'No cotador', 'dev-core'], ['ni', 'Não avaliado', 'dev-ni']].map(([k, n, c]) => ({ id: k, name: n, count: countT(k), cls: 'is-dev ' + c })) }); }
     }
 
     function paintTabs(root) {
@@ -1224,7 +1227,7 @@
             <td>${status}</td>
             <td class="nowrap">${a ? statusBadge(Store.statusOf(p, r.id), { button: true, id: r.id, pid: p.id, short: true }) : '<span class="subtle xs" data-tip="O status é dado quando o requisito é alocado no projeto">—</span>'}</td>
             <td class="nowrap">${devBadge(r.core, { button: true, id: r.id, short: true })}</td>
-            <td class="nowrap">${cotButton(r.cotador, r.id)}</td>
+            <td class="cot-cell">${cotButton(r.cotador, r.id)}</td>
             <td class="nowrap" style="text-align:right">${a
               ? `<button class="btn btn-sm btn-ghost btn-icon" data-backlog="${a.backlog ? 'off' : 'on'}" data-tip="${a.backlog ? 'Tirar do backlog (voltar para o escopo atual)' : 'Mover para o backlog (segundo momento)'}" aria-label="${a.backlog ? 'Tirar do backlog' : 'Mover para o backlog'}">${icon(a.backlog ? 'arrowLeft' : 'archive')}</button>
                 <button class="btn btn-sm btn-ghost btn-icon" data-unalloc data-tip="Remover do projeto" aria-label="Remover do projeto">${icon('unlink')}</button>`
@@ -2603,7 +2606,7 @@
       $('#mt-fcore', root).innerHTML = filterBar({ key: 'mcore', label: 'Core', iconName: 'code', all: 'Todos', total: cnt('core', () => true), value: st.core,
         options: ['nao', 'sim', 'ni'].map(k => ({ id: k, name: DEV[k].label, count: cnt('core', r => devKey(r.core) === k), cls: 'is-dev ' + DEV[k].cls })) });
       $('#mt-fcot', root).innerHTML = filterBar({ key: 'mcot', label: 'Cotador', iconName: 'grid', all: 'Todos', total: cnt('cot', () => true), value: st.cot,
-        options: [['sim', 'Existe no cotador'], ['nao', 'Não existe'], ['ni', 'Não informado']].map(([k, n]) => ({ id: k, name: n, count: cnt('cot', r => cotFilterOk(r, k)) })) });
+        options: [['nao', 'A desenvolver (cotador)', 'dev-dev'], ['sim', 'No cotador', 'dev-core'], ['ni', 'Não avaliado', 'dev-ni']].map(([k, n, c]) => ({ id: k, name: n, count: cnt('cot', r => cotFilterOk(r, k)), cls: 'is-dev ' + c })) });
       $('#mt-hint', root).innerHTML = st.mode === 'pauta'
         ? (pa.length ? `${icon('info')}<span>Clique num requisito para abrir o resumo e registrar os comentários da reunião.</span>` : `${icon('star')}<span>A pauta está vazia. Vá em <button class="linklike" data-mode="todos">Todos pendentes</button> e marque com a estrela os requisitos que vão ser discutidos hoje.</span>`)
         : st.mode === 'backlog' ? `${icon('archive')}<span><b>Backlog:</b> continua no projeto, mas fica para um segundo momento — não entra no que vai ser feito agora.</span>`

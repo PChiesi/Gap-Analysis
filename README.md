@@ -42,7 +42,7 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
   cópia de um projeto). Muda direto nas listas do projeto e no modo reunião (clique na etiqueta). No requisito, o
   card **Projetos e status** mostra (e muda) o status em cada projeto. Fica no histórico, com o nome do projeto.
   Dados antigos (status no requisito) são migrados: cada alocação herda o status que o requisito tinha.
-- **Na lista do projeto** há a coluna **Cotador** (clique na etiqueta para mudar, como no *Sistema core*) e o
+- **Na lista do projeto** há a coluna **Cotador**, no mesmo estilo do *Sistema core*: **No cotador** (verde) ou **A desenvolver (cotador)** (laranja); clique na etiqueta para mudar e o
   filtro *Cotador*. O botão **Novo requisito** cadastra o requisito na biblioteca e já o aloca no projeto, nas
   jornadas marcadas.
 - **No projeto**, o painel **Requisitos por status** mostra, dos alocados, quantos há em cada status (clique

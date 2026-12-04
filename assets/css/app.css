@@ -997,7 +997,7 @@ button.dev-badge:hover { filter: brightness(.97); box-shadow: var(--shadow-xs); 
 .dev-badge.dev-core { color: var(--core); background: var(--core-50); border-color: var(--core-bd); }
 .dev-badge.dev-ni { color: var(--text-3); background: transparent; border: 1px dashed var(--border-strong); }
 .dev-badge.cot-yes { color: var(--core); background: var(--core-50); border-color: var(--core-bd); }
-.dev-badge.cot-no { color: var(--text-2); background: var(--surface-2); border-color: var(--border-strong); }
+.dev-badge.cot-no { color: var(--dev); background: var(--dev-50); border-color: var(--dev-bd); }
 .dev-badge.cot-ni { color: var(--text-3); background: transparent; border: 1px dashed var(--border-strong); }
 button.dev-badge.cot-yes, button.dev-badge.cot-no, button.dev-badge.cot-ni { cursor: pointer; }
 .rq-forproj { display: flex; align-items: center; gap: 8px; margin-top: 8px !important; padding: 8px 12px; border-radius: 10px; background: var(--sel-bg); color: var(--text) !important; font-size: 14px !important; max-width: 760px; }
@@ -1332,7 +1332,11 @@ body.meet-focus .mt-name { font-size: 19px; }
 }
 
 /* Lista do projeto: colunas mais justas para caber o cotador e as ações */
-#pj-list .req-cell { min-width: 200px; }
+#pj-list .req-cell { min-width: 170px; }
 #pj-list th { white-space: normal; }
 #pj-list th, #pj-list td { padding-left: 12px; padding-right: 12px; }
-#pj-list .sec-cell { min-width: 205px; }
+#pj-list .sec-cell { min-width: 190px; }
+/* "A desenvolver (cotador)": duas linhas para a tabela caber */
+.dev-badge.cot-no:has(.cot-lbl) { height: auto; min-height: 24px; padding: 3px 10px; border-radius: 12px; }
+.cot-lbl { display: inline-flex; flex-direction: column; line-height: 1.15; text-align: left; }
+.cot-lbl small { font-size: 10.5px; font-weight: 600; opacity: .8; }
