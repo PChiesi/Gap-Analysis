@@ -1335,8 +1335,8 @@ body.meet-focus .mt-name { font-size: 19px; }
 #pj-list .req-cell { min-width: 170px; }
 #pj-list th { white-space: normal; }
 #pj-list th, #pj-list td { padding-left: 12px; padding-right: 12px; }
-#pj-list .sec-cell { min-width: 190px; }
-/* "A desenvolver (cotador)": duas linhas para a tabela caber */
-.dev-badge.cot-no:has(.cot-lbl) { height: auto; min-height: 24px; padding: 3px 10px; border-radius: 12px; }
+#pj-list .sec-cell { min-width: 180px; }
+/* "A desenvolver (core/cotador)": duas linhas para a tabela caber */
+.dev-badge:has(.cot-lbl) { height: auto; min-height: 24px; padding: 3px 10px; border-radius: 12px; }
 .cot-lbl { display: inline-flex; flex-direction: column; line-height: 1.15; text-align: left; }
 .cot-lbl small { font-size: 10.5px; font-weight: 600; opacity: .8; }

@@ -299,12 +299,12 @@
   /** No projeto, a marcação vira “o que é preciso fazer”: já existe no core / a desenvolver / não avaliado. */
   const DEV = {
     sim: { label: 'Existe no core', short: 'No core', icon: 'database', cls: 'dev-core', tip: 'Já existe no sistema core: não precisa ser desenvolvido' },
-    nao: { label: 'A desenvolver', short: 'Desenvolver', icon: 'code', cls: 'dev-dev', tip: 'Não existe no sistema core: precisa ser desenvolvido' },
+    nao: { label: 'A desenvolver (core)', short: 'Desenvolver', html: '<span class="cot-lbl">A desenvolver<small>(core)</small></span>', icon: 'code', cls: 'dev-dev', tip: 'Não existe no sistema core: precisa ser desenvolvido' },
     ni: { label: 'Não avaliado', short: 'Avaliar', icon: 'help', cls: 'dev-ni', tip: 'Ainda não foi informado se existe no sistema core' },
   };
   const devKey = v => v === true ? 'sim' : v === false ? 'nao' : 'ni';
   const devBadge = (v, { button = false, id = '', short = false } = {}) => { const d = DEV[devKey(v)];
-    return button ? `<button type="button" class="dev-badge ${d.cls}" data-core-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.label}. Alterar">${icon(d.icon)}${short ? d.short : d.label}${icon('chevronDown', 'dev-caret')}</button>`
+    return button ? `<button type="button" class="dev-badge ${d.cls}" data-core-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.label}. Alterar">${icon(d.icon)}${short ? (d.html || d.short) : d.label}${icon('chevronDown', 'dev-caret')}</button>`
       : `<span class="dev-badge ${d.cls}" data-tip="${d.tip}">${icon(d.icon)}${d.label}</span>`; };
   /** Menu para mudar a marcação no próprio projeto. */
   function coreMenu(anchor, rid, after) {
@@ -312,8 +312,8 @@
     const set = v => { const prev = r.core; Store.setCore(rid, v); after();
       UI.toast(`${r.code}: ${DEV[devKey(v)].label.toLowerCase()}`, 'success', { action: 'Desfazer', onAction: () => { Store.setCore(rid, prev); after(); } }); };
     UI.openMenu(anchor, [
-      { icon: 'code', label: 'A desenvolver (não existe no core)', onClick: () => set(false) },
-      { icon: 'database', label: 'Existe no sistema core', onClick: () => set(true) },
+      { icon: 'code', label: 'A desenvolver (core)', onClick: () => set(false) },
+      { icon: 'database', label: 'No core (já existe)', onClick: () => set(true) },
       { icon: 'help', label: 'Não avaliado', onClick: () => set(null) },
     ]);
   }
@@ -390,8 +390,8 @@
     const set = v => { const prev = Store.coreValue(r.cotador); Store.setCotador(rid, v); after();
       UI.toast(`${r.code}: ${v === true ? 'no cotador' : v === false ? 'a desenvolver no cotador' : 'cotador não avaliado'}`, 'success', { action: 'Desfazer', onAction: () => { Store.setCotador(rid, prev); after(); } }); };
     UI.openMenu(anchor, [
-      { icon: 'grid', label: 'No cotador (já existe)', onClick: () => set(true) },
       { icon: 'code', label: 'A desenvolver (cotador)', onClick: () => set(false) },
+      { icon: 'grid', label: 'No cotador (já existe)', onClick: () => set(true) },
       { icon: 'help', label: 'Não avaliado', onClick: () => set(null) },
     ]);
   }
