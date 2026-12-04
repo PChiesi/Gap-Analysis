@@ -22,7 +22,7 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 
 - **No projeto**, botão *Excel* (ou menu ⋯ › *Exportar para Excel*). A planilha tem 8 abas:
   **Resumo** (dados do projeto, indicadores, status dos requisitos, backlog, cobertura por jornada, legenda),
-  **Requisitos** (um por linha, com existe no core/cotador, status do requisito, alocação e colunas
+  **Requisitos** (um por linha, com existe no core/cotador, status no projeto, alocação e colunas
   Alocado/Gap/Backlog por jornada), **Alocação por jornada** (formato longo, bom para tabela dinâmica),
   **Mapa de blocos** (bloco × jornada, feito/total colorido), **Pendências**, **Backlog** (o que fica para um
   segundo momento), **Produtos** (produto × bloco) e **Descrições** (texto completo, agrupado por bloco).
@@ -36,14 +36,17 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 - **Jornada** (antes "tipo do requisito"): a lista é configurável em Configurações, como blocos e ramos.
 - **Existe no cotador**: Sim / Não / não informado, igual ao *Existe no sistema core* — no cadastro, na
   biblioteca (coluna e filtro), no Excel, no CSV e na especificação.
-- **Status do requisito**: *Em definição → Em aprovação → Revisão apontada por TI → Completo*. Diz se o
-  requisito da biblioteca está pronto para uso ou ainda tem pendência. Muda no cadastro ou direto nas listas
-  (clique na etiqueta). Fica no histórico.
+- **Status do requisito — por projeto**: *Em definição → Em aprovação → Revisão apontada por TI → Completo*.
+  O status fica na **alocação**, não na biblioteca: cada projeto valida o requisito de novo. Um requisito pode
+  estar *Completo* num projeto e *Em definição* em outro. Todo requisito alocado começa *Em definição* (também na
+  cópia de um projeto). Muda direto nas listas do projeto e no modo reunião (clique na etiqueta). No requisito, o
+  card **Projetos e status** mostra (e muda) o status em cada projeto. Fica no histórico, com o nome do projeto.
+  Dados antigos (status no requisito) são migrados: cada alocação herda o status que o requisito tinha.
 - **Na lista do projeto** há a coluna **Cotador** (clique na etiqueta para mudar, como no *Sistema core*) e o
   filtro *Cotador*. O botão **Novo requisito** cadastra o requisito na biblioteca e já o aloca no projeto, nas
   jornadas marcadas.
 - **No projeto**, o painel **Requisitos por status** mostra, dos alocados, quantos há em cada status (clique
-  para filtrar a lista) — é onde focar a escrita. A lista tem a coluna e o filtro *Status*.
+  para filtrar a lista) — é onde focar a escrita. A lista tem a coluna e o filtro *Status* (deste projeto).
 - **Comentários**: cada requisito tem uma seção de comentários (só texto), com autor, **data e hora
   automáticas** e, quando feitos no modo reunião, a marca *Reunião · projeto*.
 - **Backlog**: *Backlog* na linha do requisito alocado (ou em lote) — ele **continua no projeto e não vira

@@ -758,25 +758,29 @@
         if (Store.coreValue(c.req.core) === null && coreOf(k) !== null) Store.setCore(c.req.id, coreOf(k));
         if (Store.coreValue(c.req.cotador) === null && cotOf(k) !== null) Store.setCotador(c.req.id, cotOf(k));
         return; }
-      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco, core: coreOf(k), cotador: cotOf(k), status: statusOf(k, i) });
+      REQ[k] = Store.createRequirement({ name, sections, description: desc, ramos: [...ramos].map(c2 => R[c2]), bloco, core: coreOf(k), cotador: cotOf(k) });
       newReqs++;
     });
     const created = [], existing = [];
-    PROJETOS.forEach(def => {
+    PROJETOS.forEach((def, pi) => {
       if (st.projects.some(p => key(p.name) === key(def.name))) { existing.push(def.name); return; }
       const p = Store.createProject({ name: def.name, description: def.description, ramos: def.ramos.map(c => R[c]) });
       const ramoIds = def.ramos.map(c => R[c]);
-      REQS.forEach(([k]) => {
+      REQS.forEach(([k], i) => {
         const r = REQ[k];
         if (!r || (def.skip || []).includes(k)) return;
         if (r.ramos.length && !r.ramos.some(id => ramoIds.includes(id))) return; // fora do escopo do projeto
         let secs = def.partial && def.partial[k] ? def.partial[k] : r.sections;
         secs = secs.filter(s => r.sections.includes(s) && !(def.drop || []).includes(s));
-        if (secs.length) Store.setAllocation(p.id, r.id, secs, { silent: true });
+        if (secs.length) {
+          Store.setAllocation(p.id, r.id, secs, { silent: true });
+          // status é por projeto: cada projeto está num ponto diferente da validação
+          const a = Store.allocOf(p, r.id); if (a) a.status = statusOf(k, i + pi * 2);
+        }
       });
       // Backlog (fica para uma segunda fase) e pauta da próxima reunião: os primeiros pendentes fora do core
       (def.backlog || []).forEach(k => REQ[k] && Store.setBacklog(p.id, REQ[k].id, true));
-      p.allocations.filter(a => !a.backlog).map(a => Store.getReq(a.reqId)).filter(r => r && r.status !== 'completo' && r.core !== true)
+      p.allocations.filter(a => !a.backlog).map(a => Store.getReq(a.reqId)).filter(r => r && Store.statusOf(p, r.id) !== 'completo' && r.core !== true)
         .slice(0, 4).forEach(r => Store.togglePauta(p.id, r.id, true));
       // Produtos afetados por bloco (só nos blocos que o projeto usa)
       const used = new Set(p.allocations.map(a => Store.getReq(a.reqId)?.bloco).filter(Boolean));

@@ -100,7 +100,7 @@
       summary: 'Ver onde focar a escrita, mover para o backlog e usar o modo reunião com negócio e TI — pauta, status e comentários.',
       steps: [
         { t: 0, title: 'Requisitos por status', text: 'No projeto, o painel <b>Requisitos por status</b> mostra, dos alocados, quantos estão <i>Em definição</i>, <i>Em aprovação</i>, com <i>Revisão apontada por TI</i> e <i>Completos</i>.' },
-        { t: 3.5, title: 'Filtre por status', text: 'Clique num status para ver só esses requisitos na lista — é onde focar a escrita. Na coluna <b>Status</b>, clique na etiqueta para mudar.' },
+        { t: 3.5, title: 'Filtre por status', text: 'Clique num status para ver só esses requisitos na lista — é onde focar a escrita. Na coluna <b>Status</b>, clique na etiqueta para mudar. O status é <b>deste projeto</b>: cada projeto valida o requisito de novo.' },
         { t: 8.5, title: 'Mover para o backlog', text: '<b>Backlog</b> tira o requisito da entrega atual sem virar gap: ele continua no projeto, na aba <b>Backlog</b>, e aparece marcado como backlog no Excel, na especificação e no status executivo.' },
         { t: 17.2, title: 'Abra o modo reunião', text: 'O botão <b>Reunião</b> fica no topo do projeto. Feito para compartilhar a tela no Teams.' },
         { t: 23, title: 'Monte a pauta', text: 'Em <b>Todos pendentes</b> estão os requisitos que não estão completos. A <b>estrela</b> põe o requisito na pauta de hoje.' },

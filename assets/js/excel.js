@@ -61,8 +61,8 @@
   const c = (v, s) => ({ v, s });
   const core = r => c(Store.coreLabel(Store.coreValue(r.core)), r.core === true || r.core === false ? 'cell' : 'na');
   const cot = r => c(Store.coreLabel(Store.coreValue(r.cotador)), r.cotador === true || r.cotador === false ? 'cell' : 'na');
-  // Status do requisito na biblioteca (Em definição → Completo)
-  const rstat = r => c((Store.STATUS_MAP[r.status] || Store.STATUS_MAP.definicao).name, { definicao: 'rsDef', aprovacao: 'rsApr', revisao: 'rsRev', completo: 'rsOk' }[r.status] || 'rsDef');
+  // Status do requisito NO PROJETO (Em definição → Completo); fora do projeto = —
+  const rstat = (p, r) => { const v = Store.statusOf(p, r.id); return v ? c(Store.STATUS_MAP[v].name, { definicao: 'rsDef', aprovacao: 'rsApr', revisao: 'rsRev', completo: 'rsOk' }[v]) : c('—', 'na'); };
 
   /** Situação do requisito no projeto (mesma regra da tela). */
   function reqStatus(p, r, inScope) {
@@ -152,12 +152,12 @@
     sheets.push({ name: 'Resumo', tab: GRAPH, active: true, grid: false, cols: [26, 18, 18, 18, 18, 22], rows: R, merges, heights: Object.assign(tall, { 0: 28, [kpiRow]: 30, [kpiRow + 1]: 30, [secHead]: 20, [R.length - 1]: 30 }) });
 
     /* --- Requisitos --- */
-    const head = ['Código', 'Requisito', 'Bloco', 'Produtos (bloco)', 'Ramo', 'Existe no core', 'Existe no cotador', 'Status do requisito', 'Alocação', ...S.map(s => s.name), 'Jornadas alocadas', 'Jornadas em gap', 'Nº de jornadas em gap', 'Descrição (resumo)', 'Última alteração'];
+    const head = ['Código', 'Requisito', 'Bloco', 'Produtos (bloco)', 'Ramo', 'Existe no core', 'Existe no cotador', 'Status no projeto', 'Alocação', ...S.map(s => s.name), 'Jornadas alocadas', 'Jornadas em gap', 'Nº de jornadas em gap', 'Descrição (resumo)', 'Última alteração'];
     const rows = reqs.map(r => {
       const i = info.get(r.id);
       const desc = plain(r.description).replace(/\s+/g, ' ');
       return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'),
-        c(Store.produtosOf(p, r.bloco || '__sem').map(x => x.code || x.name).join(', '), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), rstat(r), c(i.status, statusStyle(i.status)),
+        c(Store.produtosOf(p, r.bloco || '__sem').map(x => x.code || x.name).join(', '), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), rstat(p, r), c(i.status, statusStyle(i.status)),
         ...S.map(s => !r.sections.includes(s.id) ? c('—', 'na') : i.al.includes(s.id) ? c(i.a.backlog ? 'Backlog' : 'Alocado', i.a.backlog ? 'stBl' : 'ok') : c('Gap', 'gap')),
         c(secNames(i.al), 'cell'), c(secNames(i.gap), i.gap.length ? 'cell' : 'cell'), c(i.gap.length, i.gap.length ? 'gap' : 'num'),
         c(desc.length > 300 ? desc.slice(0, 297) + '…' : desc, 'cell'), c(fmtDate(r.updatedAt), 'cell')];
@@ -166,7 +166,7 @@
       name: 'Requisitos', tab: '#747883', head, rows, freezeCol: 2,
       widths: [11, 44, 24, 18, 26, 13, 13, 18, 14, ...S.map(() => 12), 32, 28, 11, 60, 16],
       headStyles: Object.fromEntries(S.map((s, k) => [9 + k, 'headC']).concat([[S.length + 11, 'headC'], [5, 'headC'], [6, 'headC']])),
-      pre: intro('Requisitos do projeto', `${p.name} · ${reqs.length} requisitos · filtre pelo cabeçalho (ex.: Alocação = Parcial ou Backlog, Status do requisito = Em definição, ou uma jornada = Gap)`),
+      pre: intro('Requisitos do projeto', `${p.name} · ${reqs.length} requisitos · filtre pelo cabeçalho (ex.: Alocação = Parcial ou Backlog, Status no projeto = Em definição, ou uma jornada = Gap)`),
     }));
 
     /* --- Alocação por jornada (formato longo) --- */
@@ -215,8 +215,8 @@
     /* --- Backlog --- */
     const bl = reqs.filter(r => info.get(r.id).status === 'Backlog');
     sheets.push(listSheet({
-      name: 'Backlog', tab: '#6B5CA5', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Existe no core', 'Existe no cotador', 'Status do requisito', 'Jornadas', 'Fase'],
-      rows: bl.map(r => [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), rstat(r),
+      name: 'Backlog', tab: '#6B5CA5', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Existe no core', 'Existe no cotador', 'Status no projeto', 'Jornadas', 'Fase'],
+      rows: bl.map(r => [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), rstat(p, r),
         c(secNames(info.get(r.id).al), 'cellW'), c('BACKLOG — segundo momento', 'stBl')]),
       widths: [11, 44, 24, 26, 13, 13, 18, 36, 26], freezeCol: 2, headStyles: { 4: 'headC', 5: 'headC' },
       pre: intro('Backlog do projeto', bl.length ? `${bl.length} requisitos no backlog: continuam no projeto (não são gap), mas NÃO serão feitos agora — ficam para um segundo momento.` : 'Nenhum requisito no backlog deste projeto.'),
@@ -296,14 +296,14 @@
     // Biblioteca
     const B = st.requirements.slice().sort(Store.byBloco).map(r => {
       const used = st.projects.filter(p => Store.allocOf(p, r.id));
-      return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), rstat(r),
+      return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), c(used.map(p => `${p.name}: ${Store.STATUS_MAP[Store.statusOf(p, r.id)].name}`).join('; ') || '—', used.length ? 'cell' : 'na'),
         ...S.map(s => r.sections.includes(s.id) ? c('Sim', 'ok') : c('—', 'na')),
         c(used.length, used.length ? 'num' : 'gap'), c(used.map(p => p.name).join('; '), 'cell'),
         c(plain(r.description).replace(/\s+/g, ' ').slice(0, 300), 'cell'), c(fmtDate(r.createdAt), 'cell'), c(fmtDate(r.updatedAt), 'cell')];
     });
     sheets.push(listSheet({
-      name: 'Biblioteca', tab: '#747883', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Existe no core', 'Existe no cotador', 'Status do requisito', ...S.map(s => s.name), 'Nº de projetos', 'Projetos', 'Descrição (resumo)', 'Criado em', 'Última alteração'],
-      rows: B, widths: [11, 44, 24, 26, 13, 13, 18, ...S.map(() => 11), 11, 40, 60, 16, 16], freezeCol: 2,
+      name: 'Biblioteca', tab: '#747883', head: ['Código', 'Requisito', 'Bloco', 'Ramo', 'Existe no core', 'Existe no cotador', 'Status por projeto', ...S.map(s => s.name), 'Nº de projetos', 'Projetos', 'Descrição (resumo)', 'Criado em', 'Última alteração'],
+      rows: B, widths: [11, 44, 24, 26, 13, 13, 40, ...S.map(() => 11), 11, 40, 60, 16, 16], freezeCol: 2,
       headStyles: Object.fromEntries(S.map((s, k) => [7 + k, 'headC']).concat([[7 + S.length, 'headC'], [4, 'headC'], [5, 'headC']])),
       pre: intro('Biblioteca de requisitos', `${st.requirements.length} requisitos · colunas de jornada: Sim = o requisito existe naquela jornada.`),
     }));

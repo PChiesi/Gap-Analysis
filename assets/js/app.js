@@ -322,18 +322,19 @@
     : '<span class="subtle xs" data-tip="Não informado se existe no sistema core">—</span>';
   const ynPicker = (id, attr, v, label) => `<div class="segmented" id="${id}" role="radiogroup" aria-label="${label}">
       ${[['sim', 'Sim', true], ['nao', 'Não', false]].map(([k, l, val]) => `<button type="button" data-${attr}="${k}" role="radio" aria-checked="${v === val}" class="${v === val ? 'active' : ''}">${l}</button>`).join('')}</div>`;
-  /* Status do requisito (biblioteca): Em definição → Em aprovação → Revisão apontada por TI → Completo */
+  /* Status do requisito NO PROJETO (cada projeto valida de novo): Em definição → Em aprovação → Revisão apontada por TI → Completo */
   const STATUS_IC = { definicao: 'edit', aprovacao: 'clock', revisao: 'alert', completo: 'check' };
   const STATUS_SHORT = { revisao: 'Revisão TI' };
-  const statusBadge = (v, { button, id, short } = {}) => { const x = Store.STATUS_MAP[v] || Store.STATUS_MAP.definicao;
-    return `<${button ? `button type="button" data-status-set="${id}" title="${esc(x.name)} — clique para mudar o status"` : 'span'} class="st-badge st-${x.id}" style="--c:${x.color}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(short && STATUS_SHORT[x.id] || x.name)}${button ? icon('chevronDown', 'st-chev') : ''}</${button ? 'button' : 'span'}>`; };
-  const statusPicker = v => `<div class="st-pick" id="rq-status" role="radiogroup" aria-label="Status do requisito">
+  const statusBadge = (v, { button, id, pid, short } = {}) => { const x = Store.STATUS_MAP[v] || Store.STATUS_MAP.definicao;
+    return `<${button ? `button type="button" data-status-set="${id}" data-pid="${pid || ''}" title="${esc(x.name)} — clique para mudar o status"` : 'span'} class="st-badge st-${x.id}" style="--c:${x.color}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(short && STATUS_SHORT[x.id] || x.name)}${button ? icon('chevronDown', 'st-chev') : ''}</${button ? 'button' : 'span'}>`; };
+  const statusPicker = v => `<div class="st-pick" id="rq-status" role="radiogroup" aria-label="Status do requisito no projeto">
       ${Store.REQ_STATUS.map(x => `<button type="button" class="st-opt st-${x.id} ${v === x.id ? 'active' : ''}" style="--c:${x.color}" data-status="${x.id}" role="radio" aria-checked="${v === x.id}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(x.name)}</button>`).join('')}</div>`;
-  function statusMenu(anchor, rid, after) {
-    const r = Store.getReq(rid); if (!r) return;
-    UI.openMenu(anchor, Store.REQ_STATUS.map(x => ({ icon: STATUS_IC[x.id], label: (r.status === x.id ? '✓ ' : '') + x.name, onClick: () => {
-      const prev = r.status; if (prev === x.id) return; Store.setStatus(rid, x.id); after();
-      UI.toast(`${r.code}: ${x.name}`, 'success', { action: 'Desfazer', onAction: () => { Store.setStatus(rid, prev); after(); } }); } })));
+  function statusMenu(anchor, pid, rid, after) {
+    const r = Store.getReq(rid), p = Store.getProject(pid); if (!r || !p) return;
+    const cur = Store.statusOf(p, rid); if (!cur) return;
+    UI.openMenu(anchor, Store.REQ_STATUS.map(x => ({ icon: STATUS_IC[x.id], label: (cur === x.id ? '✓ ' : '') + x.name, onClick: () => {
+      if (cur === x.id) return; Store.setStatus(pid, rid, x.id); after();
+      UI.toast(`${r.code} em ${p.name}: ${x.name}`, 'success', { action: 'Desfazer', onAction: () => { Store.setStatus(pid, rid, cur); after(); } }); } })));
   }
   /* ----- Comentários do requisito (ex.: anotações das reuniões) ----- */
   function commentsCard(r, { title = 'Comentários', hint = '' } = {}) {
@@ -634,14 +635,14 @@
   }
 
   function exportProjectCsv(p) {
-    const rows = [['Código', 'Requisito', 'Bloco', 'Produtos afetados (bloco)', 'Ramo', 'Existe no sistema core', 'Existe no cotador', 'Status do requisito', 'Jornadas do requisito', 'Jornadas alocadas', 'Jornadas em gap', 'Alocação', 'Última alteração']];
+    const rows = [['Código', 'Requisito', 'Bloco', 'Produtos afetados (bloco)', 'Ramo', 'Existe no sistema core', 'Existe no cotador', 'Status no projeto', 'Jornadas do requisito', 'Jornadas alocadas', 'Jornadas em gap', 'Alocação', 'Última alteração']];
     const inScope = new Set(Store.scopeOf(p).map(r => r.id));
     Store.state.requirements.slice().sort(Store.byBloco).forEach(r => {
       const a = Store.allocOf(p, r.id);
       if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), Store.coreLabel(Store.coreValue(r.cotador)), (Store.STATUS_MAP[r.status] || Store.STATUS_MAP.definicao).name, secNames(r.sections), secNames(al), secNames(gap), a && a.backlog ? 'BACKLOG (segundo momento)' : !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOf(p, r.bloco || '__sem').map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), Store.coreLabel(Store.coreValue(r.cotador)), (Store.STATUS_MAP[Store.statusOf(p, r.id)] || { name: '—' }).name, secNames(r.sections), secNames(al), secNames(gap), a && a.backlog ? 'BACKLOG (segundo momento)' : !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -1052,7 +1053,7 @@
 
     function rowsFor(tab) {
       const sc = scopeIds();
-      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && (!st.rstatus || r.status === st.rstatus) && cotFilterOk(r, st.cot) && matches(r, st.q));
+      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && (!st.rstatus || Store.statusOf(p, r.id) === st.rstatus) && cotFilterOk(r, st.cot) && matches(r, st.q));
       const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
       // Backlog: continua alocado (não é gap), mas sai da lista de alocados — fica para uma segunda fase
       if (tab === 'alloc') return reqs.filter(r => isIn(r) && !Store.isBacklog(p, r.id));
@@ -1206,7 +1207,7 @@
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
         <thead><tr>
           <th class="w-check"><input type="checkbox" class="cb" data-all ${allSel ? 'checked' : ''} aria-label="Selecionar todos"></th>
-          <th>Código</th><th>Requisito</th><th>Jornadas neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a jornada">${icon('info')}</span></th><th>Alocação</th><th>Status <span class="th-hint" data-tip="Status do requisito na biblioteca. Clique para alterar">${icon('info')}</span></th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th>Cotador <span class="th-hint" data-tip="Existe no cotador? Clique para alterar">${icon('info')}</span></th><th></th>
+          <th>Código</th><th>Requisito</th><th>Jornadas neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a jornada">${icon('info')}</span></th><th>Alocação</th><th>Status <span class="th-hint" data-tip="Status do requisito neste projeto (cada projeto valida o requisito). Clique para alterar">${icon('info')}</span></th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th>Cotador <span class="th-hint" data-tip="Existe no cotador? Clique para alterar">${icon('info')}</span></th><th></th>
         </tr></thead>
         <tbody>${rows.map((r, ri) => {
           const a = Store.allocOf(p, r.id);
@@ -1221,7 +1222,7 @@
             <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
-            <td class="nowrap">${statusBadge(r.status, { button: true, id: r.id, short: true })}</td>
+            <td class="nowrap">${a ? statusBadge(Store.statusOf(p, r.id), { button: true, id: r.id, pid: p.id, short: true }) : '<span class="subtle xs" data-tip="O status é dado quando o requisito é alocado no projeto">—</span>'}</td>
             <td class="nowrap">${devBadge(r.core, { button: true, id: r.id, short: true })}</td>
             <td class="nowrap">${cotButton(r.cotador, r.id)}</td>
             <td class="nowrap" style="text-align:right">${a
@@ -1547,7 +1548,7 @@
             if (st.bloco && st.bloco !== '__sem') qs.set('bloco', st.bloco);
             go('#/requisito/novo?' + qs.toString()); return;
           }
-          if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, t.dataset.statusSet, () => refresh(root)); return; }
+          if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, p.id, t.dataset.statusSet, () => refresh(root)); return; }
           if (t.dataset.pstatus) {
             st.rstatus = st.rstatus === t.dataset.pstatus ? '' : t.dataset.pstatus;
             if (st.rstatus) { st.tab = 'alloc'; st.view = 'list'; }
@@ -1634,7 +1635,6 @@
     if (query.has('uso')) st.usage = query.get('uso');
     if (query.has('ramo')) st.ramo = query.get('ramo');
     if (query.has('bloco')) st.bloco = query.get('bloco');
-    if (query.has('status')) st.status = Store.STATUS_MAP[query.get('status')] ? query.get('status') : '';
     if (st.section && !Store.SECTION_MAP[st.section]) st.section = '';
     if (st.bloco && st.bloco !== '__sem' && !Store.getBloco(st.bloco)) st.bloco = '';
     if (st.ramo && st.ramo !== '__geral' && !Store.getRamo(st.ramo)) st.ramo = '';
@@ -1651,7 +1651,7 @@
             ${searchBox('l-q', st.q, 'Buscar por código, nome ou descrição…')}
             ${Store.state.blocos.length ? `<label class="toggle"><input type="checkbox" data-lgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Agrupar por bloco</label>` : ''}
           </div>
-          ${fpanel('lib', `<div id="l-fstatus"></div><div id="l-fsec"></div><div id="l-fbloco"></div><div id="l-framo"></div>
+          ${fpanel('lib', `<div id="l-fsec"></div><div id="l-fbloco"></div><div id="l-framo"></div>
             <div class="fbar fbar-seg"><span class="fbar-label">${icon('folder')}Uso</span>
               <div class="segmented" data-fp-seg="Uso" aria-label="Filtrar por uso">
                 ${[['all', 'Todos'], ['used', 'Em projetos'], ['sem', 'Sem projeto']].map(([k, l]) => `<button data-usage="${k}" ${k === 'all' ? 'data-fdef' : ''} class="${st.usage === k ? 'active' : ''}">${l}</button>`).join('')}
@@ -1687,11 +1687,7 @@
         && (st.usage === 'all' || (st.usage === 'used' ? used.has(r.id) : !used.has(r.id)))
         && coreFilterOk(r, st.core)
         && cotFilterOk(r, st.cot)
-        && (skip === 'status' || !st.status || r.status === st.status)
         && matches(r, st.q);
-      const baseS = reqs.filter(r => pass(r, 'status'));
-      $('#l-fstatus', root).innerHTML = filterBar({ key: 'lstatus', label: 'Status', iconName: 'check', all: 'Todos', total: baseS.length, value: st.status,
-        options: Store.REQ_STATUS.map(x => ({ id: x.id, name: x.name, color: x.color, count: baseS.filter(r => r.status === x.id).length })) });
       const base = reqs.filter(r => pass(r, 'sec'));
       $('#l-fsec', root).innerHTML = filterBar({ key: 'sec', label: 'Jornada', total: base.length, options: sectionOptions(id => base.filter(r => r.sections.includes(id)).length), value: st.section });
       const baseR = reqs.filter(r => pass(r, 'ramo'));
@@ -1699,11 +1695,11 @@
       const baseB = reqs.filter(r => pass(r, 'bloco'));
       $('#l-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'bloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: baseB.length, options: blocoOptions(id => baseB.filter(r => blocoFilterOk(r, id)).length), value: st.bloco }) : '';
       let rows = reqs.filter(r => pass(r)).map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
-      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.bloco && (st.bloco === '__sem' ? 'Sem bloco' : Store.getBloco(st.bloco)?.name), st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.core && ({ sim: 'Existe no core', nao: 'Não existe no core', ni: 'Core não informado' })[st.core], st.cot && ({ sim: 'Existe no cotador', nao: 'Não existe no cotador', ni: 'Cotador não informado' })[st.cot], st.status && Store.STATUS_MAP[st.status].name, st.q && `“${st.q}”`].filter(Boolean);
+      const active = [st.section && Store.SECTION_MAP[st.section]?.name, st.bloco && (st.bloco === '__sem' ? 'Sem bloco' : Store.getBloco(st.bloco)?.name), st.ramo && (st.ramo === '__geral' ? 'Só gerais' : Store.getRamo(st.ramo)?.name), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.core && ({ sim: 'Existe no core', nao: 'Não existe no core', ni: 'Core não informado' })[st.core], st.cot && ({ sim: 'Existe no cotador', nao: 'Não existe no cotador', ni: 'Cotador não informado' })[st.cot], st.q && `“${st.q}”`].filter(Boolean);
       $('#l-ffoot', root).innerHTML = `<span class="subtle small"><b>${UI.plural(rows.length, 'requisito', 'requisitos')}</b>${rows.length !== reqs.length ? ` de ${reqs.length}` : ''}${active.length ? ` · filtrando por ${active.map(esc).join(', ')}` : ''}</span>
         ${active.length ? `<button class="btn btn-sm btn-ghost" data-act="clear">${icon('x')}Limpar filtros</button>` : ''}`;
       const key = st.sortKey, dir = st.sortDir;
-      const val = x => key === 'name' ? x.r.name.toLowerCase() : key === 'status' ? Store.REQ_STATUS.findIndex(s => s.id === x.r.status) : key === 'projects' ? x.projs.length : key === 'updated' ? x.r.updatedAt : x.r.code;
+      const val = x => key === 'name' ? x.r.name.toLowerCase() : key === 'projects' ? x.projs.length : key === 'updated' ? x.r.updatedAt : x.r.code;
       const grouped = Store.state.blocos.length > 0 && st.group;
       rows.sort((a, b) => (grouped ? Store.blocoIndex(a.r.bloco) - Store.blocoIndex(b.r.bloco) : 0) || (() => { const va = val(a), vb = val(b); return (va < vb ? -1 : va > vb ? 1 : 0) * dir; })());
       if (!rows.length) {
@@ -1712,9 +1708,9 @@
       }
       const th = (k, l) => `<th class="sortable" data-sort="${k}" aria-sort="${key === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${l}${key === k ? `<span class="sort-ind">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`;
       box.innerHTML = `<div class="table-wrap"><table class="table">
-        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}${Store.state.blocos.length && !grouped ? '<th>Bloco</th>' : ''}<th>Jornadas</th>${Store.state.ramos.length ? '<th>Ramo</th>' : ''}${th('status', 'Status')}<th>Core</th><th>Cotador</th>${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
+        <thead><tr>${th('code', 'Código')}${th('name', 'Requisito')}${Store.state.blocos.length && !grouped ? '<th>Bloco</th>' : ''}<th>Jornadas</th>${Store.state.ramos.length ? '<th>Ramo</th>' : ''}<th>Core</th><th>Cotador</th>${th('projects', 'Projetos')}${th('updated', 'Última alteração')}<th></th></tr></thead>
         <tbody>${rows.map(({ r, projs }, i) => `${grouped && (i === 0 || (rows[i - 1].r.bloco || null) !== (r.bloco || null))
-          ? blocoHeaderRow(r.bloco, 9 + (Store.state.ramos.length ? 1 : 0), UI.plural(rows.filter(x => (x.r.bloco || null) === (r.bloco || null)).length, 'requisito', 'requisitos'),
+          ? blocoHeaderRow(r.bloco, 8 + (Store.state.ramos.length ? 1 : 0), UI.plural(rows.filter(x => (x.r.bloco || null) === (r.bloco || null)).length, 'requisito', 'requisitos'),
             `<a class="btn btn-ghost btn-sm" href="#/requisito/novo?bloco=${r.bloco || ''}" data-stop>${icon('plus')}Novo neste bloco</a>`) : ''}
           <tr class="clickable" data-id="${r.id}">
             <td class="mono subtle nowrap">${esc(r.code)}</td>
@@ -1722,10 +1718,9 @@
             ${Store.state.blocos.length && !grouped ? `<td>${UI.blocoBadge(r.bloco)}</td>` : ''}
             <td class="lib-secs">${UI.sectionBadges(r.sections)}</td>
             ${Store.state.ramos.length ? `<td>${UI.ramoBadges(r.ramos, 'Todos', { max: 2 })}</td>` : ''}
-            <td>${statusBadge(r.status, { button: true, id: r.id })}</td>
             <td>${coreBadge(r.core)}</td>
             <td>${cotBadge(r.cotador)}</td>
-            <td>${projs.length ? `<span class="badge badge-outline" data-tip="${esc(projs.map(x => x.project.name).join(' · '))}">${icon('folder')}${projs.length}</span>` : '<span class="badge badge-warning">Sem projeto</span>'}</td>
+            <td>${projs.length ? `<span class="badge badge-outline" data-tip="${esc(projs.map(x => x.project.name + ': ' + Store.STATUS_MAP[Store.statusOf(x.project, r.id)].name).join(' · '))}">${icon('folder')}${projs.length}</span>` : '<span class="badge badge-warning">Sem projeto</span>'}</td>
             <td class="nowrap"><span data-tip="${UI.fmtDateTime(r.updatedAt)}">${UI.relative(r.updatedAt)}</span></td>
             <td style="text-align:right"><button class="btn btn-ghost btn-icon btn-sm" data-menu="${r.id}" aria-label="Ações">${icon('more')}</button></td>
           </tr>`).join('')}</tbody></table></div>`;
@@ -1741,10 +1736,8 @@
         root.addEventListener('change', e => { if (e.target.matches('[data-lgroup]')) { st.group = e.target.checked; list(root); } });
         root.addEventListener('click', e => {
           if (e.target.closest('[data-stop]')) return; // link no cabeçalho do bloco
-          const t = e.target.closest('[data-f],[data-usage],[data-core-f],[data-cot-f],[data-status-set],[data-sort],[data-menu],[data-act],tr[data-id]');
+          const t = e.target.closest('[data-f],[data-usage],[data-core-f],[data-cot-f],[data-sort],[data-menu],[data-act],tr[data-id]');
           if (!t) return;
-          if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, t.dataset.statusSet, () => list(root)); return; }
-          if (t.dataset.f === 'lstatus') { st.status = fchipValue(t, st.status); list(root); return; }
           if (t.dataset.cotF !== undefined) { st.cot = t.dataset.cotF; $$('[data-cot-f]', root).forEach(b => b.classList.toggle('active', b === t)); list(root); return; }
           if (t.dataset.f === 'sec') {
             st.section = fchipValue(t, st.section); list(root);
@@ -1768,7 +1761,7 @@
           }
           else if (t.dataset.act === 'new') go('#/requisito/novo?' + [st.section && 'secao=' + st.section, st.bloco && st.bloco !== '__sem' && 'bloco=' + st.bloco].filter(Boolean).join('&'));
           else if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
-          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.core = ''; st.cot = ''; st.status = ''; st.section = ''; st.ramo = ''; st.bloco = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
+          else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.core = ''; st.cot = ''; st.section = ''; st.ramo = ''; st.bloco = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
           else if (t.dataset.id) go('#/requisito/' + t.dataset.id);
         });
       },
@@ -1804,8 +1797,8 @@
     const initRamos = r ? r.ramos : src ? src.ramos : (query.get('ramo') || '').split(',').filter(x => Store.getRamo(x));
     const initBloco = r ? r.bloco : src ? src.bloco : (Store.getBloco(query.get('bloco')) ? query.get('bloco') : null);
     const initial = { name: r?.name || '', sections: initSections.slice(), ramos: initRamos.slice(), bloco: initBloco || null, core: r ? Store.coreValue(r.core) : src ? Store.coreValue(src.core) : null,
-      cotador: r ? Store.coreValue(r.cotador) : src ? Store.coreValue(src.cotador) : null, status: r ? r.status : 'definicao', description: r?.description || '' };
-    let blocoSel = initial.bloco, coreSel = initial.core, cotSel = initial.cotador, statusSel = initial.status;
+      cotador: r ? Store.coreValue(r.cotador) : src ? Store.coreValue(src.cotador) : null, description: r?.description || '' };
+    let blocoSel = initial.bloco, coreSel = initial.core, cotSel = initial.cotador;
     const prefill = src ? { name: src.name, description: src.description } : initial;
     let dirty = !!src;
 
@@ -1852,10 +1845,6 @@
               <div class="row gap-2 row-wrap">${ynPicker('rq-cot', 'cot', initial.cotador, 'Existe no cotador')}<span class="subtle xs" id="rq-cot-hint">${initial.cotador === null ? 'Não informado' : 'Clique de novo na opção marcada para deixar sem informar'}</span></div>
             </div>
             <div class="field">
-              <label class="label">Status do requisito <span class="subtle xs" style="font-weight:500">— se ele já está pronto para uso ou ainda tem pendências</span></label>
-              ${statusPicker(initial.status)}
-            </div>
-            <div class="field">
               <div class="row" style="justify-content:space-between"><label class="label" id="rq-desc-label">Descrição do requisito</label><span class="subtle xs" id="rq-count"></span></div>
               <div id="rq-desc" aria-labelledby="rq-desc-label"></div>
             </div>
@@ -1899,18 +1888,18 @@
             <dt>Ramo</dt><dd>${UI.ramoBadges(r.ramos, 'Todos os ramos')}</dd>
             <dt>Sistema core</dt><dd>${r.core === null || r.core === undefined ? '<span class="subtle">Não informado</span>' : coreBadge(r.core)}</dd>
             <dt>Cotador</dt><dd>${r.cotador === null || r.cotador === undefined ? '<span class="subtle">Não informado</span>' : cotBadge(r.cotador)}</dd>
-            <dt>Status</dt><dd>${statusBadge(r.status)}</dd>
           </dl>
         </div>
         ${commentsCard(r)}
         <div class="card">
-          <div class="card-head"><h3>Projetos com este requisito <span class="count-pill">${projs.length}</span></h3>
+          <div class="card-head"><h3>Projetos e status <span class="count-pill">${projs.length}</span></h3>
             <button class="btn btn-sm btn-ghost" data-act="alloc">${icon('plus')}Alocar</button></div>
           ${projs.length ? `<ul class="proj-list">${projs.map(({ project, alloc }) => `
             <li><div class="grow" style="min-width:0"><a class="strong ellipsis" href="#/projeto/${project.id}">${esc(project.name)}</a>
-              <div class="mt-2">${UI.sectionBadges(alloc.sections)}</div></div>
+              <div class="mt-2">${UI.sectionBadges(alloc.sections)}</div>
+              <div class="mt-2 row gap-2 row-wrap">${statusBadge(Store.statusOf(project, r.id), { button: true, id: r.id, pid: project.id })}${alloc.backlog ? `<span class="badge badge-backlog">${icon('archive')}Backlog</span>` : ''}</div></div>
               <button class="btn btn-ghost btn-icon btn-sm" data-edit-alloc="${project.id}" aria-label="Editar alocação" data-tip="Editar jornadas">${icon('edit')}</button></li>`).join('')}</ul>`
-            : `<div class="side-empty">Ainda não está em nenhum projeto.</div>`}
+            : `<div class="side-empty">Ainda não está em nenhum projeto. O status do requisito é dado em cada projeto em que ele for alocado.</div>`}
         </div>
         <div class="card">
           <div class="card-head"><h3>${icon('history')} Histórico</h3>
@@ -1980,10 +1969,10 @@
         function counter() { const t = editor.getText(); const words = t.trim() ? t.trim().split(/\s+/).length : 0; count.textContent = `${UI.plural(words, 'palavra', 'palavras')} · ${t.length} caracteres`; }
         // Se a descrição não mudou, mantém exatamente o que estava salvo (não converte texto antigo à toa)
         const descValue = () => { const h = desc.value; return h === initialDesc ? initial.description : h; };
-        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), ramos: Store.ramoOrder(readChips(root, 'rq-ramo')), bloco: blocoSel || null, core: coreSel, cotador: cotSel, status: statusSel, description: descValue() });
+        const values = () => ({ name: name.value, sections: Store.sectionOrder(readChips(root, 'rq')), ramos: Store.ramoOrder(readChips(root, 'rq-ramo')), bloco: blocoSel || null, core: coreSel, cotador: cotSel, description: descValue() });
         function check() {
           const v = values();
-          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.ramos.join() !== Store.ramoOrder(initial.ramos).join() || (v.bloco || null) !== (initial.bloco || null) || v.core !== initial.core || v.cotador !== initial.cotador || v.status !== initial.status || desc.value !== initialDesc;
+          dirty = !!src || v.name.trim() !== initial.name || v.sections.join() !== initial.sections.join() || v.ramos.join() !== Store.ramoOrder(initial.ramos).join() || (v.bloco || null) !== (initial.bloco || null) || v.core !== initial.core || v.cotador !== initial.cotador || desc.value !== initialDesc;
           flag.classList.toggle('hidden', !dirty);
         };
         // Mesmo nome + mesma jornada = bloqueado. Mesmo nome em outra jornada = só um aviso.
@@ -2019,12 +2008,6 @@
           cotSel = cotSel === val ? null : val;
           $$('[data-cot]', root).forEach(x => { const on = (x.dataset.cot === 'sim') === cotSel && cotSel !== null; x.classList.toggle('active', on); x.setAttribute('aria-checked', on); });
           $('#rq-cot-hint', root).textContent = cotSel === null ? 'Não informado' : 'Clique de novo na opção marcada para deixar sem informar';
-          check();
-        });
-        $('#rq-status', root).addEventListener('click', e => {
-          const b = e.target.closest('[data-status]'); if (!b) return;
-          statusSel = b.dataset.status;
-          $$('[data-status]', root).forEach(x => { const on = x.dataset.status === statusSel; x.classList.toggle('active', on); x.setAttribute('aria-checked', on); });
           check();
         });
         // Bloco: escolha única + criar um bloco novo sem sair do cadastro
@@ -2106,8 +2089,9 @@
         $('#rq-side', root).addEventListener('click', onCmt);
         $('#rq-side', root).addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('[data-cmt-text]')) { e.preventDefault(); onCmt(e); } });
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-hist],[data-edit-alloc]');
+          const t = e.target.closest('[data-act],[data-hist],[data-edit-alloc],[data-status-set]');
           if (!t) return;
+          if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, t.dataset.pid, t.dataset.statusSet, () => side(root)); return; }
           if (t.dataset.act === 'save-new') save(true);
           else if (t.dataset.act === 'duplicate') go('#/requisito/novo?copia=' + r.id);
           else if (t.dataset.act === 'alloc') { if (dirty) UI.toast('Salve as alterações do requisito antes de alocar', 'info'); else allocModal(r); }
@@ -2550,10 +2534,11 @@
     if (st.section && !Store.SECTION_MAP[st.section]) st.section = '';
     const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 
+    const S = r => Store.statusOf(p, r.id) || 'definicao'; // status NESTE projeto
     const active = () => p.allocations.filter(a => !a.backlog).map(a => Store.getReq(a.reqId)).filter(Boolean);
     const pautaIds = () => (p.pauta || []).filter(rid => { const a = Store.allocOf(p, rid); return a && !a.backlog; });
-    const pending = () => active().filter(r => r.status !== 'completo' || st.done.has(r.id));
-    const order = r => Store.REQ_STATUS.findIndex(x => x.id === r.status);
+    const pending = () => active().filter(r => S(r) !== 'completo' || st.done.has(r.id));
+    const order = r => Store.REQ_STATUS.findIndex(x => x.id === S(r));
     const byCode = (a, b) => a.code.localeCompare(b.code, 'pt-BR', { numeric: true });
     const secsOf = r => { const a = Store.allocOf(p, r.id); return a ? a.sections : r.sections; };
     /** Lista do modo atual (pauta, pendentes ou backlog), antes dos filtros. */
@@ -2563,7 +2548,7 @@
       return pending().sort((a, b) => order(a) - order(b) || byCode(a, b));
     }
     /** Filtros; `skip` deixa um deles de fora (para contar as opções daquele filtro). */
-    const pass = (r, skip) => (skip === 'status' || !st.status || r.status === st.status)
+    const pass = (r, skip) => (skip === 'status' || !st.status || S(r) === st.status)
       && (skip === 'bloco' || blocoFilterOk(r, st.bloco))
       && (skip === 'section' || !st.section || secsOf(r).includes(st.section))
       && (skip === 'core' || !st.core || devKey(r.core) === st.core)
@@ -2603,14 +2588,14 @@
 
     function paint(root) {
       const pa = pautaIds(), pe = pending(), bl = Store.backlogOf(p);
-      $('#mt-sub', root).innerHTML = `<b>${UI.plural(pe.filter(r => r.status !== 'completo').length, 'requisito com pendência', 'requisitos com pendência')}</b> · ${UI.plural(pa.length, 'na pauta de hoje', 'na pauta de hoje')}${bl.length ? ` · ${UI.plural(bl.length, 'no backlog', 'no backlog')}` : ''}`;
+      $('#mt-sub', root).innerHTML = `<b>${UI.plural(pe.filter(r => S(r) !== 'completo').length, 'requisito com pendência', 'requisitos com pendência')}</b> · ${UI.plural(pa.length, 'na pauta de hoje', 'na pauta de hoje')}${bl.length ? ` · ${UI.plural(bl.length, 'no backlog', 'no backlog')}` : ''}`;
       $('#mt-modes', root).innerHTML = [['pauta', 'Pauta da reunião', 'star', pa.length], ['todos', 'Todos pendentes', 'list', pe.length], ['backlog', 'Backlog', 'archive', bl.length]]
         .map(([k, l, ic, n]) => `<button data-mode="${k}" class="${st.mode === k ? 'active' : ''}" role="tab" aria-selected="${st.mode === k}">${icon(ic)}${l}<span class="mt-n">${n}</span></button>`).join('');
       const all = base();
       const cnt = (skip, fn) => all.filter(r => pass(r, skip) && fn(r)).length;
-      const opts = Store.REQ_STATUS.filter(x => st.mode !== 'todos' || x.id !== 'completo' || all.some(r => r.status === 'completo'));
+      const opts = Store.REQ_STATUS.filter(x => st.mode !== 'todos' || x.id !== 'completo' || all.some(r => S(r) === 'completo'));
       $('#mt-fstatus', root).innerHTML = filterBar({ key: 'mstatus', label: 'Status', iconName: 'check', all: 'Todos', total: cnt('status', () => true), value: st.status,
-        options: opts.map(x => ({ id: x.id, name: x.name, color: x.color, count: cnt('status', r => r.status === x.id) })) });
+        options: opts.map(x => ({ id: x.id, name: x.name, color: x.color, count: cnt('status', r => S(r) === x.id) })) });
       $('#mt-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'mbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: cnt('bloco', () => true), value: st.bloco,
         options: blocoOptions(b => cnt('bloco', r => blocoFilterOk(r, b))).filter(o => o.count || o.id === st.bloco) }) : '';
       $('#mt-fsec', root).innerHTML = filterBar({ key: 'msec', label: 'Jornada', total: cnt('section', () => true), value: st.section,
@@ -2643,14 +2628,14 @@
           <span class="grp-count">${UI.plural(inB.length, 'requisito', 'requisitos')}</span>
           ${nPauta ? `<span class="mt-grp-pauta">${icon('star')}${nPauta} na pauta</span>` : ''}
           <span class="grow"></span>
-          <span class="mt-grp-st">${Store.REQ_STATUS.map(x => { const n = inB.filter(y => y.status === x.id).length; return n ? `<span class="mt-grp-dot" style="--c:${x.color}" title="${esc(x.name)}"><i></i>${n}</span>` : ''; }).join('')}</span>
+          <span class="mt-grp-st">${Store.REQ_STATUS.map(x => { const n = inB.filter(y => S(y) === x.id).length; return n ? `<span class="mt-grp-dot" style="--c:${x.color}" title="${esc(x.name)}"><i></i>${n}</span>` : ''; }).join('')}</span>
         </button></li>`;
       };
       box.innerHTML = list.map((r, i) => {
         if (st.group && st.closed.has(r.bloco || '__sem')) return head(r, i);
         const a = Store.allocOf(p, r.id), on = pauta.has(r.id), last = (r.comments || [])[0];
-        const nC = (r.comments || []).length, doneNow = st.done.has(r.id) && r.status === 'completo';
-        return head(r, i) + `<li class="mt-row ${on && st.mode !== 'pauta' ? 'is-pauta' : ''} ${doneNow ? 'is-done' : ''} ${a && a.backlog ? 'is-backlog' : ''}" data-rid="${r.id}" tabindex="0" style="--c:${Store.STATUS_MAP[r.status].color}">
+        const nC = (r.comments || []).length, doneNow = st.done.has(r.id) && S(r) === 'completo';
+        return head(r, i) + `<li class="mt-row ${on && st.mode !== 'pauta' ? 'is-pauta' : ''} ${doneNow ? 'is-done' : ''} ${a && a.backlog ? 'is-backlog' : ''}" data-rid="${r.id}" tabindex="0" style="--c:${Store.STATUS_MAP[S(r)].color}">
           ${st.mode === 'backlog' ? `<span class="mt-num">${i + 1}</span>` : `<button class="mt-star ${on ? 'on' : ''}" data-star aria-pressed="${on}" title="${on ? 'Tirar da pauta' : 'Colocar na pauta da reunião'}">${icon('star')}</button>`}
           <div class="mt-main">
             <div class="mt-title"><span class="mono">${esc(r.code)}</span><span class="mt-name">${esc(r.name)}</span>${doneNow ? `<span class="mt-donetag">${icon('check')}concluído agora</span>` : ''}</div>
@@ -2659,7 +2644,7 @@
               ${nC ? `<span class="mt-cmt" title="${UI.plural(nC, 'comentário', 'comentários')}">${icon('chat')}${nC}</span>` : ''}</div>
             ${last ? `<div class="mt-last">${icon('chat')}<span><b>${esc(last.by || 'Sem nome')}</b> · ${UI.fmtDateTime(last.at)} — ${esc(snippet(last.text, 140))}</span></div>` : ''}
           </div>
-          <div class="mt-side">${statusBadge(r.status, { button: true, id: r.id })}${icon('chevronRight', 'mt-go')}</div>
+          <div class="mt-side">${statusBadge(S(r), { button: true, id: r.id })}${icon('chevronRight', 'mt-go')}</div>
         </li>`;
       }).join('');
     }
@@ -2688,10 +2673,10 @@
       UI.modal({
         title: `${r.code} · ${r.name}`, size: 'modal-lg mt-modal',
         subtitle: idx >= 0 ? `${idx + 1} de ${ids.length} · ${st.mode === 'pauta' ? 'pauta da reunião' : st.mode === 'backlog' ? 'backlog' : 'pendentes'}` : '',
-        iconHtml: `<span class="modal-ic" style="--c:${Store.STATUS_MAP[r.status].color}">${icon('users')}</span>`,
+        iconHtml: `<span class="modal-ic" style="--c:${Store.STATUS_MAP[S(r)].color}">${icon('users')}</span>`,
         body: `<div class="mt-mgrid">
             <div class="mt-mleft">
-              <div class="field"><label class="label">Status do requisito</label><div id="mt-st">${statusPicker(r.status)}</div></div>
+              <div class="field"><label class="label">Status neste projeto</label><div id="mt-st">${statusPicker(S(r))}</div></div>
               ${info()}
               <div class="field"><label class="label">Descrição</label><div class="mt-desc rte-body">${hasDesc ? descHtml : '<p class="subtle"><i>Sem descrição cadastrada.</i></p>'}</div></div>
             </div>
@@ -2707,8 +2692,8 @@
             if (e.target.closest('.cmt-card')) { onCmt(e); return; }
             const sb = e.target.closest('#mt-st [data-status]');
             if (sb) {
-              const prev = r.status, v = sb.dataset.status; if (prev === v) return;
-              Store.setStatus(rid, v); if (v === 'completo') st.done.add(rid);
+              const prev = S(r), v = sb.dataset.status; if (prev === v) return;
+              Store.setStatus(p.id, rid, v); if (v === 'completo') st.done.add(rid);
               $('#mt-st', el).innerHTML = statusPicker(v);
               $('.modal-ic', el).style.setProperty('--c', Store.STATUS_MAP[v].color);
               UI.toast(`${r.code}: ${Store.STATUS_MAP[v].name}`); paint(root); return;
@@ -2758,7 +2743,7 @@
             return;
           }
           const sb = e.target.closest('[data-status-set]');
-          if (sb) { e.stopPropagation(); statusMenu(sb, sb.dataset.statusSet, () => { const r = Store.getReq(sb.dataset.statusSet); if (r && r.status === 'completo') st.done.add(r.id); paint(root); }); return; }
+          if (sb) { e.stopPropagation(); statusMenu(sb, p.id, sb.dataset.statusSet, () => { const r = Store.getReq(sb.dataset.statusSet); if (r && S(r) === 'completo') st.done.add(r.id); paint(root); }); return; }
           const row = e.target.closest('.mt-row'); if (!row) return;
           if (e.target.closest('[data-star]')) { Store.togglePauta(p.id, row.dataset.rid); paint(root); return; }
           openReq(root, row.dataset.rid);

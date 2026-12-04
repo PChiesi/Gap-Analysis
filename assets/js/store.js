@@ -121,12 +121,13 @@
     s.blocos = uniq(arr(s.blocos).filter(okItem));
     s.blocos.forEach((x, i) => { if (!okColor(x.color)) x.color = BLOCO_COLORS[i % BLOCO_COLORS.length]; });
     const blocoIds = new Set(s.blocos.map(x => x.id));
+    const legacyStatus = new Map(); // versão anterior guardava o status no requisito
     s.requirements.forEach(r => {
       r.sections = sectionOrder(arr(r.sections)); r.ramos = orderBy(s.ramos, arr(r.ramos));
       r.bloco = blocoIds.has(r.bloco) ? r.bloco : null;
       r.core = coreValue(r.core);
       r.cotador = coreValue(r.cotador);
-      r.status = statusValue(r.status);
+      if (r.status !== undefined) { if (STATUS_MAP[r.status]) legacyStatus.set(r.id, r.status); delete r.status; }
       r.comments = arr(r.comments).filter(c => c && typeof c === 'object' && typeof c.text === 'string' && c.text.trim()).map(c => ({
         id: okId(c.id) ? c.id : uid(), at: okDate(c.at) || now(), by: typeof c.by === 'string' ? c.by.slice(0, 60) : '', text: c.text.slice(0, 4000),
         project: typeof c.project === 'string' ? c.project.slice(0, 200) : '', projectId: okId(c.projectId) ? c.projectId : '', meeting: !!c.meeting }));
@@ -140,7 +141,7 @@
     });
     const reqIds = new Set(s.requirements.map(r => r.id));
     s.projects.forEach(p => {
-      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)), backlog: a.backlog === true }));
+      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)), backlog: a.backlog === true, status: statusValue(a.status !== undefined ? a.status : legacyStatus.get(a.reqId)) }));
       { const alloc = new Set(p.allocations.map(a => a.reqId)); p.pauta = [...new Set(arr(p.pauta).filter(id => alloc.has(id)))]; }
       p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
       p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
@@ -259,7 +260,7 @@
   function statusSummary(project) {
     const ids = new Set(project.allocations.filter(a => !a.backlog).map(a => a.reqId));
     const reqs = state.requirements.filter(r => ids.has(r.id));
-    const by = Object.fromEntries(REQ_STATUS.map(x => [x.id, reqs.filter(r => r.status === x.id)]));
+    const by = Object.fromEntries(REQ_STATUS.map(x => [x.id, reqs.filter(r => statusOf(project, r.id) === x.id)]));
     return { total: reqs.length, by, pending: reqs.length - by.completo.length, backlog: project.allocations.filter(a => a.backlog).length };
   }
   const backlogOf = project => project.allocations.filter(a => a.backlog).map(a => getReq(a.reqId)).filter(Boolean);
@@ -286,10 +287,14 @@
     persist();
     return r;
   }
-  function setStatus(id, value) {
-    const r = getReq(id); if (!r || !STATUS_MAP[value] || r.status === value) return r;
-    const prev = r.status; r.status = value; r.updatedAt = now();
-    pushHistory(r, { type: 'edit', summary: 'Status alterado', changes: [{ field: 'status', label: 'Status do requisito', from: STATUS_MAP[prev]?.name || prev, to: STATUS_MAP[value].name }] });
+  /** Status do requisito NO PROJETO: cada projeto valida o requisito de novo. Fora do projeto = null. */
+  function statusOf(project, reqId) { const a = project && allocOf(project, reqId); return a ? statusValue(a.status) : null; }
+  function setStatus(projectId, reqId, value) {
+    const p = getProject(projectId), r = getReq(reqId), a = p && allocOf(p, reqId);
+    if (!a || !r || !STATUS_MAP[value]) return null;
+    const prev = statusValue(a.status); if (prev === value) return r;
+    a.status = value; p.updatedAt = now();
+    pushHistory(r, { type: 'edit', summary: `Status no projeto “${p.name}”`, project: p.name, changes: [{ field: 'status', label: `Status no projeto ${p.name}`, from: STATUS_MAP[prev].name, to: STATUS_MAP[value].name }] });
     persist();
     return r;
   }
@@ -424,7 +429,7 @@
   function coreValue(v) { return v === true || v === 'sim' ? true : v === false || v === 'nao' ? false : null; }
   const coreLabel = v => v === true ? 'Sim' : v === false ? 'Não' : 'Não informado';
 
-  function createRequirement({ name, sections, description, ramos, bloco, core, cotador, status }) {
+  function createRequirement({ name, sections, description, ramos, bloco, core, cotador }) {
     bloco = getBloco(bloco) ? bloco : null;
     if (findNameConflict(name, sections, null, bloco)) throw new Error('Já existe um requisito com esse nome na mesma jornada.');
     state.seq += 1;
@@ -437,7 +442,6 @@
       bloco,
       core: coreValue(core),
       cotador: coreValue(cotador),
-      status: statusValue(status),
       description: description || '',
       createdAt: now(),
       updatedAt: now(),
@@ -450,7 +454,7 @@
     return r;
   }
 
-  function updateRequirement(id, { name, sections, description, ramos, bloco, core, cotador, status }) {
+  function updateRequirement(id, { name, sections, description, ramos, bloco, core, cotador }) {
     const r = getReq(id);
     if (!r) return null;
     const changes = [];
@@ -466,15 +470,12 @@
     if (nextCore !== coreValue(r.core)) changes.push({ field: 'core', label: 'Existe no sistema core', from: coreLabel(coreValue(r.core)), to: coreLabel(nextCore) });
     const nextCot = cotador === undefined ? coreValue(r.cotador) : coreValue(cotador);
     if (nextCot !== coreValue(r.cotador)) changes.push({ field: 'cotador', label: 'Existe no cotador', from: coreLabel(coreValue(r.cotador)), to: coreLabel(nextCot) });
-    const nextStatus = status === undefined || !STATUS_MAP[status] ? r.status : status;
-    if (nextStatus !== r.status) changes.push({ field: 'status', label: 'Status do requisito', from: STATUS_MAP[r.status]?.name || r.status, to: STATUS_MAP[nextStatus].name });
     if ((description || '') !== (r.description || '')) changes.push({ field: 'description', label: 'Descrição', from: r.description || '', to: description || '' });
     if (!changes.length) return { req: r, changed: false };
     r.ramos = nextRamos;
     r.bloco = nextBloco || null;
     r.core = nextCore;
     r.cotador = nextCot;
-    r.status = nextStatus;
 
     r.name = name.trim();
     r.description = description || '';
@@ -541,7 +542,7 @@
     const src = getProject(id);
     if (!src) return null;
     const p = createProject({ name: src.name + ' (cópia)', description: src.description, ramos: src.ramos });
-    p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now(), backlog: !!a.backlog }));
+    p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now(), backlog: !!a.backlog, status: 'definicao' }));
     if (src.produtos && Object.keys(src.produtos).length) p.produtos = JSON.parse(JSON.stringify(src.produtos));
     p.allocations.forEach(a => { const r = getReq(a.reqId); r && pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: a.sections }); });
     persist();
@@ -572,7 +573,7 @@
       cur.sections = next;
       pushHistory(r, { type: 'alloc', summary: `Jornadas alteradas no projeto “${p.name}”`, project: p.name, from: prev, sections: next });
     } else {
-      p.allocations.push({ reqId, sections: next, at: now() });
+      p.allocations.push({ reqId, sections: next, at: now(), status: 'definicao' });
       pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: next });
     }
     p.updatedAt = now();
@@ -810,7 +811,7 @@
   window.Store = {
     SECTIONS, SECTION_MAP, sectionOrder, coreValue, coreLabel, devSummary, setCore,
     SECTION_COLORS, createSection, updateSection, moveSection, deleteSection, sectionUsage, sectionNameTaken,
-    REQ_STATUS, STATUS_MAP, statusSummary, setStatus, setCotador, addComment, deleteComment,
+    REQ_STATUS, STATUS_MAP, statusSummary, statusOf, setStatus, setCotador, addComment, deleteComment,
     setBacklog, isBacklog, backlogOf, togglePauta, clearPauta,
     get state() { return state; },
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),

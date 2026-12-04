@@ -61,7 +61,7 @@
     if (!g.ramos.length) return 'Todos os ramos (requisitos gerais)';
     return esc(ramoNames(g.ramos)) + (g.hasGeneral ? ' e requisitos gerais (todos os ramos)' : '');
   };
-  const statusText = r => { const x = Store.STATUS_MAP[r.status] || Store.STATUS_MAP.definicao; return `<b style="color:${x.color}">●</b>&nbsp;${esc(x.name)}`; };
+  const statusText = (p, r) => { const x = Store.STATUS_MAP[Store.statusOf(p, r.id)] || Store.STATUS_MAP.definicao; return `<b style="color:${x.color}">●</b>&nbsp;${esc(x.name)}`; };
   const cotText = r => r.cotador === true ? '<b>Sim</b> — já existe no cotador' : r.cotador === false ? '<b>Não</b>' : '<span class="sd-muted">Não avaliado</span>';
   const prodText = x => `<b>${esc(x.code)}</b> – ${esc(x.name)}`;
   /** Coluna Ramo da lista: até 2 nomes; acima disso, o ramo do projeto e "+N" (a lista completa fica no requisito). */
@@ -159,7 +159,7 @@
         ${d.produtos.length ? row('Produto afetado', 'Produto comercial (código – nome) impactado pelas regras do bloco neste projeto. É informação do projeto: não faz parte do cadastro do bloco nem do requisito.') : ''}
         ${row('Existe no sistema core', '<b>Sim</b>: o requisito já é atendido pelo sistema core. <b>Não</b>: precisa ser desenvolvido. <b>Não informado</b>: ainda não foi avaliado.')}
         ${row('Existe no cotador', '<b>Sim</b>: o requisito já é atendido pelo cotador. <b>Não</b>: não existe no cotador. <b>Não informado</b>: ainda não foi avaliado.')}
-        ${row('Status do requisito', Store.REQ_STATUS.map(x => esc(x.name)).join(' → ') + '. Mostra se a escrita do requisito está pronta ou ainda tem pendências.')}
+        ${row('Status do requisito', Store.REQ_STATUS.map(x => esc(x.name)).join(' → ') + '. É dado em cada projeto: mostra se o requisito já foi validado para este projeto ou ainda tem pendências.')}
         ${d.backlog.length ? row('Backlog', 'Requisito que continua no projeto, mas fica para um segundo momento: <b>não faz parte da entrega atual</b>. Está listado à parte, no capítulo Backlog.') : ''}
         ${row('Código', 'Identificador único do requisito na biblioteca (REQ-…). Use-o nas histórias, testes e dúvidas.')}
       </table>`;
@@ -188,7 +188,7 @@
             ${row('Bloco', blocoTitle(g))}
             ${row('Existe no sistema core', x.r.core === true ? '<b>Sim</b> — já existe, não precisa ser desenvolvido' : x.r.core === false ? '<b>Não — precisa ser desenvolvido</b>' : '<span class="sd-muted">Não avaliado</span>')}
             ${row('Existe no cotador', cotText(x.r))}
-            ${row('Status do requisito', statusText(x.r))}
+            ${row('Status neste projeto', statusText(p, x.r))}
             ${x.outside.length ? row('Fora deste projeto', `${secList(x.outside)} <span class="sd-muted">— o requisito existe nessas jornadas na biblioteca, mas não faz parte deste projeto</span>`) : ''}
             ${x.outOfScope ? row('Atenção', '<span class="sd-warn">Requisito de outro ramo, alocado neste projeto.</span>') : ''}
           </table>
@@ -204,7 +204,7 @@
         <p class="sd-blbox"><b>Atenção: estes requisitos NÃO fazem parte da entrega atual.</b> Continuam no projeto (não são gap), mas foram movidos para o backlog e ficam para uma segunda fase.</p>
         <table class="sd-list" width="100%" cellspacing="0" cellpadding="5">
           <tr><th class="sd-lh" style="width:13%">Código</th><th class="sd-lh">Requisito</th><th class="sd-lh" style="width:20%">Bloco</th><th class="sd-lh" style="width:28%">Jornadas</th><th class="sd-lh" style="width:16%">Status</th></tr>
-          ${d.backlog.map(x => `<tr><td class="sd-lc sd-code">${esc(x.r.code)}</td><td class="sd-lc">${esc(x.r.name)} <span class="sd-bl">BACKLOG</span></td><td class="sd-lc">${esc(Store.getBloco(x.r.bloco)?.name || 'Sem bloco')}</td><td class="sd-lc">${secList(x.secs)}</td><td class="sd-lc">${statusText(x.r)}</td></tr>`).join('')}
+          ${d.backlog.map(x => `<tr><td class="sd-lc sd-code">${esc(x.r.code)}</td><td class="sd-lc">${esc(x.r.name)} <span class="sd-bl">BACKLOG</span></td><td class="sd-lc">${esc(Store.getBloco(x.r.bloco)?.name || 'Sem bloco')}</td><td class="sd-lc">${secList(x.secs)}</td><td class="sd-lc">${statusText(p, x.r)}</td></tr>`).join('')}
         </table>`;
     }
 
