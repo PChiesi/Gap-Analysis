@@ -742,7 +742,8 @@ body.rte-lock { overflow: hidden; }
 .w-check { width: 40px; padding-right: 0 !important; }
 .cb { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; vertical-align: middle; }
 .req-cell { min-width: 240px; max-width: 460px; }
-.sec-cell, .lib-secs { min-width: 220px; } /* seções lado a lado: no celular a linha não fica alta com uma seção por linha */
+.sec-cell { min-width: 180px; }
+.lib-secs { min-width: 220px; } /* seções lado a lado: no celular a linha não fica alta com uma seção por linha */
 .req-link { color: var(--text); }
 .req-link:hover { color: var(--primary); }
 .desc-snip { font-size: var(--fs-sm); color: var(--text-3); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1634,6 +1635,12 @@ button.dev-badge:hover { filter: brightness(.97); box-shadow: var(--shadow-xs); 
 .dev-badge.dev-dev { color: var(--dev); background: var(--dev-50); border-color: var(--dev-bd); }
 .dev-badge.dev-core { color: var(--core); background: var(--core-50); border-color: var(--core-bd); }
 .dev-badge.dev-ni { color: var(--text-3); background: transparent; border: 1px dashed var(--border-strong); }
+.dev-badge.cot-yes { color: var(--core); background: var(--core-50); border-color: var(--core-bd); }
+.dev-badge.cot-no { color: var(--text-2); background: var(--surface-2); border-color: var(--border-strong); }
+.dev-badge.cot-ni { color: var(--text-3); background: transparent; border: 1px dashed var(--border-strong); }
+button.dev-badge.cot-yes, button.dev-badge.cot-no, button.dev-badge.cot-ni { cursor: pointer; }
+.rq-forproj { display: flex; align-items: center; gap: 8px; margin-top: 8px !important; padding: 8px 12px; border-radius: 10px; background: var(--sel-bg); color: var(--text) !important; font-size: 14px !important; max-width: 760px; }
+.rq-forproj svg { width: 16px; height: 16px; flex: none; color: var(--primary-text); }
 
 .dev-card { padding: var(--sp-5) var(--sp-6); }
 .dev-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; }
@@ -1962,6 +1969,12 @@ body.meet-focus .mt-name { font-size: 19px; }
   .sx-wrap:last-child { break-after: auto; }
   .sx-slide { transform: none; }
 }
+
+/* Lista do projeto: colunas mais justas para caber o cotador e as ações */
+#pj-list .req-cell { min-width: 200px; }
+#pj-list th { white-space: normal; }
+#pj-list th, #pj-list td { padding-left: 12px; padding-right: 12px; }
+#pj-list .sec-cell { min-width: 205px; }
 
 </style>
 </head>
@@ -6409,18 +6422,18 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       ],
     },
     {
-      id: 'reuniao', title: 'Conduzir a reunião: status, pauta e backlog', level: 'No dia a dia', icon: 'users', duration: '1:18', ready: true,
+      id: 'reuniao', title: 'Conduzir a reunião: status, pauta e backlog', level: 'No dia a dia', icon: 'users', duration: '1:19', ready: true,
       video: 'tutoriais/reuniao.mp4', poster: 'tutoriais/reuniao.jpg', try: { href: '#/', label: 'Experimentar agora: abra um projeto e clique em Reunião' },
       summary: 'Ver onde focar a escrita, mover para o backlog e usar o modo reunião com negócio e TI — pauta, status e comentários.',
       steps: [
         { t: 0, title: 'Requisitos por status', text: 'No projeto, o painel <b>Requisitos por status</b> mostra, dos alocados, quantos estão <i>Em definição</i>, <i>Em aprovação</i>, com <i>Revisão apontada por TI</i> e <i>Completos</i>.' },
         { t: 3.5, title: 'Filtre por status', text: 'Clique num status para ver só esses requisitos na lista — é onde focar a escrita. Na coluna <b>Status</b>, clique na etiqueta para mudar.' },
-        { t: 8.1, title: 'Mover para o backlog', text: '<b>Backlog</b> tira o requisito da entrega atual sem virar gap: ele continua no projeto, na aba <b>Backlog</b>, e aparece marcado como backlog no Excel, na especificação e no status executivo.' },
-        { t: 16.2, title: 'Abra o modo reunião', text: 'O botão <b>Reunião</b> fica no topo do projeto. Feito para compartilhar a tela no Teams.' },
-        { t: 21.7, title: 'Monte a pauta', text: 'Em <b>Todos pendentes</b> estão os requisitos que não estão completos. A <b>estrela</b> põe o requisito na pauta de hoje.' },
-        { t: 28.5, title: 'Pauta e tela de apresentação', text: 'Alterne entre <b>Pauta da reunião</b>, <b>Todos pendentes</b> e <b>Backlog</b>. A lista vem <b>separada por bloco</b> (clique no bloco para recolher) e os <b>Filtros</b> trazem status, bloco, jornada, core e cotador. <b>Tela de apresentação</b> esconde o menu lateral.' },
-        { t: 34.9, title: 'Comente', text: 'Clique num requisito: abre o resumo com os <b>comentários</b>. A data e a hora entram sozinhas, com a marca da reunião.' },
-        { t: 51.5, title: 'Status e próximo', text: 'Mude o <b>status</b> ali mesmo e siga para o <b>Próximo</b> requisito da pauta.' },
+        { t: 8.5, title: 'Mover para o backlog', text: '<b>Backlog</b> tira o requisito da entrega atual sem virar gap: ele continua no projeto, na aba <b>Backlog</b>, e aparece marcado como backlog no Excel, na especificação e no status executivo.' },
+        { t: 17.2, title: 'Abra o modo reunião', text: 'O botão <b>Reunião</b> fica no topo do projeto. Feito para compartilhar a tela no Teams.' },
+        { t: 23, title: 'Monte a pauta', text: 'Em <b>Todos pendentes</b> estão os requisitos que não estão completos. A <b>estrela</b> põe o requisito na pauta de hoje.' },
+        { t: 29.9, title: 'Pauta e tela de apresentação', text: 'Alterne entre <b>Pauta da reunião</b>, <b>Todos pendentes</b> e <b>Backlog</b>. A lista vem <b>separada por bloco</b> (clique no bloco para recolher) e os <b>Filtros</b> trazem status, bloco, jornada, core e cotador. <b>Tela de apresentação</b> esconde o menu lateral.' },
+        { t: 36.5, title: 'Comente', text: 'Clique num requisito: abre o resumo com os <b>comentários</b>. A data e a hora entram sozinhas, com a marca da reunião.' },
+        { t: 53.9, title: 'Status e próximo', text: 'Mude o <b>status</b> ali mesmo e siga para o <b>Próximo</b> requisito da pauta.' },
       ],
     },
     {
@@ -6755,8 +6768,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     ni: { label: 'Não avaliado', short: 'Avaliar', icon: 'help', cls: 'dev-ni', tip: 'Ainda não foi informado se existe no sistema core' },
   };
   const devKey = v => v === true ? 'sim' : v === false ? 'nao' : 'ni';
-  const devBadge = (v, { button = false, id = '' } = {}) => { const d = DEV[devKey(v)];
-    return button ? `<button type="button" class="dev-badge ${d.cls}" data-core-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.label}. Alterar">${icon(d.icon)}${d.label}${icon('chevronDown', 'dev-caret')}</button>`
+  const devBadge = (v, { button = false, id = '', short = false } = {}) => { const d = DEV[devKey(v)];
+    return button ? `<button type="button" class="dev-badge ${d.cls}" data-core-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.label}. Alterar">${icon(d.icon)}${short ? d.short : d.label}${icon('chevronDown', 'dev-caret')}</button>`
       : `<span class="dev-badge ${d.cls}" data-tip="${d.tip}">${icon(d.icon)}${d.label}</span>`; };
   /** Menu para mudar a marcação no próprio projeto. */
   function coreMenu(anchor, rid, after) {
@@ -6776,8 +6789,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       ${[['sim', 'Sim', true], ['nao', 'Não', false]].map(([k, l, val]) => `<button type="button" data-${attr}="${k}" role="radio" aria-checked="${v === val}" class="${v === val ? 'active' : ''}">${l}</button>`).join('')}</div>`;
   /* Status do requisito (biblioteca): Em definição → Em aprovação → Revisão apontada por TI → Completo */
   const STATUS_IC = { definicao: 'edit', aprovacao: 'clock', revisao: 'alert', completo: 'check' };
-  const statusBadge = (v, { button, id } = {}) => { const x = Store.STATUS_MAP[v] || Store.STATUS_MAP.definicao;
-    return `<${button ? `button type="button" data-status-set="${id}" title="Clique para mudar o status"` : 'span'} class="st-badge st-${x.id}" style="--c:${x.color}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(x.name)}${button ? icon('chevronDown', 'st-chev') : ''}</${button ? 'button' : 'span'}>`; };
+  const STATUS_SHORT = { revisao: 'Revisão TI' };
+  const statusBadge = (v, { button, id, short } = {}) => { const x = Store.STATUS_MAP[v] || Store.STATUS_MAP.definicao;
+    return `<${button ? `button type="button" data-status-set="${id}" title="${esc(x.name)} — clique para mudar o status"` : 'span'} class="st-badge st-${x.id}" style="--c:${x.color}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(short && STATUS_SHORT[x.id] || x.name)}${button ? icon('chevronDown', 'st-chev') : ''}</${button ? 'button' : 'span'}>`; };
   const statusPicker = v => `<div class="st-pick" id="rq-status" role="radiogroup" aria-label="Status do requisito">
       ${Store.REQ_STATUS.map(x => `<button type="button" class="st-opt st-${x.id} ${v === x.id ? 'active' : ''}" style="--c:${x.color}" data-status="${x.id}" role="radio" aria-checked="${v === x.id}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(x.name)}</button>`).join('')}</div>`;
   function statusMenu(anchor, rid, after) {
@@ -6828,6 +6842,20 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   const cotBadge = v => v === true ? `<span class="badge badge-outline core-yes" data-tip="Existe no cotador">${icon('check')}Sim</span>`
     : v === false ? '<span class="badge badge-outline core-no" data-tip="Não existe no cotador">Não</span>'
     : '<span class="subtle xs" data-tip="Não informado se existe no cotador">—</span>';
+  /* Cotador no projeto: etiqueta clicável, igual à do sistema core */
+  const COT = { sim: { label: 'Sim', cls: 'cot-yes', icon: 'check', tip: 'Existe no cotador' }, nao: { label: 'Não', cls: 'cot-no', icon: 'x', tip: 'Não existe no cotador' }, ni: { label: 'Avaliar', cls: 'cot-ni', icon: 'help', tip: 'Não informado se existe no cotador' } };
+  const cotButton = (v, id) => { const d = COT[devKey(v) === 'sim' ? 'sim' : devKey(v) === 'nao' ? 'nao' : 'ni'];
+    return `<button type="button" class="dev-badge ${d.cls}" data-cot-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.tip}. Alterar">${icon(d.icon)}${d.label}${icon('chevronDown', 'dev-caret')}</button>`; };
+  function cotMenu(anchor, rid, after) {
+    const r = Store.getReq(rid); if (!r) return;
+    const set = v => { const prev = Store.coreValue(r.cotador); Store.setCotador(rid, v); after();
+      UI.toast(`${r.code}: ${v === true ? 'existe no cotador' : v === false ? 'não existe no cotador' : 'cotador não avaliado'}`, 'success', { action: 'Desfazer', onAction: () => { Store.setCotador(rid, prev); after(); } }); };
+    UI.openMenu(anchor, [
+      { icon: 'check', label: 'Existe no cotador', onClick: () => set(true) },
+      { icon: 'x', label: 'Não existe no cotador', onClick: () => set(false) },
+      { icon: 'help', label: 'Não avaliado', onClick: () => set(null) },
+    ]);
+  }
   const corePicker = v => `<div class="segmented" id="rq-core" role="radiogroup" aria-label="Existe no sistema core">
       ${[['sim', 'Sim', true], ['nao', 'Não', false]].map(([k, l, val]) => `<button type="button" data-core="${k}" role="radio" aria-checked="${v === val}" class="${v === val ? 'active' : ''}">${l}</button>`).join('')}</div>`;
   const secNames = ids => ids.map(id => Store.SECTION_MAP[id]?.name).filter(Boolean).join(', ');
@@ -7436,6 +7464,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     if (!Store.state.requirements.length) st.tab = 'all';
     if (st.core === undefined) st.core = '';
     if (st.rstatus === undefined) st.rstatus = '';
+    if (st.cot === undefined) st.cot = '';
 
     const html = `
       <div class="ds-page-head">
@@ -7474,8 +7503,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       <div class="card mt-4" id="pj-listcard">
         <div class="tabs" id="pj-tabs" role="tablist" style="padding:0 var(--sp-4)"></div>
         <div class="filters">
-          <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span></div>
-          ${fpanel('proj-list', '<div id="pj-fstatus"></div><div id="pj-fsec"></div><div id="pj-fbloco"></div><div id="pj-fcore"></div>')}
+          <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span>
+            <button class="btn btn-sm btn-primary" data-act="new-req" title="Cadastra um requisito novo na biblioteca e já aloca neste projeto">${icon('plus')}Novo requisito</button></div>
+          ${fpanel('proj-list', '<div id="pj-fstatus"></div><div id="pj-fsec"></div><div id="pj-fbloco"></div><div id="pj-fcore"></div><div id="pj-fcot"></div>')}
         </div>
         <div id="pj-bulk"></div>
         <div id="pj-list"></div>
@@ -7487,7 +7517,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
 
     function rowsFor(tab) {
       const sc = scopeIds();
-      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && (!st.rstatus || r.status === st.rstatus) && matches(r, st.q));
+      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && (!st.rstatus || r.status === st.rstatus) && cotFilterOk(r, st.cot) && matches(r, st.q));
       const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
       // Backlog: continua alocado (não é gap), mas sai da lista de alocados — fica para uma segunda fase
       if (tab === 'alloc') return reqs.filter(r => isIn(r) && !Store.isBacklog(p, r.id));
@@ -7596,6 +7626,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       if (cb) { const keepC = st.core; const countC = k => { st.core = k; const n = rowsFor(st.tab).length; st.core = keepC; return n; };
         cb.innerHTML = filterBar({ key: 'pcore', label: 'Core', iconName: 'code', all: 'Todos', total: countC(''), value: st.core,
           options: ['nao', 'sim', 'ni'].map(k => ({ id: k, name: DEV[k].label, count: countC(k), cls: 'is-dev ' + DEV[k].cls })) }); }
+      const tb = $('#pj-fcot', root);
+      if (tb) { const keepT = st.cot; const countT = k => { st.cot = k; const n = rowsFor(st.tab).length; st.cot = keepT; return n; };
+        tb.innerHTML = filterBar({ key: 'pcot', label: 'Cotador', iconName: 'grid', all: 'Todos', total: countT(''), value: st.cot,
+          options: [['sim', 'Existe no cotador'], ['nao', 'Não existe'], ['ni', 'Não avaliado']].map(([k, n]) => ({ id: k, name: n, count: countT(k) })) }); }
     }
 
     function paintTabs(root) {
@@ -7630,14 +7664,14 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         if (!grouped || (i > 0 && (rows[i - 1].bloco || null) === (r.bloco || null))) return '';
         const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
         const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
-        return blocoHeaderRow(r.bloco, 8, `${al} de ${inB.length} ${inB.length === 1 ? 'alocado' : 'alocados'}`,
+        return blocoHeaderRow(r.bloco, 9, `${al} de ${inB.length} ${inB.length === 1 ? 'alocado' : 'alocados'}`,
           prodButton(p, r.bloco || '__sem', { compact: true }) + `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
           `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
       };
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
         <thead><tr>
           <th class="w-check"><input type="checkbox" class="cb" data-all ${allSel ? 'checked' : ''} aria-label="Selecionar todos"></th>
-          <th>Código</th><th>Requisito</th><th>Jornadas neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a jornada">${icon('info')}</span></th><th>Alocação</th><th>Status <span class="th-hint" data-tip="Status do requisito na biblioteca. Clique para alterar">${icon('info')}</span></th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th></th>
+          <th>Código</th><th>Requisito</th><th>Jornadas neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a jornada">${icon('info')}</span></th><th>Alocação</th><th>Status <span class="th-hint" data-tip="Status do requisito na biblioteca. Clique para alterar">${icon('info')}</span></th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th>Cotador <span class="th-hint" data-tip="Existe no cotador? Clique para alterar">${icon('info')}</span></th><th></th>
         </tr></thead>
         <tbody>${rows.map((r, ri) => {
           const a = Store.allocOf(p, r.id);
@@ -7652,11 +7686,12 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
-            <td class="nowrap">${statusBadge(r.status, { button: true, id: r.id })}</td>
-            <td class="nowrap">${devBadge(r.core, { button: true, id: r.id })}</td>
+            <td class="nowrap">${statusBadge(r.status, { button: true, id: r.id, short: true })}</td>
+            <td class="nowrap">${devBadge(r.core, { button: true, id: r.id, short: true })}</td>
+            <td class="nowrap">${cotButton(r.cotador, r.id)}</td>
             <td class="nowrap" style="text-align:right">${a
-              ? `<button class="btn btn-sm btn-ghost" data-backlog="${a.backlog ? 'off' : 'on'}" title="${a.backlog ? 'Voltar para o escopo atual do projeto' : 'Mover para o backlog: continua no projeto, mas fica para um segundo momento'}">${icon(a.backlog ? 'arrowLeft' : 'archive')}${a.backlog ? 'Tirar do backlog' : 'Backlog'}</button>
-                <button class="btn btn-sm btn-ghost" data-unalloc title="Remover do projeto">${icon('unlink')}Remover</button>`
+              ? `<button class="btn btn-sm btn-ghost btn-icon" data-backlog="${a.backlog ? 'off' : 'on'}" data-tip="${a.backlog ? 'Tirar do backlog (voltar para o escopo atual)' : 'Mover para o backlog (segundo momento)'}" aria-label="${a.backlog ? 'Tirar do backlog' : 'Mover para o backlog'}">${icon(a.backlog ? 'arrowLeft' : 'archive')}</button>
+                <button class="btn btn-sm btn-ghost btn-icon" data-unalloc data-tip="Remover do projeto" aria-label="Remover do projeto">${icon('unlink')}</button>`
               : `<button class="btn btn-sm btn-soft" data-alloc title="Alocar em todas as jornadas">${icon('plus')}Alocar</button>`}</td>
           </tr>`; }).join('')}</tbody></table></div>`;
       paintBulk(root);
@@ -7897,6 +7932,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         // Visão em ramos: alternância, recolher/expandir, alocar pela caixa, destaque do mesmo requisito
         root.addEventListener('click', e => {
           const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"],[data-f="pcore"],[data-f="pstatus"]');
+          const fc2 = e.target.closest('[data-f="pcot"]');
+          if (fc2) { st.cot = fchipValue(fc2, st.cot); refresh(root); return; }
           if (fc) { if (fc.dataset.f === 'pstatus') st.rstatus = fchipValue(fc, st.rstatus); else if (fc.dataset.f === 'pcore') st.core = fchipValue(fc, st.core); else if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
           const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tblock],[data-tact],[data-tall-sec],[data-mcell],[data-mrow],.tn-req');
           if (!t) return;
@@ -7964,9 +8001,17 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         });
 
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set],[data-status-set],[data-pstatus],[data-backlog]');
+          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set],[data-cot-set],[data-status-set],[data-pstatus],[data-backlog]');
           if (!t) return;
           const rid = t.closest('tr')?.dataset.id;
+          if (t.dataset.cotSet) { e.stopPropagation(); cotMenu(t, t.dataset.cotSet, () => refresh(root)); return; }
+          if (t.dataset.act === 'new-req') {
+            const qs = new URLSearchParams({ projeto: p.id });
+            if (st.section) qs.set('secao', st.section);
+            if (p.ramos.length) qs.set('ramo', p.ramos.join(','));
+            if (st.bloco && st.bloco !== '__sem') qs.set('bloco', st.bloco);
+            go('#/requisito/novo?' + qs.toString()); return;
+          }
           if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, t.dataset.statusSet, () => refresh(root)); return; }
           if (t.dataset.pstatus) {
             st.rstatus = st.rstatus === t.dataset.pstatus ? '' : t.dataset.pstatus;
@@ -8218,6 +8263,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     if (id && !r) return NotFound('Requisito não encontrado', 'Ele pode ter sido excluído.');
     // Cópia: #/requisito/novo?copia=<id> abre o formulário preenchido, ainda não salvo
     const src = isNew && query.get('copia') ? Store.getReq(query.get('copia')) : null;
+    // Aberto pelo projeto (#/requisito/novo?projeto=<id>): ao salvar, já aloca no projeto
+    const forProj = isNew && query.get('projeto') ? Store.getProject(query.get('projeto')) : null;
     const initSections = r ? r.sections : src ? src.sections : (query.get('secao') || '').split(',').filter(x => Store.SECTION_MAP[x]);
     const initRamos = r ? r.ramos : src ? src.ramos : (query.get('ramo') || '').split(',').filter(x => Store.getRamo(x));
     const initBloco = r ? r.bloco : src ? src.bloco : (Store.getBloco(query.get('bloco')) ? query.get('bloco') : null);
@@ -8232,6 +8279,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <div class="grow" style="min-width:0">
           <div class="eyebrow">${icon(src ? 'copy' : 'file')}${r ? `<span class="mono">${esc(r.code)}</span>` : src ? `Cópia de <span class="mono">${esc(src.code)}</span>` : 'Novo requisito'}</div>
           <h1 class="ellipsis" id="rq-title">${r ? esc(r.name) : src ? 'Duplicar requisito' : 'Cadastrar requisito'}</h1>
+          ${forProj ? `<p class="rq-forproj">${icon('link')}<span>Ao salvar, o requisito entra na biblioteca e é <b>alocado no projeto ${esc(forProj.name)}</b> em todas as jornadas marcadas.</span></p>` : ''}
           ${r ? `<p>Última alteração ${UI.relative(r.updatedAt)} · ${UI.fmtDateTime(r.updatedAt)}</p>` : src ? '<p>Os dados foram copiados. Ajuste o nome ou a jornada e salve para criar o novo requisito.</p>' : '<p>Descreva o requisito uma vez e reaproveite em todos os projetos.</p>'}
         </div>
         ${r ? `<div class="row gap-2">
@@ -8376,7 +8424,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
 
     const view = {
       title: r ? r.code : 'Novo requisito',
-      crumbs: [{ label: 'Biblioteca', href: '#/requisitos' }, { label: r ? `${r.code} · ${r.name}` : 'Novo requisito' }],
+      crumbs: forProj ? [{ label: 'Projetos', href: '#/' }, { label: forProj.name, href: '#/projeto/' + forProj.id }, { label: 'Novo requisito' }]
+        : [{ label: 'Biblioteca', href: '#/requisitos' }, { label: r ? `${r.code} · ${r.name}` : 'Novo requisito' }],
       html,
       isDirty: () => dirty,
       mount(root) {
@@ -8496,6 +8545,13 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           dirty = false;
           if (isNew) {
             const nr = Store.createRequirement(v);
+            if (forProj && Store.getProject(forProj.id)) {
+              Store.setAllocation(forProj.id, nr.id, v.sections);
+              UI.toast(`${nr.code} cadastrado e alocado em ${forProj.name}`);
+              if (andNew) { history.replaceState(null, '', '#/requisito/novo?projeto=' + forProj.id + '&secao=' + v.sections.join(',') + (v.ramos.length ? '&ramo=' + v.ramos.join(',') : '') + (v.bloco ? '&bloco=' + v.bloco : '')); render(); }
+              else go('#/projeto/' + forProj.id);
+              return;
+            }
             if (src) UI.toast(`${nr.code} criado como cópia de ${src.code}`);
             UI.toast(`${nr.code} cadastrado na biblioteca`, 'success', { action: 'Alocar', onAction: () => { go('#/requisito/' + nr.id); setTimeout(() => allocModal(Store.getReq(nr.id)), 60); } });
             if (andNew) { history.replaceState(null, '', '#/requisito/novo?secao=' + v.sections.join(',') + (v.ramos.length ? '&ramo=' + v.ramos.join(',') : '') + (v.bloco ? '&bloco=' + v.bloco : '')); render(); }

@@ -303,8 +303,8 @@
     ni: { label: 'Não avaliado', short: 'Avaliar', icon: 'help', cls: 'dev-ni', tip: 'Ainda não foi informado se existe no sistema core' },
   };
   const devKey = v => v === true ? 'sim' : v === false ? 'nao' : 'ni';
-  const devBadge = (v, { button = false, id = '' } = {}) => { const d = DEV[devKey(v)];
-    return button ? `<button type="button" class="dev-badge ${d.cls}" data-core-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.label}. Alterar">${icon(d.icon)}${d.label}${icon('chevronDown', 'dev-caret')}</button>`
+  const devBadge = (v, { button = false, id = '', short = false } = {}) => { const d = DEV[devKey(v)];
+    return button ? `<button type="button" class="dev-badge ${d.cls}" data-core-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.label}. Alterar">${icon(d.icon)}${short ? d.short : d.label}${icon('chevronDown', 'dev-caret')}</button>`
       : `<span class="dev-badge ${d.cls}" data-tip="${d.tip}">${icon(d.icon)}${d.label}</span>`; };
   /** Menu para mudar a marcação no próprio projeto. */
   function coreMenu(anchor, rid, after) {
@@ -324,8 +324,9 @@
       ${[['sim', 'Sim', true], ['nao', 'Não', false]].map(([k, l, val]) => `<button type="button" data-${attr}="${k}" role="radio" aria-checked="${v === val}" class="${v === val ? 'active' : ''}">${l}</button>`).join('')}</div>`;
   /* Status do requisito (biblioteca): Em definição → Em aprovação → Revisão apontada por TI → Completo */
   const STATUS_IC = { definicao: 'edit', aprovacao: 'clock', revisao: 'alert', completo: 'check' };
-  const statusBadge = (v, { button, id } = {}) => { const x = Store.STATUS_MAP[v] || Store.STATUS_MAP.definicao;
-    return `<${button ? `button type="button" data-status-set="${id}" title="Clique para mudar o status"` : 'span'} class="st-badge st-${x.id}" style="--c:${x.color}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(x.name)}${button ? icon('chevronDown', 'st-chev') : ''}</${button ? 'button' : 'span'}>`; };
+  const STATUS_SHORT = { revisao: 'Revisão TI' };
+  const statusBadge = (v, { button, id, short } = {}) => { const x = Store.STATUS_MAP[v] || Store.STATUS_MAP.definicao;
+    return `<${button ? `button type="button" data-status-set="${id}" title="${esc(x.name)} — clique para mudar o status"` : 'span'} class="st-badge st-${x.id}" style="--c:${x.color}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(short && STATUS_SHORT[x.id] || x.name)}${button ? icon('chevronDown', 'st-chev') : ''}</${button ? 'button' : 'span'}>`; };
   const statusPicker = v => `<div class="st-pick" id="rq-status" role="radiogroup" aria-label="Status do requisito">
       ${Store.REQ_STATUS.map(x => `<button type="button" class="st-opt st-${x.id} ${v === x.id ? 'active' : ''}" style="--c:${x.color}" data-status="${x.id}" role="radio" aria-checked="${v === x.id}">${icon(STATUS_IC[x.id], 'st-ic')}${esc(x.name)}</button>`).join('')}</div>`;
   function statusMenu(anchor, rid, after) {
@@ -376,6 +377,20 @@
   const cotBadge = v => v === true ? `<span class="badge badge-outline core-yes" data-tip="Existe no cotador">${icon('check')}Sim</span>`
     : v === false ? '<span class="badge badge-outline core-no" data-tip="Não existe no cotador">Não</span>'
     : '<span class="subtle xs" data-tip="Não informado se existe no cotador">—</span>';
+  /* Cotador no projeto: etiqueta clicável, igual à do sistema core */
+  const COT = { sim: { label: 'Sim', cls: 'cot-yes', icon: 'check', tip: 'Existe no cotador' }, nao: { label: 'Não', cls: 'cot-no', icon: 'x', tip: 'Não existe no cotador' }, ni: { label: 'Avaliar', cls: 'cot-ni', icon: 'help', tip: 'Não informado se existe no cotador' } };
+  const cotButton = (v, id) => { const d = COT[devKey(v) === 'sim' ? 'sim' : devKey(v) === 'nao' ? 'nao' : 'ni'];
+    return `<button type="button" class="dev-badge ${d.cls}" data-cot-set="${id}" data-tip="${d.tip} — clique para alterar" aria-label="${d.tip}. Alterar">${icon(d.icon)}${d.label}${icon('chevronDown', 'dev-caret')}</button>`; };
+  function cotMenu(anchor, rid, after) {
+    const r = Store.getReq(rid); if (!r) return;
+    const set = v => { const prev = Store.coreValue(r.cotador); Store.setCotador(rid, v); after();
+      UI.toast(`${r.code}: ${v === true ? 'existe no cotador' : v === false ? 'não existe no cotador' : 'cotador não avaliado'}`, 'success', { action: 'Desfazer', onAction: () => { Store.setCotador(rid, prev); after(); } }); };
+    UI.openMenu(anchor, [
+      { icon: 'check', label: 'Existe no cotador', onClick: () => set(true) },
+      { icon: 'x', label: 'Não existe no cotador', onClick: () => set(false) },
+      { icon: 'help', label: 'Não avaliado', onClick: () => set(null) },
+    ]);
+  }
   const corePicker = v => `<div class="segmented" id="rq-core" role="radiogroup" aria-label="Existe no sistema core">
       ${[['sim', 'Sim', true], ['nao', 'Não', false]].map(([k, l, val]) => `<button type="button" data-core="${k}" role="radio" aria-checked="${v === val}" class="${v === val ? 'active' : ''}">${l}</button>`).join('')}</div>`;
   const secNames = ids => ids.map(id => Store.SECTION_MAP[id]?.name).filter(Boolean).join(', ');
@@ -984,6 +999,7 @@
     if (!Store.state.requirements.length) st.tab = 'all';
     if (st.core === undefined) st.core = '';
     if (st.rstatus === undefined) st.rstatus = '';
+    if (st.cot === undefined) st.cot = '';
 
     const html = `
       <div class="ds-page-head">
@@ -1022,8 +1038,9 @@
       <div class="card mt-4" id="pj-listcard">
         <div class="tabs" id="pj-tabs" role="tablist" style="padding:0 var(--sp-4)"></div>
         <div class="filters">
-          <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span></div>
-          ${fpanel('proj-list', '<div id="pj-fstatus"></div><div id="pj-fsec"></div><div id="pj-fbloco"></div><div id="pj-fcore"></div>')}
+          <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span>
+            <button class="btn btn-sm btn-primary" data-act="new-req" title="Cadastra um requisito novo na biblioteca e já aloca neste projeto">${icon('plus')}Novo requisito</button></div>
+          ${fpanel('proj-list', '<div id="pj-fstatus"></div><div id="pj-fsec"></div><div id="pj-fbloco"></div><div id="pj-fcore"></div><div id="pj-fcot"></div>')}
         </div>
         <div id="pj-bulk"></div>
         <div id="pj-list"></div>
@@ -1035,7 +1052,7 @@
 
     function rowsFor(tab) {
       const sc = scopeIds();
-      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && (!st.rstatus || r.status === st.rstatus) && matches(r, st.q));
+      const reqs = relevant().filter(r => (!st.section || r.sections.includes(st.section)) && blocoFilterOk(r, st.bloco) && (!st.core || devKey(r.core) === st.core) && (!st.rstatus || r.status === st.rstatus) && cotFilterOk(r, st.cot) && matches(r, st.q));
       const isIn = r => { const a = Store.allocOf(p, r.id); return a && (!st.section || a.sections.includes(st.section)); };
       // Backlog: continua alocado (não é gap), mas sai da lista de alocados — fica para uma segunda fase
       if (tab === 'alloc') return reqs.filter(r => isIn(r) && !Store.isBacklog(p, r.id));
@@ -1144,6 +1161,10 @@
       if (cb) { const keepC = st.core; const countC = k => { st.core = k; const n = rowsFor(st.tab).length; st.core = keepC; return n; };
         cb.innerHTML = filterBar({ key: 'pcore', label: 'Core', iconName: 'code', all: 'Todos', total: countC(''), value: st.core,
           options: ['nao', 'sim', 'ni'].map(k => ({ id: k, name: DEV[k].label, count: countC(k), cls: 'is-dev ' + DEV[k].cls })) }); }
+      const tb = $('#pj-fcot', root);
+      if (tb) { const keepT = st.cot; const countT = k => { st.cot = k; const n = rowsFor(st.tab).length; st.cot = keepT; return n; };
+        tb.innerHTML = filterBar({ key: 'pcot', label: 'Cotador', iconName: 'grid', all: 'Todos', total: countT(''), value: st.cot,
+          options: [['sim', 'Existe no cotador'], ['nao', 'Não existe'], ['ni', 'Não avaliado']].map(([k, n]) => ({ id: k, name: n, count: countT(k) })) }); }
     }
 
     function paintTabs(root) {
@@ -1178,14 +1199,14 @@
         if (!grouped || (i > 0 && (rows[i - 1].bloco || null) === (r.bloco || null))) return '';
         const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
         const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
-        return blocoHeaderRow(r.bloco, 8, `${al} de ${inB.length} ${inB.length === 1 ? 'alocado' : 'alocados'}`,
+        return blocoHeaderRow(r.bloco, 9, `${al} de ${inB.length} ${inB.length === 1 ? 'alocado' : 'alocados'}`,
           prodButton(p, r.bloco || '__sem', { compact: true }) + `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
           `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
       };
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
         <thead><tr>
           <th class="w-check"><input type="checkbox" class="cb" data-all ${allSel ? 'checked' : ''} aria-label="Selecionar todos"></th>
-          <th>Código</th><th>Requisito</th><th>Jornadas neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a jornada">${icon('info')}</span></th><th>Alocação</th><th>Status <span class="th-hint" data-tip="Status do requisito na biblioteca. Clique para alterar">${icon('info')}</span></th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th></th>
+          <th>Código</th><th>Requisito</th><th>Jornadas neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a jornada">${icon('info')}</span></th><th>Alocação</th><th>Status <span class="th-hint" data-tip="Status do requisito na biblioteca. Clique para alterar">${icon('info')}</span></th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th>Cotador <span class="th-hint" data-tip="Existe no cotador? Clique para alterar">${icon('info')}</span></th><th></th>
         </tr></thead>
         <tbody>${rows.map((r, ri) => {
           const a = Store.allocOf(p, r.id);
@@ -1200,11 +1221,12 @@
             <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
-            <td class="nowrap">${statusBadge(r.status, { button: true, id: r.id })}</td>
-            <td class="nowrap">${devBadge(r.core, { button: true, id: r.id })}</td>
+            <td class="nowrap">${statusBadge(r.status, { button: true, id: r.id, short: true })}</td>
+            <td class="nowrap">${devBadge(r.core, { button: true, id: r.id, short: true })}</td>
+            <td class="nowrap">${cotButton(r.cotador, r.id)}</td>
             <td class="nowrap" style="text-align:right">${a
-              ? `<button class="btn btn-sm btn-ghost" data-backlog="${a.backlog ? 'off' : 'on'}" title="${a.backlog ? 'Voltar para o escopo atual do projeto' : 'Mover para o backlog: continua no projeto, mas fica para um segundo momento'}">${icon(a.backlog ? 'arrowLeft' : 'archive')}${a.backlog ? 'Tirar do backlog' : 'Backlog'}</button>
-                <button class="btn btn-sm btn-ghost" data-unalloc title="Remover do projeto">${icon('unlink')}Remover</button>`
+              ? `<button class="btn btn-sm btn-ghost btn-icon" data-backlog="${a.backlog ? 'off' : 'on'}" data-tip="${a.backlog ? 'Tirar do backlog (voltar para o escopo atual)' : 'Mover para o backlog (segundo momento)'}" aria-label="${a.backlog ? 'Tirar do backlog' : 'Mover para o backlog'}">${icon(a.backlog ? 'arrowLeft' : 'archive')}</button>
+                <button class="btn btn-sm btn-ghost btn-icon" data-unalloc data-tip="Remover do projeto" aria-label="Remover do projeto">${icon('unlink')}</button>`
               : `<button class="btn btn-sm btn-soft" data-alloc title="Alocar em todas as jornadas">${icon('plus')}Alocar</button>`}</td>
           </tr>`; }).join('')}</tbody></table></div>`;
       paintBulk(root);
@@ -1445,6 +1467,8 @@
         // Visão em ramos: alternância, recolher/expandir, alocar pela caixa, destaque do mesmo requisito
         root.addEventListener('click', e => {
           const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"],[data-f="pcore"],[data-f="pstatus"]');
+          const fc2 = e.target.closest('[data-f="pcot"]');
+          if (fc2) { st.cot = fchipValue(fc2, st.cot); refresh(root); return; }
           if (fc) { if (fc.dataset.f === 'pstatus') st.rstatus = fchipValue(fc, st.rstatus); else if (fc.dataset.f === 'pcore') st.core = fchipValue(fc, st.core); else if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
           const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tblock],[data-tact],[data-tall-sec],[data-mcell],[data-mrow],.tn-req');
           if (!t) return;
@@ -1512,9 +1536,17 @@
         });
 
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set],[data-status-set],[data-pstatus],[data-backlog]');
+          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set],[data-cot-set],[data-status-set],[data-pstatus],[data-backlog]');
           if (!t) return;
           const rid = t.closest('tr')?.dataset.id;
+          if (t.dataset.cotSet) { e.stopPropagation(); cotMenu(t, t.dataset.cotSet, () => refresh(root)); return; }
+          if (t.dataset.act === 'new-req') {
+            const qs = new URLSearchParams({ projeto: p.id });
+            if (st.section) qs.set('secao', st.section);
+            if (p.ramos.length) qs.set('ramo', p.ramos.join(','));
+            if (st.bloco && st.bloco !== '__sem') qs.set('bloco', st.bloco);
+            go('#/requisito/novo?' + qs.toString()); return;
+          }
           if (t.dataset.statusSet) { e.stopPropagation(); statusMenu(t, t.dataset.statusSet, () => refresh(root)); return; }
           if (t.dataset.pstatus) {
             st.rstatus = st.rstatus === t.dataset.pstatus ? '' : t.dataset.pstatus;
@@ -1766,6 +1798,8 @@
     if (id && !r) return NotFound('Requisito não encontrado', 'Ele pode ter sido excluído.');
     // Cópia: #/requisito/novo?copia=<id> abre o formulário preenchido, ainda não salvo
     const src = isNew && query.get('copia') ? Store.getReq(query.get('copia')) : null;
+    // Aberto pelo projeto (#/requisito/novo?projeto=<id>): ao salvar, já aloca no projeto
+    const forProj = isNew && query.get('projeto') ? Store.getProject(query.get('projeto')) : null;
     const initSections = r ? r.sections : src ? src.sections : (query.get('secao') || '').split(',').filter(x => Store.SECTION_MAP[x]);
     const initRamos = r ? r.ramos : src ? src.ramos : (query.get('ramo') || '').split(',').filter(x => Store.getRamo(x));
     const initBloco = r ? r.bloco : src ? src.bloco : (Store.getBloco(query.get('bloco')) ? query.get('bloco') : null);
@@ -1780,6 +1814,7 @@
         <div class="grow" style="min-width:0">
           <div class="eyebrow">${icon(src ? 'copy' : 'file')}${r ? `<span class="mono">${esc(r.code)}</span>` : src ? `Cópia de <span class="mono">${esc(src.code)}</span>` : 'Novo requisito'}</div>
           <h1 class="ellipsis" id="rq-title">${r ? esc(r.name) : src ? 'Duplicar requisito' : 'Cadastrar requisito'}</h1>
+          ${forProj ? `<p class="rq-forproj">${icon('link')}<span>Ao salvar, o requisito entra na biblioteca e é <b>alocado no projeto ${esc(forProj.name)}</b> em todas as jornadas marcadas.</span></p>` : ''}
           ${r ? `<p>Última alteração ${UI.relative(r.updatedAt)} · ${UI.fmtDateTime(r.updatedAt)}</p>` : src ? '<p>Os dados foram copiados. Ajuste o nome ou a jornada e salve para criar o novo requisito.</p>' : '<p>Descreva o requisito uma vez e reaproveite em todos os projetos.</p>'}
         </div>
         ${r ? `<div class="row gap-2">
@@ -1924,7 +1959,8 @@
 
     const view = {
       title: r ? r.code : 'Novo requisito',
-      crumbs: [{ label: 'Biblioteca', href: '#/requisitos' }, { label: r ? `${r.code} · ${r.name}` : 'Novo requisito' }],
+      crumbs: forProj ? [{ label: 'Projetos', href: '#/' }, { label: forProj.name, href: '#/projeto/' + forProj.id }, { label: 'Novo requisito' }]
+        : [{ label: 'Biblioteca', href: '#/requisitos' }, { label: r ? `${r.code} · ${r.name}` : 'Novo requisito' }],
       html,
       isDirty: () => dirty,
       mount(root) {
@@ -2044,6 +2080,13 @@
           dirty = false;
           if (isNew) {
             const nr = Store.createRequirement(v);
+            if (forProj && Store.getProject(forProj.id)) {
+              Store.setAllocation(forProj.id, nr.id, v.sections);
+              UI.toast(`${nr.code} cadastrado e alocado em ${forProj.name}`);
+              if (andNew) { history.replaceState(null, '', '#/requisito/novo?projeto=' + forProj.id + '&secao=' + v.sections.join(',') + (v.ramos.length ? '&ramo=' + v.ramos.join(',') : '') + (v.bloco ? '&bloco=' + v.bloco : '')); render(); }
+              else go('#/projeto/' + forProj.id);
+              return;
+            }
             if (src) UI.toast(`${nr.code} criado como cópia de ${src.code}`);
             UI.toast(`${nr.code} cadastrado na biblioteca`, 'success', { action: 'Alocar', onAction: () => { go('#/requisito/' + nr.id); setTimeout(() => allocModal(Store.getReq(nr.id)), 60); } });
             if (andNew) { history.replaceState(null, '', '#/requisito/novo?secao=' + v.sections.join(',') + (v.ramos.length ? '&ramo=' + v.ramos.join(',') : '') + (v.bloco ? '&bloco=' + v.bloco : '')); render(); }

@@ -39,6 +39,9 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 - **Status do requisito**: *Em definição → Em aprovação → Revisão apontada por TI → Completo*. Diz se o
   requisito da biblioteca está pronto para uso ou ainda tem pendência. Muda no cadastro ou direto nas listas
   (clique na etiqueta). Fica no histórico.
+- **Na lista do projeto** há a coluna **Cotador** (clique na etiqueta para mudar, como no *Sistema core*) e o
+  filtro *Cotador*. O botão **Novo requisito** cadastra o requisito na biblioteca e já o aloca no projeto, nas
+  jornadas marcadas.
 - **No projeto**, o painel **Requisitos por status** mostra, dos alocados, quantos há em cada status (clique
   para filtrar a lista) — é onde focar a escrita. A lista tem a coluna e o filtro *Status*.
 - **Comentários**: cada requisito tem uma seção de comentários (só texto), com autor, **data e hora

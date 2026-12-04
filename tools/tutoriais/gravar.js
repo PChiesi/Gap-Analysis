@@ -268,7 +268,7 @@ S['reuniao'] = {
     await wait(1200); await spotOff();
     await step(2, 'Clique num status — aqui, <b>Em definição</b> — para ver só esses requisitos na lista.', '.st-tile[data-pstatus=definicao]');
     await click('.st-tile[data-pstatus=definicao]'); await spotOff(); await wait(1400);
-    await step(3, '<b>Backlog</b> tira o requisito da entrega atual sem virar gap: ele fica para um segundo momento, na aba Backlog.', '#pj-list tr[data-id] [data-backlog=on]');
+    await step(3, 'O ícone de <b>backlog</b> (caixa), no fim da linha, tira o requisito da entrega atual sem virar gap: ele fica para um segundo momento, na aba Backlog.', '#pj-list tr[data-id] [data-backlog=on]');
     await click('#pj-list tr[data-id] [data-backlog=on]'); await spotOff(); await wait(1200);
     await scrollTo('.ds-page-head', 80);
     await step(4, 'Para a reunião com negócio e TI, clique em <b>Reunião</b>.', '.ds-page-head a[href$="/reuniao"]');
