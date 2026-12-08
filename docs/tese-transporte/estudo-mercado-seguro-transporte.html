@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tese do Transporte — Estudo de mercado do seguro de transportes</title>
+<style>
+  :root { --ink:#232836; --muted:#5d6270; --line:#e3ddd2; --bg:#faf8f4; --card:#fff; --accent:#3A404E; --sand:#E2D8C7; --ok:#2f7a4f; --warn:#a8701c; --bad:#a63d3d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  .bar { position:sticky; top:0; z-index:10; display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px 24px; background:var(--accent); color:#fff; }
+  .bar b { margin-right:auto; font-weight:600; }
+  .bar button { border:0; border-radius:8px; padding:7px 12px; background:var(--sand); color:var(--ink); font:inherit; font-size:14px; cursor:pointer; }
+  .bar button.on { background:#fff; outline:2px solid #fff; }
+  .bar .st { font-size:13px; opacity:.85; }
+  main { max-width:1040px; margin:0 auto; padding:32px 24px 80px; }
+  [contenteditable="true"] { outline:none; }
+  body.editing main { box-shadow: inset 0 0 0 2px #c9bfae; border-radius:12px; }
+  body.editing main :is(p,li,td,th,h1,h2,h3,h4):hover { background:#fff7e6; }
+  h1 { font-size:34px; line-height:1.2; margin:0 0 6px; }
+  h2 { font-size:25px; margin:48px 0 12px; padding-top:12px; border-top:2px solid var(--line); }
+  h3 { font-size:19px; margin:28px 0 8px; }
+  h4 { font-size:16px; margin:20px 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .meta { font-size:14px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; margin:12px 0 20px; background:var(--card); font-size:14.5px; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1ece3; font-weight:600; }
+  .box { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:10px; padding:14px 18px; margin:16px 0; }
+  .box.warn { border-left-color:var(--warn); background:#fffaf0; }
+  .box.ok { border-left-color:var(--ok); }
+  .toc { columns:2; font-size:15px; }
+  .toc a { color:var(--ink); }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:600; background:#eee6d8; }
+  .tag.ob { background:#f6dede; color:var(--bad); }
+  .tag.fa { background:#e2efe6; color:var(--ok); }
+  sup a { text-decoration:none; font-size:11px; }
+  ol.src li { font-size:14px; word-break:break-word; margin-bottom:4px; }
+  .timeline td:first-child { white-space:nowrap; font-weight:600; }
+  @media print { .bar { display:none; } body.editing main { box-shadow:none; } h2 { break-before:page; } }
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <b>Tese do Transporte · Estudo de mercado</b>
+  <span class="st" id="st"></span>
+  <button id="bEdit" title="Liga/desliga a edição do texto">✎ Editar texto</button>
+  <button id="bSave" title="Baixa uma cópia deste arquivo já com as suas edições">⬇ Salvar cópia (HTML)</button>
+  <button id="bPrint" title="Imprimir ou salvar em PDF">🖨 PDF</button>
+  <button id="bReset" title="Descarta as edições guardadas neste navegador e volta ao texto original do arquivo">↺ Descartar edições</button>
+</div>
+
+<main id="doc">
+<h1>Seguro de Transportes no Brasil</h1>
+<p class="sub">Estudo de mercado para a Tese do Transporte: o ramo, as modalidades, a regulação, como os grandes players atuam e o que a Yelum Seguros oferece hoje.</p>
+<p class="meta">Versão 1 · dezembro de 2026 · preparado com pesquisa na web; cada fato traz a fonte entre colchetes, listada ao final. Pontos não confirmados estão marcados como <b>a validar</b>.</p>
+
+<div class="box">
+<b>Como editar este documento.</b> Clique em <b>✎ Editar texto</b> na barra de cima e escreva direto no texto, nas tabelas e nos títulos. As edições ficam guardadas neste navegador automaticamente. Para mandar para alguém ou guardar a versão editada, use <b>⬇ Salvar cópia (HTML)</b>; para PDF, use <b>🖨 PDF</b>.
+</div>
+
+<h3>Sumário</h3>
+<div class="toc">
+<ol>
+<li><a href="#s1">Sumário executivo</a></li>
+<li><a href="#s2">O que é o ramo transportes</a></li>
+<li><a href="#s3">Modalidades e ramos SUSEP</a></li>
+<li><a href="#s4">Tipos de apólice, averbação e faturamento</a></li>
+<li><a href="#s5">Coberturas</a></li>
+<li><a href="#s6">Conceitos de subscrição e precificação</a></li>
+<li><a href="#s7">Legislação e regulação</a></li>
+<li><a href="#s8">Mercado e grandes players</a></li>
+<li><a href="#s9">Yelum Seguros</a></li>
+<li><a href="#s10">O que isso significa para a tese (core e cotador)</a></li>
+<li><a href="#s11">Lacunas e próximos passos</a></li>
+<li><a href="#s12">Fontes</a></li>
+</ol>
+</div>
+
+<h2 id="s1">1. Sumário executivo</h2>
+<ul>
+<li><b>Dois mundos no mesmo grupo SUSEP (06 – Transportes):</b> o seguro da <b>carga do dono da mercadoria</b> (embarcador: Transporte Nacional e Internacional) e os seguros de <b>responsabilidade civil do transportador</b> (RCTR-C, RC-DC, RC-V, RCTR-VI, RCTA-C, RCA-C, RCTF-C, RC-OTM). Eles têm segurados, coberturas, documentos e regras de cálculo diferentes; o cotador precisa tratar os dois.</li>
+<li><b>A regulação mudou de base entre 2023 e 2026.</b> A Lei 14.599/2023 tornou obrigatórios, para o transportador rodoviário de carga, o RCTR-C, o RC-DC e o RC-V, vinculados a um <b>PGR acordado entre transportador e sua seguradora</b> e a <b>uma única apólice por ramo, por segurado, vinculada ao RNTRC</b> [3][5][11]. A CNSP 472/2024 (RC do transportador), a CNSP 478/2024 (RC-V), a Resolução SUSEP 51/2025 (novo ramo do RC-V) e as normas da ANTT de 2025 completaram o quadro [3][11].</li>
+<li><b>O RC-V ganhou ramo próprio (0659)</b> e, segundo fonte secundária, a transição terminou em setembro de 2026: novos contratos para cumprir a obrigação devem sair nesse ramo [4]. <b>A ANTT passou a receber os dados das apólices direto das seguradoras</b> (prazo de 10/03/2026) e suspende o RNTRC de quem não comprova os seguros [11]. Isso é requisito de integração para o novo core.</li>
+<li><b>A Lei 15.040/2024 (marco legal do contrato de seguro)</b> passou a valer para riscos iniciados a partir de 11/12/2025, e as seguradoras republicaram condições gerais por isso (a Chubb indica essa data na capa das novas CGs) [7]. O cotador e os documentos precisam seguir os novos prazos e deveres de informação.</li>
+<li><b>Mercado concentrado e de corretor.</b> Pelo ranking compilado por uma corretora a partir de dados SUSEP (a validar), lideram Sompo (~R$ 1,0 bi), Tokio Marine (~R$ 755 mi) e Akad (~R$ 573 mi); a Yelum aparece em 11º (~R$ 199 mi), próxima da HDI (~R$ 206 mi) [9]. A distribuição é quase toda por corretor, com cotação comparativa online em corretoras digitais [9][12][14].</li>
+<li><b>Yelum Seguros</b> (nome atual da Liberty Seguros, hoje no Grupo HDI) oferece, segundo fontes de terceiros, <b>Transporte Nacional, Transporte Internacional, Transporte Fácil (micro e pequenas empresas), RCTR-C, RC-DC (antigo RCF-DC) e RCTR-VI</b> [9][10][13]. <b>Não foi possível ler o site oficial da Yelum</b> (bloqueado no ambiente da pesquisa); detalhes de coberturas e regras da Yelum devem ser confirmados com o material interno da companhia.</li>
+<li><b>Para o cotador</b>, os dados que mais pesam no preço e na aceitação são: modalidade, mercadoria (classe de risco), percurso/UF, valor médio e máximo por veículo (LMG), volume mensal embarcado, PGR/gerenciadora, histórico de sinistros e comissão. O capítulo 10 resume isso e o módulo de cotação no Gap Analysis detalha campo a campo.</li>
+</ul>
+
+<h2 id="s2">2. O que é o ramo transportes</h2>
+<p>O seguro de transportes protege mercadorias em trânsito, da origem ao destino, e a responsabilidade de quem as transporta. No Brasil, todos os ramos ficam no <b>grupo 06 – Transportes</b> da tabela de grupos e ramos da SUSEP (Circular SUSEP 682/2022, alterada pela Resolução SUSEP 51/2025) [3][11].</p>
+<table>
+<tr><th></th><th>Seguro da carga (embarcador)</th><th>Seguro de RC do transportador</th></tr>
+<tr><td><b>Quem contrata</b></td><td>Dono da mercadoria: indústria, comércio, importador, exportador</td><td>Transportador: ETC (empresa), TAC (autônomo), CTC (cooperativa), operador multimodal</td></tr>
+<tr><td><b>O que protege</b></td><td>A própria mercadoria contra perdas e danos no percurso (bem próprio)</td><td>A responsabilidade do transportador pelos danos à carga de terceiros que ele recebeu para transportar (e, no RC-V, danos a terceiros causados pelo veículo)</td></tr>
+<tr><td><b>Documento que inicia o risco</b></td><td>Nota fiscal / fatura comercial, conhecimento de embarque</td><td>CT-e (ou documento equivalente) e MDF-e [7]</td></tr>
+<tr><td><b>Obrigatoriedade</b></td><td>Facultativo para o embarcador (há leituras de mercado de que pessoa jurídica deve contratar, citando o Decreto-Lei 73/66 — <b>a validar</b>) [12]</td><td>RCTR-C, RC-DC e RC-V obrigatórios para o transportador rodoviário de carga (Lei 14.599/2023) [3][11]</td></tr>
+<tr><td><b>Território</b></td><td>Nacional ou internacional (importação/exportação)</td><td>RCTR-C: território nacional [7]; RCTR-VI: viagens internacionais (Mercosul/Carta Azul)</td></tr>
+</table>
+
+<h2 id="s3">3. Modalidades e ramos SUSEP</h2>
+<table>
+<tr><th>Modalidade</th><th>Nome completo</th><th>Quem contrata</th><th>O que cobre (resumo)</th><th>Ramo SUSEP</th><th>Situação</th></tr>
+<tr><td><b>Transporte Nacional</b></td><td>Seguro de Transporte Nacional do embarcador</td><td>Embarcador</td><td>Mercadoria em viagens dentro do Brasil, por qualquer modal; coberturas Ampla (A) ou Restritas (B, C) mais adicionais [12]</td><td>0621 [9]</td><td><span class="tag fa">Facultativo</span></td></tr>
+<tr><td><b>Transporte Internacional</b></td><td>Seguro de Transporte Internacional (importação e exportação)</td><td>Importador ou exportador, conforme o Incoterm</td><td>Mercadoria em viagem internacional; cláusulas do Institute (ICC A, B, C), guerra e greves</td><td>0622 [9]</td><td><span class="tag fa">Facultativo</span></td></tr>
+<tr><td><b>RCTR-C</b></td><td>RC do Transportador Rodoviário de Carga</td><td>Transportador rodoviário com RNTRC</td><td>Danos à carga por colisão, capotagem, abalroamento, tombamento, incêndio ou explosão do veículo [7]</td><td>0654 [9][11]</td><td><span class="tag ob">Obrigatório</span></td></tr>
+<tr><td><b>RC-DC</b> (antigo RCF-DC)</td><td>RC do Transportador Rodoviário por Desaparecimento de Carga</td><td>Transportador rodoviário com RNTRC</td><td>Roubo, furto simples ou qualificado, apropriação indébita, estelionato e extorsão durante o transporte [5][14]</td><td>0655 [9][11]</td><td><span class="tag ob">Obrigatório desde 01/07/2025</span> [6]</td></tr>
+<tr><td><b>RC-V</b></td><td>RC de Veículo – Transportador Rodoviário de Carga</td><td>Transportador; para TAC subcontratado, o contratante do frete por viagem ou em apólice coletiva [3]</td><td>Danos corporais e materiais a terceiros causados pelo veículo de carga, mesmo vazio; sem franquia obrigatória nas coberturas obrigatórias [3]</td><td>0659 [4] (a fonte NTC fala em "ramo 59" do grupo 06) [11]</td><td><span class="tag ob">Obrigatório</span></td></tr>
+<tr><td><b>RCTR-VI</b></td><td>RC do Transportador Rodoviário em Viagem Internacional (Carta Azul)</td><td>Transportador em viagens internacionais</td><td>Danos à carga (RCTR-VI-C) e danos a terceiros (Carta Azul) em viagens no Mercosul</td><td>0632 [9]</td><td>Exigido pelos acordos do Mercosul (a validar)</td></tr>
+<tr><td><b>RCTA-C</b></td><td>RC do Transportador Aéreo de Carga</td><td>Transportador aéreo</td><td>Danos à carga no transporte aéreo [13]</td><td>Grupo 06 (código a validar)</td><td>Regido pela CNSP 472/2024 [11]</td></tr>
+<tr><td><b>RCA-C</b></td><td>RC do Armador / Transportador Aquaviário de Carga</td><td>Transportador aquaviário</td><td>Danos à carga no transporte aquaviário, nacional e internacional [13]</td><td>0656 [9]</td><td>Regido pela CNSP 472/2024 [11]</td></tr>
+<tr><td><b>RCTF-C</b></td><td>RC do Transportador Ferroviário de Carga</td><td>Transportador ferroviário</td><td>Danos à carga no transporte ferroviário [13]</td><td>Grupo 06 (código a validar)</td><td>Regido pela CNSP 472/2024 [11]</td></tr>
+<tr><td><b>RC-OTM-C</b></td><td>RC do Operador de Transporte Multimodal de Carga</td><td>OTM habilitado</td><td>Danos à carga em operação multimodal, do recebimento à entrega</td><td>Grupo 06 (código a validar)</td><td>Regido pela CNSP 472/2024 [11]</td></tr>
+</table>
+<div class="box warn"><b>A validar:</b> os códigos 0621, 0622, 0632, 0654, 0655 e 0656 vêm de lista publicada por corretora [9]; o 0659 do RC-V vem de fonte secundária [4] e o NTC confirma 54/55/59 [11]. Conferir todos na Circular SUSEP 682/2022 consolidada com a Resolução SUSEP 51/2025 antes de parametrizar o core.</div>
+
+<h2 id="s4">4. Tipos de apólice, averbação e faturamento</h2>
+<table>
+<tr><th>Tipo</th><th>Como funciona</th><th>Uso típico</th></tr>
+<tr><td><b>Avulsa</b> (por embarque)</td><td>Uma apólice ou certificado para um único embarque, com IS igual ao valor da mercadoria; prêmio pago na emissão [12][13]</td><td>Embarcador eventual, importação/exportação pontual, pequenas empresas</td></tr>
+<tr><td><b>Aberta / averbável</b> (anual)</td><td>Apólice anual com condições e taxas fixadas; cada embarque é <b>averbado</b> e o prêmio é cobrado em <b>fatura mensal</b> sobre os valores averbados [7][12]</td><td>Embarcadores frequentes e todos os seguros de RC do transportador</td></tr>
+<tr><td><b>Ajustável</b></td><td>Prêmio calculado sobre a projeção anual de movimentação, cobrado antecipadamente e ajustado ao fim pela movimentação real [12]</td><td>Embarcador com volume previsível que não quer averbar embarque a embarque</td></tr>
+</table>
+<h3>Averbação</h3>
+<ul>
+<li>É a declaração de cada embarque à seguradora. No RC do transportador, deve ser feita <b>antes da saída do veículo</b>, com o envio eletrônico do <b>CT-e</b> em ordem numérica e, quando obrigatório, do <b>MDF-e</b> [7].</li>
+<li><b>Deixar de averbar qualquer embarque libera a seguradora de indenizar</b>, mesmo o embarque sinistrado que foi averbado, e o prêmio continua devido; a Chubb permite sanar pagando a diferença e provando casualidade e boa-fé [7].</li>
+<li>Na prática, a averbação é feita por integração do TMS/ERP com a seguradora ou com averbadoras (ATM, e similares), e é um dos principais pontos de integração do core [14].</li>
+</ul>
+<h3>Prêmio e faturamento no RC do transportador</h3>
+<ul>
+<li><b>Prêmio inicial</b> cobrado na emissão sobre o <b>LMG por veículo/acúmulo</b>; é aumentado se o LMG subir e compensado na última conta mensal [7].</li>
+<li><b>Prêmio das viagens</b> = valor das mercadorias declaradas no CT-e/averbação × taxas da seguradora, faturado mensalmente numa única fatura [7].</li>
+<li>Vencimento em até 30 dias da emissão do documento de cobrança; falta de pagamento do prêmio inicial ou da fatura cancela a apólice (mantidos os embarques averbados e pagos até o fim da viagem) [7].</li>
+<li><b>IOF de 7,38%</b> sobre o prêmio [12]. Corretoras citam, para o embarcador nacional, taxas da ordem de 0,02% a 0,07% sobre o valor da mercadoria e prêmio mínimo mensal (ex.: R$ 600) — números ilustrativos, <b>a validar</b> [12][15].</li>
+</ul>
+
+<h2 id="s5">5. Coberturas</h2>
+<h3>5.1 Transporte Nacional (embarcador)</h3>
+<table>
+<tr><th>Cobertura básica</th><th>Resumo</th></tr>
+<tr><td><b>Ampla (A)</b></td><td>Todos os riscos de perda ou dano material à mercadoria, salvo os excluídos. Normalmente inclui roubo quando contratado.</td></tr>
+<tr><td><b>Restrita (B)</b></td><td>Riscos nomeados: acidentes com o veículo (colisão, capotagem, tombamento, abalroamento), incêndio, explosão, e alguns eventos adicionais definidos pela seguradora (ex.: queda na carga e descarga).</td></tr>
+<tr><td><b>Restrita (C)</b></td><td>Só os riscos nomeados mais graves: acidente com o veículo transportador, incêndio e explosão.</td></tr>
+</table>
+<p>A tripartição A/B/C é citada pelo mercado [12]; o conteúdo exato de cada uma varia por seguradora e deve ser lido nas condições gerais de cada produto. Adicionais comuns: <b>roubo e furto</b>, carga e descarga e içamento, percurso fluvial complementar, impostos suspensos, lucros esperados, cargas especiais/excepcionais, e cláusulas para móveis, obras de arte, animais vivos, contêineres e veículos [15].</p>
+<h3>5.2 Transporte Internacional</h3>
+<ul>
+<li>Coberturas pelas <b>Institute Cargo Clauses</b> (ICC A – todos os riscos; ICC B e ICC C – riscos nomeados), com cláusulas de <b>guerra</b> e <b>greves</b> à parte.</li>
+<li>Quem segura depende do <b>Incoterm</b> (ex.: em CIF/CIP o vendedor contrata; em FOB/FCA/EXW o comprador). O cotador precisa do Incoterm, do trecho coberto (porta a porta, porto a porto), da moeda, do câmbio e da IS (normalmente valor CIF + lucro esperado, ex.: 10%).</li>
+<li>Verificação de <b>sanções e embargos</b> (segurado, beneficiário, navio, países) é cláusula padrão nas CGs atuais [7].</li>
+</ul>
+<h3>5.3 RCTR-C</h3>
+<p><b>Básica:</b> responsabilidade do transportador por danos materiais à carga de terceiros transportada no território nacional com CT-e, causados por colisão, capotagem, abalroamento ou tombamento do veículo, e incêndio ou explosão no veículo (incluindo incêndio em depósitos de início, pernoite, transbordo e destino, conforme a CG) [7]. É contratada a primeiro risco absoluto (Mapfre) e os adicionais não podem ser contratados sozinhos [7].</p>
+<p><b>Coberturas adicionais encontradas nas CGs da Chubb e da Tokio Marine</b> [7]:</p>
+<table>
+<tr><th>Chubb (nº)</th><th>Tokio Marine (nº)</th></tr>
+<tr><td>01 Operações de carga/descarga/içamento</td><td>001 Carga, descarga e içamento (com aparelhagem)</td></tr>
+<tr><td>02 Percurso complementar fluvial</td><td>002 Percurso complementar fluvial</td></tr>
+<tr><td>03 Impostos suspensos e/ou benefícios internos</td><td>003 A/B Impostos suspensos ou recolhidos</td></tr>
+<tr><td>04 Cargas excepcionais/especiais</td><td>004 Cargas excepcionais/especiais</td></tr>
+<tr><td>05 Avarias não atribuídas a acidentes rodoviários</td><td>005 A/B Avarias particulares</td></tr>
+<tr><td>06 Carga e descarga sem aparelhagem</td><td>007 Carga e descarga sem aparelhagem</td></tr>
+<tr><td>07 Paralisação de máquinas frigoríficas</td><td>006 Paralisação de máquinas frigoríficas; 010 Deterioração em ambiente frigorificado</td></tr>
+<tr><td>09 Prorrogação de prazo para incêndio/explosão</td><td>011 Destruição de salvados</td></tr>
+<tr><td>10 e 13 Limpeza, contenção e destinação de poluentes/perigosos</td><td>009 A/B Despesas com limpeza / limpeza de pista</td></tr>
+<tr><td>14 Frete; 15 Perda de frete</td><td>008 Frete</td></tr>
+<tr><td>16 RC por perdas financeiras e lucros cessantes</td><td>012 Desaparecimento de carga; 013 Roubo parcial</td></tr>
+<tr><td>17 RC por veículos trafegando por meios próprios; 18 RC por danos causados pela carga</td><td>014 RC de veículos por meios próprios; 015 Danos pessoais e materiais em acidente com o veículo (TAC)</td></tr>
+<tr><td>Custos de defesa; Contenção e salvamento</td><td>Contenção limitada a 1% do LMG, até R$ 5 mil por evento</td></tr>
+</table>
+<p><b>Cláusulas específicas</b> recorrentes: mudanças de móveis, animais vivos, objetos de arte, contêineres, veículos por meios próprios, beneficiário, arbitragem, obrigatoriedade do RNTRC, franquia/POS, cosseguro, gerenciamento de risco, CT-e subcontratado, commodities, veículos novos/usados, sanções e embargos, doenças transmissíveis, eventos cibernéticos, guerra [7].</p>
+<p><b>Bens não cobertos</b> (padrão): dinheiro, cheques, títulos, joias, pedras e metais preciosos, bilhetes de loteria, vales, documentos [7]. <b>Bens com condições próprias:</b> obras de arte, mudanças, animais vivos, contêineres, veículos por meios próprios [7].</p>
+<h3>5.4 RC-DC</h3>
+<p>Cobre o desaparecimento da carga durante o transporte: roubo (total ou parcial), furto simples e qualificado, apropriação indébita, estelionato e extorsão simples ou mediante sequestro [5]; corretoras citam também roubo em depósito do transportador e pirataria em percurso fluvial [14]. A aceitação e o limite dependem fortemente do PGR (rastreamento, iscas, escolta, consulta de motorista) e da classe da mercadoria (gerais, específicas, restritas, excluídas) [14].</p>
+<h3>5.5 RC-V</h3>
+<p>Danos corporais e materiais a terceiros causados pelo veículo usado no transporte rodoviário de carga, inclusive sem carga; proibida franquia ou participação obrigatória nas coberturas obrigatórias; para TAC subcontratado, a apólice é feita por viagem pelo contratante, em nome do TAC, ou em apólice coletiva [3].</p>
+
+<h2 id="s6">6. Conceitos de subscrição e precificação</h2>
+<table>
+<tr><th>Conceito</th><th>O que é</th><th>Impacto no cotador</th></tr>
+<tr><td><b>LMG</b> – Limite Máximo de Garantia</td><td>Valor máximo que a seguradora assume por veículo/acúmulo; acima dele, o segurado deve pedir aceitação com 3 dias úteis de antecedência (silêncio = aceitação tácita) [7]</td><td>Campo central da cotação; define o prêmio inicial e a alçada de aceitação</td></tr>
+<tr><td><b>IS</b> – Importância Segurada</td><td>Por embarque, o valor total das mercadorias no CT-e/NF averbado [7]</td><td>Base do prêmio das viagens</td></tr>
+<tr><td><b>Acúmulo</b></td><td>Concentração de mercadorias em depósito, pátio, porto ou transbordo</td><td>Limite próprio e pergunta sobre locais de armazenagem</td></tr>
+<tr><td><b>Sublimites / limite diferenciado</b></td><td>Limites menores por mercadoria, faixa de valor ou cobertura (ex.: exige isca acima de certo valor) [14]</td><td>Tabela de limites por mercadoria e por medida de PGR</td></tr>
+<tr><td><b>POS / franquia</b></td><td>Participação obrigatória do segurado (% do prejuízo com mínimo) ou franquia fixa</td><td>Por cobertura; RC-V não pode ter franquia obrigatória [3]</td></tr>
+<tr><td><b>Classe da mercadoria</b></td><td>Gerais, específicas, restritas e excluídas [14]</td><td>Fator de taxa e regra de aceitação</td></tr>
+<tr><td><b>PGR</b> – Plano de Gerenciamento de Riscos</td><td>Medidas de prevenção (rastreamento, escolta, iscas, consulta de motorista, rotas e horários) acordadas entre transportador e seguradora, em documento à parte; obrigatório para RCTR-C e RC-DC [3][7][11]</td><td>Bloco próprio na cotação, ligado a faixas de valor</td></tr>
+<tr><td><b>Gerenciadora de risco</b></td><td>Empresa que monitora a viagem e consulta motoristas [12]</td><td>Lista de gerenciadoras homologadas</td></tr>
+<tr><td><b>DDR</b> – Dispensa do Direito de Regresso</td><td>Carta em que o seguro do embarcador abre mão de cobrar o transportador; não dispensa os seguros obrigatórios do transportador [5][11]</td><td>Pergunta e cláusula; afeta o preço do embarcador</td></tr>
+<tr><td><b>Vistoria conjunta</b></td><td>Constatação de perdas feita por contratante e transportador e suas seguradoras (CNSP 472/2024) [3]</td><td>Afeta regulação de sinistro, não a cotação</td></tr>
+</table>
+<h3>Dados que o mercado pede para cotar o RC do transportador</h3>
+<p>Quantidade mensal de embarques, valor mensal embarcado, valor médio e máximo transportado por veículo, LMG desejado, tipos de mercadoria, percursos/UFs, frota (própria, agregada, terceiros), gerenciadora de risco e histórico de sinistros [9][12]; mais o questionário de avaliação de risco, que faz parte da proposta (Tokio Marine) [7].</p>
+
+<h2 id="s7">7. Legislação e regulação</h2>
+<table class="timeline">
+<tr><th>Data</th><th>Norma</th><th>O que muda</th></tr>
+<tr><td>1966</td><td>Decreto-Lei 73/1966</td><td>Sistema Nacional de Seguros Privados; base dos seguros obrigatórios</td></tr>
+<tr><td>2007</td><td>Lei 11.442/2007</td><td>Transporte rodoviário de cargas por conta de terceiros; art. 13 trata dos seguros do transportador [5]</td></tr>
+<tr><td>18/12/2022</td><td>Circular SUSEP 682/2022</td><td>Tabela de grupos e ramos (grupo 06 – Transportes) [11]</td></tr>
+<tr><td>29/12/2022</td><td>MP 1.153/2022</td><td>Origem da mudança do art. 13 [3]</td></tr>
+<tr><td>19/06/2023</td><td><b>Lei 14.599/2023</b></td><td>RCTR-C, RC-DC e RC-V obrigatórios para o transportador; PGR acordado com a seguradora; o contratante pode exigir medidas extras às suas custas; uma apólice por ramo, por segurado, vinculada ao RNTRC [5][11]</td></tr>
+<tr><td>Out/2023</td><td>Ofício Circular SUSEP 2/2023</td><td>Contratos anteriores à lei seguem até o fim da vigência; DDR não dispensa o seguro obrigatório [3][11]</td></tr>
+<tr><td>25/09/2024</td><td><b>Resolução CNSP 472/2024</b></td><td>Regras gerais de RCTA-C, RCA-C, RCTF-C, RCTR-C, RC-OTM-C e RC-DC; PGR (art. 37) fica entre segurado e seguradora; vistoria conjunta [3][11]</td></tr>
+<tr><td>26–27/12/2024</td><td><b>Resolução CNSP 478/2024</b></td><td>RC-V: danos a terceiros pelo veículo, TAC por viagem ou coletiva, sem franquia obrigatória [3]</td></tr>
+<tr><td>09/12/2024</td><td>Lei 15.040/2024</td><td>Marco legal do contrato de seguro; vale para riscos a partir de 11/12/2025, o que motivou novas CGs [7]</td></tr>
+<tr><td>06/05/2025</td><td><b>Resolução SUSEP 51/2025</b></td><td>Cria o ramo do RC-V no grupo 06; RC-DC (ramo 55) passa a obrigatório e é renomeado [6][11]</td></tr>
+<tr><td>01/07/2025</td><td>Início da obrigatoriedade</td><td>RC-V e RC-DC obrigatórios (aviso Senior/SUSEP) [6]</td></tr>
+<tr><td>17/07/2025</td><td>Resolução ANTT 6.068/2025</td><td>Registro no RNTRC exige RCTR-C, RC-DC e RC-V [11]</td></tr>
+<tr><td>07/08/2025</td><td>Portaria ANTT/SUROC 27/2025</td><td>Seguradoras enviam automaticamente os dados das apólices à ANTT (prazo 10/03/2026); RNTRC suspenso sem comprovação [11]</td></tr>
+<tr><td>Set/2026</td><td>Fim da transição do RC-V</td><td>Novos contratos devem ser emitidos e registrados no ramo específico 0659 (fonte secundária, <b>a validar</b>) [4]</td></tr>
+</table>
+<h3>Outras exigências que tocam a cotação e a emissão</h3>
+<ul>
+<li><b>SRO</b> (registro de operações na SUSEP) para apólices, endossos e averbações.</li>
+<li><b>PLD/FT</b> (Circular SUSEP 612/2020), <b>LGPD</b> e listas de sanções no internacional.</li>
+<li><b>IOF</b> de 7,38% sobre o prêmio [12].</li>
+<li>Deveres de informação e prazos de análise da proposta: as CGs atuais usam 25 dias (Chubb, Tokio) ou 15 dias (Mapfre), com suspensão quando faltam documentos [7]. Pedido de cotação não é proposta (Tokio) [7].</li>
+</ul>
+
+<h2 id="s8">8. Mercado e grandes players</h2>
+<h3>8.1 Tamanho relativo (ranking compilado por corretora)</h3>
+<table>
+<tr><th>#</th><th>Seguradora</th><th>Prêmio emitido (R$)</th><th>Destaques citados</th></tr>
+<tr><td>1</td><td>Sompo</td><td>1.024.294.102</td><td>Líder do ranking; forte em RC do transportador e embarcador</td></tr>
+<tr><td>2</td><td>Tokio Marine</td><td>755.338.713</td><td>Produtos "Pequeno Embarcador" e "Pequeno Transportador"</td></tr>
+<tr><td>3</td><td>Akad (ex-Argo)</td><td>572.972.049</td><td>Crescimento forte e operação digital</td></tr>
+<tr><td>4</td><td>Sura</td><td>420.763.049</td><td>Parcelamento sem juros</td></tr>
+<tr><td>5</td><td>Essor</td><td>403.017.240</td><td>Premiada em inovação digital em transportes (2022)</td></tr>
+<tr><td>6</td><td>Allianz</td><td>401.399.407</td><td></td></tr>
+<tr><td>7</td><td>Chubb</td><td>388.023.851</td><td>CGs completas de RCTR-C, RCTR-VI e Carta Azul revisadas em 12/2025</td></tr>
+<tr><td>8</td><td>AXA</td><td>264.340.030</td><td>RCTR-VI e RC do transportador; venda por corretor</td></tr>
+<tr><td>9</td><td>Porto Seguro</td><td>212.943.909 (dado de 2021)</td><td>"Transportes Mais Simples", "Embarcador" e "Embarcador Programável"</td></tr>
+<tr><td>10</td><td>HDI</td><td>205.828.361</td><td>Grupo HDI (com Yelum e Aliro)</td></tr>
+<tr><td>11</td><td>Yelum</td><td>199.055.130</td><td>Ex-Liberty; ver capítulo 9</td></tr>
+<tr><td>12</td><td>Mapfre</td><td>180.279.799</td><td>"Mapfre Cargo Light" para PMEs (até R$ 200 mil em mercadorias, 2021)</td></tr>
+</table>
+<div class="box warn"><b>A validar:</b> fonte [9] é uma corretora; os valores aparecem rotulados como 2024, mas o texto fala em 2021 e Porto está com dado de 2021. Antes de usar em apresentação, extrair o ranking oficial no SES/SUSEP (grupo 06, ramos 0621, 0622, 0654, 0655, 0659) para 2025.</div>
+<h3>8.2 Como os players se comportam</h3>
+<ul>
+<li><b>Distribuição por corretor:</b> AXA, Yelum e as demais vendem por corretor; corretoras digitais (Mutuus, BrSeguro) cotam em até 10 seguradoras e prometem emissão em 24–48 h [9][12][15][16].</li>
+<li><b>Produtos simplificados para PME:</b> Tokio (Pequeno Embarcador/Transportador), Porto (Transportes Mais Simples), Mapfre (Cargo Light), Yelum (Transporte Fácil) [9]. É a fatia mais "cotável" automaticamente.</li>
+<li><b>Cotação com questionário online</b> e pergunta sobre gerenciadora de risco e consulta de motoristas [12].</li>
+<li><b>Revisão de condições gerais</b> em 2025–2026 por causa da Lei 15.040/2024 e das CNSP 472/478: Chubb (11/12/2025), Tokio (25/04/2026), Sompo (04/12/2025, RCTR-VI), Zurich (21/05/2026) [7][17].</li>
+<li><b>Grupo HDI</b> (HDI, Yelum, Aliro) integra marcas, investe em Portal do Corretor e ferramentas digitais de cotação e emissão; o Diretor de Transporte e Equipamentos, Marcos Siqueira, destacou na ExpoCIST 2026 o período de adaptação às novas regras e o acesso de autônomos (TAC) ao seguro [18][19].</li>
+</ul>
+
+<h2 id="s9">9. Yelum Seguros</h2>
+<div class="box warn"><b>Limitação da pesquisa:</b> o site oficial (yelumseguros.com.br) e o antigo site da Liberty ficaram inacessíveis no ambiente usado para a pesquisa. As informações abaixo vêm de fontes de terceiros (corretoras, parceiros, imprensa). Nada sobre coberturas, taxas, limites ou regras de aceitação da Yelum foi inventado: onde não há fonte, está indicado como lacuna.</div>
+<h3>Quem é</h3>
+<ul>
+<li>Yelum é o novo nome da <b>Liberty Seguros</b>, após a aquisição pelo Grupo Talanx e integração ao <b>Grupo HDI</b> (troca de marca em 2024) [10]. Opera no Brasil desde 1996, segundo parceiro [13].</li>
+<li>O Grupo HDI integra HDI Seguros, Yelum e Aliro; presença em 98,9% dos municípios, mais de 4 milhões de clientes e cerca de 30 mil corretores ativos [19].</li>
+<li>Prêmio emitido em transportes de ~R$ 199 mi no ranking da corretora (11º lugar, a validar) [9].</li>
+<li>Yelum foi patrocinadora ouro da ExpoCIST 2026 (Campinas), com painel do Grupo HDI sobre as mudanças do seguro de transportes [18].</li>
+</ul>
+<h3>O que oferece em transportes (segundo as fontes)</h3>
+<table>
+<tr><th>Produto</th><th>Público</th><th>Fonte</th></tr>
+<tr><td>Transporte Nacional</td><td>Embarcador</td><td>[9][16] e página oficial "Transporte Nacional" (não lida)</td></tr>
+<tr><td>Transporte Internacional</td><td>Importador / exportador</td><td>[9] e FAQ oficial de coberturas nacional e internacional (não lida)</td></tr>
+<tr><td>Transporte Fácil</td><td>Micro e pequenas empresas</td><td>[9][10]</td></tr>
+<tr><td>RC Transportador – RCTR-C</td><td>Transportador rodoviário</td><td>[9][13]</td></tr>
+<tr><td>RCF-DC / RC-DC</td><td>Transportador rodoviário</td><td>[9][13] — parceiro descreve cobertura para colisões, abalroamentos, roubo, furto e contêineres vazios</td></tr>
+<tr><td>RCTR-VI</td><td>Transportador em viagem internacional</td><td>[10]</td></tr>
+<tr><td>RC-V</td><td>—</td><td><b>Não encontrado</b> em nenhuma fonte; confirmar internamente</td></tr>
+</table>
+<h3>Lacunas sobre a Yelum (para preencher com material interno)</h3>
+<ul>
+<li>Coberturas básicas e adicionais de cada produto, cláusulas e números de processo SUSEP.</li>
+<li>Regras de aceitação, mercadorias restritas, tabela de PGR por faixa de valor e gerenciadoras aceitas.</li>
+<li>Faixas de comissão, prêmio mínimo, custo de apólice e parcelamento.</li>
+<li>Como funciona hoje a averbação (portal próprio, averbadoras) e a emissão no core atual.</li>
+<li>Se há oferta de RC-V no ramo 0659 e de RCTA-C, RCA-C, RCTF-C, RC-OTM.</li>
+</ul>
+
+<h2 id="s10">10. O que isso significa para a tese (core e cotador)</h2>
+<ol>
+<li><b>Dois fluxos no mesmo cotador:</b> embarcador (nacional/internacional; avulsa, aberta, ajustável) e transportador (RCTR-C + RC-DC + RC-V como "pacote obrigatório", mais RCTR-VI e outros modais). A escolha da modalidade abre e fecha blocos.</li>
+<li><b>Regras novas que o cotador precisa travar:</b> uma apólice por ramo, por segurado e por RNTRC; PGR obrigatório no RCTR-C e RC-DC; RC-V no ramo 0659 e sem franquia obrigatória; TAC por viagem ou coletiva no RC-V.</li>
+<li><b>Dados de risco que formam o preço:</b> mercadoria (classe e % na carteira), percurso (UF de origem/destino, matriz %), valor médio e máximo por veículo (LMG), volume mensal, frota, PGR, histórico de sinistros, comissão.</li>
+<li><b>Saídas da cotação:</b> prêmio inicial sobre o LMG, taxa por embarque (por mercadoria/percurso), prêmio mínimo mensal, IOF, demonstrativo, validade, PDF para o corretor e conversão em proposta com questionário.</li>
+<li><b>Integrações:</b> Receita (CNPJ), ANTT (RNTRC e envio de apólices), averbadoras/TMS (CT-e, MDF-e), gerenciadoras, câmbio (internacional), sanções, SRO.</li>
+<li><b>Subscrição:</b> alçadas por LMG, mercadoria e sinistralidade; consulta a resseguro facultativo acima da capacidade automática.</li>
+</ol>
+<p>O detalhamento campo a campo está no <b>módulo de cotação</b> criado no Gap Analysis (projeto "Cotador de Transporte — Módulo de Cotação").</p>
+
+<h2 id="s11">11. Lacunas e próximos passos</h2>
+<ul>
+<li>Obter internamente as CGs e o manual de subscrição atuais da Yelum para cada produto de transporte.</li>
+<li>Extrair do SES/SUSEP o ranking oficial do grupo 06 (2025) para substituir o da seção 8.1.</li>
+<li>Confirmar os códigos de ramo (Circular 682/2022 consolidada) e a data de fim da transição do RC-V.</li>
+<li>Ler as CGs de Sompo, Allianz, Porto e AXA para completar o comparativo de coberturas adicionais.</li>
+</ul>
+
+<h2 id="s12">12. Fontes</h2>
+<ol class="src">
+<li>Circular SUSEP 682/2022 (tabela de grupos e ramos): https://www.normasbrasil.com.br/norma/circular-682-2022_440568.html</li>
+<li>Resolução SUSEP 51/2025: https://www.normasbrasil.com.br/norma/resolucao-51-2025_477664.html</li>
+<li>SUSEP — Publicada norma sobre o RC-V do transportador de cargas (dez/2024): https://www.gov.br/susep/pt-br/central-de-conteudos/noticias/2024/dezembro/publicada-norma-sobre-o-seguro-de-responsabilidade-civil-de-veiculo-rc-v-do-transportador-de-cargas</li>
+<li>Legismap — SUSEP encerra transição do RC-V e exige ramo específico: https://legismap.com.br/conteudos/artigos-e-noticias/susep-encerra-transicao-do-rc-v-e-exige-ramo-especifico-nos-novos-contratos</li>
+<li>Lockton — Os reflexos da Lei nº 14.599 nos seguros de transportes: https://global.lockton.com/br/pt/noticia/os-reflexos-da-lei-no-14-599</li>
+<li>Senior — Aviso SUSEP: seguro obrigatório para transportadores a partir de julho/2025: https://documentacao.senior.com.br/exigenciaslegais/avisos/2025-06-12-aviso-susep-seguro-obrigatorio-para-transportadores-de-carga-a-partir-de-julho-2025</li>
+<li>Condições gerais RCTR-C — Chubb (a partir de 11/12/2025): https://www.chubb.com/content/dam/chubb-sites/chubb-com/br-pt/condicoes-gerais/transportes-e-maritimos/rctr-c-processo-susep-15414-001656-2005-78-versao-a-partir-de-11-12-2025.pdf · Tokio Marine (25/04/2026): https://www.tokiomarine.com.br/wp-content/uploads/2026/04/responsabilidade-civil-do-transportador-rodoviario-condicoes-gerais-25042026v01.pdf · Mapfre (v5.2): https://www.mapfre.com.br/media/CG_RCTR-C_v52.pdf</li>
+<li>Resolução CNSP 472/2024: https://www.normasbrasil.com.br/norma/resolucao-472-2024_465248.html</li>
+<li>Mutuus — Seguradora de transportes: como escolher (ranking e produtos): https://www.mutuus.net/blog/seguradora-de-transportes-quais-as-melhores/</li>
+<li>Mutuus — Yelum Seguradora: guia completo: https://www.mutuus.net/blog/yelum-seguradora/</li>
+<li>NTC&amp;Logística — Seguro no TRC (ago/2025): https://www.portalntc.org.br/wp-content/uploads/marcosaurelio-conet-bg-agosto25.pdf</li>
+<li>Mutuus — Seguro de transporte nacional do embarcador: https://www.mutuus.net/blog/seguro-de-transporte-nacional-do-embarcador-saiba-tudo/</li>
+<li>RB Transportes — Proteção de mercadorias com a Yelum: https://www.rbtransp.com.br/servicos/seguro/10 · Insert Seguros — Quais seguros de transporte existem: https://insertseguros.com.br/quais-seguros-de-transporte-existem/</li>
+<li>Mutuus — RCF-DC (atual RC-DC): https://www.mutuus.net/blog/rcf-dc-seguro-roubo-de-carga/</li>
+<li>Cobli — Seguro de carga: tipos e coberturas: https://www.cobli.co/blog/seguro-de-carga/ · BrSeguro — RCTR-C e RC-DC: https://www.brseguro.com/seguro-responsabilidade-civil/seguro-rctr-c-rcf-dc-cargas</li>
+<li>Maior Seguros — Yelum Seguros: https://www.maiorseguros.com.br/yelum-seguros/ · AXA — Seguro RCTR-VI: https://axa.com.br/central-de-conteudo/detalhes/seguro-rctr-vi-proteja-sua-transportadora</li>
+<li>Sompo — CG RCTR-VI-C (a partir de 04/12/2025): https://sompo.com.br/documents/d/guest/0632-rctr-vi-c-a-partir-de-2025-12-04 · Zurich — CG RC Transportador (a partir de 21/05/2026): https://edge.sitecorecloud.io/zurichinsurf8c0-zwpshared-prod-d824/media/project/zurich-headless/brazil/docs/transporte/rc-transportador/condicao-geral---processo-susep-15414628051_2026-53---vigencia-a-partir-de-21052026.pdf (citadas pela data de vigência; conteúdo não lido)</li>
+<li>CQCS — HDI e Yelum levam debate sobre mudanças no seguro de transportes ao ExpoCIST (mar/2026): https://cqcs.com.br/noticia/hdi-e-yelum-levam-debate-sobre-mudancas-no-seguro-de-transportes-ao-expocist/</li>
+<li>Sonho Seguro — Grupo HDI reforça aposta no Norte e Nordeste com integração de marcas (mar/2026): https://www.sonhoseguro.com.br/2026/03/grupo-hdi-reforca-aposta-no-norte-e-nordeste-com-integracao-de-marcas-e-foco-nos-corretores/</li>
+</ol>
+</main>
+
+<script>
+(function () {
+  const KEY = 'tese-transporte-estudo-v1';
+  const doc = document.getElementById('doc'), st = document.getElementById('st');
+  const bEdit = document.getElementById('bEdit');
+  const saved = localStorage.getItem(KEY);
+  if (saved) { doc.innerHTML = saved; st.textContent = 'Com edições guardadas neste navegador'; }
+  let timer;
+  function setEdit(on) {
+    doc.contentEditable = on ? 'true' : 'false';
+    document.body.classList.toggle('editing', on);
+    bEdit.classList.toggle('on', on);
+    bEdit.textContent = on ? '✓ Editando (clique para parar)' : '✎ Editar texto';
+  }
+  bEdit.onclick = () => setEdit(doc.contentEditable !== 'true');
+  doc.addEventListener('input', () => {
+    clearTimeout(timer); st.textContent = 'Salvando…';
+    timer = setTimeout(() => { localStorage.setItem(KEY, doc.innerHTML); st.textContent = 'Edições salvas neste navegador · ' + new Date().toLocaleTimeString('pt-BR'); }, 600);
+  });
+  document.getElementById('bSave').onclick = () => {
+    const wasOn = doc.contentEditable === 'true'; setEdit(false);
+    const clone = document.documentElement.cloneNode(true);
+    const html = '<!DOCTYPE html>\n' + clone.outerHTML;
+    setEdit(wasOn);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    a.download = 'estudo-mercado-seguro-transporte.html'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  document.getElementById('bPrint').onclick = () => { setEdit(false); window.print(); };
+  document.getElementById('bReset').onclick = () => {
+    if (confirm('Descartar as edições guardadas neste navegador e voltar ao texto do arquivo?')) { localStorage.removeItem(KEY); location.reload(); }
+  };
+  setEdit(false);
+})();
+</script>
+</body>
+</html>

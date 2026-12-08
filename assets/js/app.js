@@ -907,6 +907,23 @@
     if (location.hash === '#/' || location.hash === '') rerender(); else go('#/');
   }
 
+  /* ----- Módulo de Cotação de Transporte (Tese do Transporte) ----- */
+  const cotacaoTrFaltando = () => !Store.state.projects.some(p => UI.normalizeText(p.name) === UI.normalizeText(SeedCotacaoTransporte.PROJECT_NAME));
+  async function loadCotacaoTransporte() {
+    if (Team.connected) {
+      const ok = await UI.confirm({
+        title: 'Carregar o módulo de cotação no arquivo da equipe?',
+        message: `O projeto “${esc(SeedCotacaoTransporte.PROJECT_NAME)}”, com ${SeedCotacaoTransporte.COUNT} requisitos de cotação em ${SeedCotacaoTransporte.BLOCOS.length} blocos, vai aparecer para todos. Nada do que já existe é apagado.`,
+        confirmText: 'Carregar para a equipe',
+      });
+      if (!ok) return;
+    }
+    const res = SeedCotacaoTransporte.run();
+    if (!res.created) { UI.toast('O módulo de cotação de Transporte já está carregado'); return; }
+    UI.toast(`Módulo de cotação de Transporte criado · ${UI.plural(res.newReqs, 'requisito novo', 'requisitos novos')}`);
+    go('#/projeto/' + res.created.id);
+  }
+
   function ProjectsView() {
     const st = vs.projects;
     const { projects, requirements } = Store.state;
@@ -925,6 +942,7 @@
         <div><h1>Projetos</h1><p>Suas especificações e quanto cada uma cobre da biblioteca de requisitos.</p></div>
         <div class="row gap-2">
           ${projects.length ? `<button class="btn" data-act="xlsx-all" title="Planilha com todos os projetos, a alocação de cada um, a biblioteca e os produtos">${icon('grid')}Exportar Excel</button>` : ''}
+          ${cotacaoTrFaltando() ? `<button class="btn" data-act="seed-cot-tr" title="Cria o projeto Cotador de Transporte — Módulo de Cotação: todos os campos e regras para cotar seguros de transporte, organizados por bloco">${icon('sparkles')}Módulo de cotação (Transporte)</button>` : ''}
           ${transporteFaltando() ? `<button class="btn" data-act="seed-tr" title="Cria 4 projetos completos de seguro de transporte (RC do transportador, avulsa, anual e internacional) para demonstração">${icon('sparkles')}Exemplo de Transporte</button>` : ''}
           <button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>
         </div>
@@ -951,7 +969,7 @@
           iconName: 'folder', title: 'Crie seu primeiro projeto',
           text: 'Um projeto representa uma especificação. Você aloca nele os requisitos da biblioteca e acompanha o que está faltando.',
           actions: `<button class="btn btn-primary" data-act="new">${icon('plus')}Novo projeto</button>` +
-            (!requirements.length ? `<button class="btn" data-act="seed">${icon('sparkles')}Carregar dados de exemplo</button>` : '') + `<button class="btn" data-act="seed-tr">${icon('sparkles')}Exemplo de Transporte</button>`,
+            (!requirements.length ? `<button class="btn" data-act="seed">${icon('sparkles')}Carregar dados de exemplo</button>` : '') + `<button class="btn" data-act="seed-tr">${icon('sparkles')}Exemplo de Transporte</button><button class="btn" data-act="seed-cot-tr">${icon('sparkles')}Módulo de cotação (Transporte)</button>`,
         })}</div>`;
         return;
       }
@@ -1004,6 +1022,7 @@
           if (t.dataset.act === 'new') projectModal(null);
           if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
           else if (t.dataset.act === 'seed-tr') loadTransporte();
+          else if (t.dataset.act === 'seed-cot-tr') loadCotacaoTransporte();
           else if (t.dataset.act === 'xlsx-all') exportExcel();
         });
         root.addEventListener('keydown', e => { const c = e.target.closest('[data-open]'); if (c && e.key === 'Enter') go('#/projeto/' + c.dataset.open); });
@@ -2455,6 +2474,13 @@
           </div>
           <p class="subtle xs">“Carregar” só acrescenta (o que já existe continua). “Começar do zero” apaga tudo antes.</p>
         </div>
+        <div class="card card-pad tip-card demo-card">
+          <div class="row gap-2 strong">${icon('sparkles')}Módulo de cotação — Transporte</div>
+          <p class="small muted">Projeto <b>${esc(SeedCotacaoTransporte.PROJECT_NAME)}</b>: ${SeedCotacaoTransporte.COUNT} requisitos da jornada <b>Cotação</b> em ${SeedCotacaoTransporte.BLOCOS.length} blocos (identificação, produto e modalidade, segurado, corretor, comissão, vigência, operação, mercadoria, viagem, frota, PGR, coberturas, limites, histórico, cálculo, pagamento, subscrição, saída e regulatório), para embarcador e RC do transportador. Entra sem avaliação de core/cotador, para a equipe marcar.</p>
+          <div class="col gap-2">
+            <button class="btn" data-demo-cot="add">${icon('plus')}Carregar módulo de cotação</button>
+          </div>
+        </div>
         </div>
       </div>`;
 
@@ -2485,6 +2511,7 @@
       html,
       mount(root) {
         root.addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (b) loadTransporte({ fresh: b.dataset.demo === 'fresh' }); });
+        root.addEventListener('click', e => { if (e.target.closest('[data-demo-cot]')) loadCotacaoTransporte(); });
         paintAll(root);
         const errOf = k => { const name = $(`#${k}-name`, root), err = $(`#${k}-err`, root); return msg => { err.textContent = msg; err.classList.toggle('hidden', !msg); name.classList.toggle('is-invalid', !!msg); }; };
         const add = (k, n) => {
