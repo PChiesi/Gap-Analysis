@@ -95,6 +95,7 @@
       T(['Modalidade', 'Ramo SUSEP', 'Obrigatória?'], [
         ['Transporte Nacional', '0621', 'Não'],
         ['Transporte Internacional', '0622', 'Não'],
+        ['Transporte Fácil (PME, embarcador)', '0621 (a confirmar)', 'Não'],
         ['RCTR-C', '0654', 'Sim — Lei 14.599/2023'],
         ['RC-DC (antigo RCF-DC)', '0655', 'Sim — desde 01/07/2025'],
         ['RC-V', '0659', 'Sim — ramo específico (Res. SUSEP 51/2025)'],
@@ -107,6 +108,13 @@
         ['Versão das condições gerais', 'Texto (processo SUSEP + versão)', 'Sim (automático)', 'A vigente na data de início de vigência; mostrar link para a CG'],
         ['Pacote do transportador', 'Indicador', 'Não', 'Cota RCTR-C + RC-DC + RC-V juntos (um cálculo por ramo, uma apólice por ramo)'],
       ]),
+      H('Produtos da Yelum hoje (site oficial, CGs do Grupo HDI)'),
+      T(['Produto', 'Processo SUSEP', 'Versão das CGs'], [
+        ['Transporte Nacional', '15414.000694/2008-56', 'dez/2025'], ['Transporte Internacional', '15414.901725/2013-55', 'dez/2025'],
+        ['Transporte Fácil', '15414.900220/2016-16', 'dez/2025'], ['RCTR-C', '15414.002909/2011-79', 'dez/2025'],
+        ['RC-DC', '15414.004158/2011-25', 'dez/2025'], ['RC-V', '15414.645814/2025-40', '07/08/2026'],
+        ['RCTA-C · RCA-C · RCTR-VI-C', 'ver manuais', 'dez/2025'],
+      ]),
       REG('Lei 14.599/2023 (art. 13 da Lei 11.442/2007): RCTR-C, RC-DC e RC-V obrigatórios para o transportador rodoviário de carga. Res. SUSEP 51/2025: RC-V no ramo próprio; contratos do RC-V em outro ramo não cumprem a obrigação. Conferir códigos na Circular SUSEP 682/2022 consolidada.'),
     )],
     ['prd-tipo-apolice', 'PRD', 'Tipo de apólice e forma de faturamento', 'RVNX', D(
@@ -116,6 +124,21 @@
         ['Período de ajuste', 'Lista', 'Só ajustável', 'Anual · Semestral · Trimestral'],
       ]),
       UL('RC do transportador: sempre apólice anual averbável (não existe avulsa), com prêmio inicial sobre o LMG e fatura mensal das averbações.', 'RC-V para TAC subcontratado: permitir apólice **por viagem** contratada pelo contratante do frete, ou **coletiva** em nome de vários TACs (Res. CNSP 478/2024).', 'Avulsa: só para embarcador (nacional ou internacional).'),
+    )],
+    ['prd-facil', 'PRD', 'Transporte Fácil: cotação simplificada para PME', 'VN', D(
+      P('Produto da Yelum para micro e pequenas empresas (CG 15414.900220/2016-16): mercadorias **próprias** do segurado em viagens **terrestres e/ou aéreas** no Brasil, em veículos próprios ou de terceiros, **sem averbação** embarque a embarque. É o candidato natural a cotação automática.'),
+      F([
+        ['Elegibilidade (porte)', 'Receita: ME/EPP/MEI ou faturamento até o teto (parâmetro)', 'Sim', 'Fora do porte → oferecer Transporte Nacional'],
+        ['Mercadoria nova ou usada', 'Lista', 'Sim', 'Nova: todos os riscos (acidente, incêndio, raio, explosão, avarias, roubo, furto qualificado, roubo em depósito até 3 dias com o veículo). Usada: só riscos nomeados'],
+        ['LMI — limite máximo de indenização na vigência', 'Moeda', 'Sim', 'Soma dos prejuízos pagos; atingido o LMI a apólice é cancelada'],
+        ['LMG por viagem/acúmulo', 'Moeda', 'Sim', '≤ LMI'],
+        ['Reintegração do LMI', 'Sim/Não', 'Não', 'Facultativa, com prêmio adicional'],
+        ['Incentivos fiscais / impostos', 'Verba própria (moeda)', 'Não', 'Extensão da básica para mercadoria nova'],
+        ['Liberação de pista', 'Adicional', 'Não', 'Limite de responsabilidade por veículo/acúmulo'],
+        ['Remessa postal (Correios)', 'Condição particular', 'Não', 'Só franqueadas dos Correios'],
+        ['Participação obrigatória do segurado', 'Parâmetro', 'Sim (automático)', '—'],
+      ]),
+      UL('Lembrar no PDF: não substitui os seguros obrigatórios do transportador.'),
     )],
     ['prd-estipulante', 'PRD', 'Contratação por estipulante ou contratante do frete', 'RV', D(
       P('Casos em que quem contrata e paga não é o segurado: contratante do frete que contrata o RC-V por viagem para o TAC; embarcador que exige medidas extras no PGR do transportador; apólice coletiva.'),
@@ -438,8 +461,9 @@
     ['pgr-gerenciadora-cot', 'PGR', 'Gerenciadora de risco e rastreamento', 'RN', D(
       F([
         ['Usa gerenciadora de risco?', 'Sim/Não', 'Sim', 'Obrigatório no RC-DC acima de valor mínimo (parâmetro)'],
-        ['Gerenciadora', 'Lista de homologadas', 'Se Sim', 'Fora da lista → subscrição'],
-        ['Tecnologia de rastreamento', 'Lista', 'Sim', 'Satelital · Celular/GPRS · Híbrido · Sem rastreamento'],
+        ['Gerenciadora', 'Lista de homologadas', 'Se Sim', 'Fora da lista → subscrição. A Yelum publica a lista de GRs homologadas no site'],
+        ['Tecnologia de rastreamento principal', 'Lista de homologadas', 'Sim', 'Lista Yelum de tecnologias de rastreamento principal homologadas; "Sem rastreamento" como opção'],
+        ['Equipamentos complementares', 'Lista múltipla de homologados', 'Não', 'Isca eletrônica · Etiqueta adesiva eletrônica de localização · Equipamento de contingência fixo de localização · Imobilizador inteligente (listas Yelum)'],
         ['Consulta de motoristas (cadastro)', 'Sim/Não', 'Sim', 'Pergunta usada pelo mercado na cotação'],
       ]),
     )],
@@ -478,6 +502,7 @@
         ['Despesas de contenção e salvamento', 'Incluída (ex.: Tokio limita a 1% do LMG, até R$ 5 mil por evento)'],
         ['RC por veículos trafegando por meios próprios', 'Transporta veículos rodando'],
       ]),
+      P('**Na Yelum (CG 15414.002909/2011-79, dez/2025):** adicionais nº 01 carga/descarga/içamento · 02 percurso fluvial · 03 impostos suspensos · 04 cargas excepcionais · 05 quebra, queda, derrame, vazamento, má arrumação, chuva, oxidação, contaminação etc. · 06 liberação de pista · 07 paralisação de máquinas frigoríficas · 08 danos a veículos terrestres em viagem a serviço do segurado; cláusulas 101–105.'),
       UL('Cada adicional tem limite (≤ LMG), franquia/POS e taxa próprios.', 'Contratada a primeiro risco absoluto.'),
     )],
     ['cob-basica-rcdc', 'COB', 'Cobertura básica e adicionais do RC-DC na cotação', 'R', D(
@@ -487,6 +512,7 @@
         ['Roubo parcial', 'Pode ter POS maior'],
         ['Pirataria em percurso fluvial', 'Só com percurso fluvial'],
       ]),
+      P('**Na Yelum (CG 15414.004158/2011-25, dez/2025):** única adicional é a nº 01 roubo no depósito do transportador; a CG tem participação obrigatória do segurado e regra de **embarque esporádico eventual** (perguntar na cotação se há embarques fora do perfil declarado).'),
       UL('Taxa e limite dependem diretamente do PGR, da mercadoria e do percurso.', 'Não pode ser cotado sem PGR.'),
     )],
     ['cob-rcv-cot', 'COB', 'Coberturas do RC-V na cotação', 'R', D(
@@ -501,7 +527,11 @@
     ['cob-embarcador-cot', 'COB', 'Coberturas do Transporte Nacional (embarcador)', 'VN', D(
       F([
         ['Cobertura básica', 'Lista', 'Sim', 'Ampla (A) · Restrita (B) · Restrita (C) — conteúdo conforme as CGs do produto'],
-        ['Roubo e furto', 'Adicional', 'Não', 'Exige PGR mínimo; oferecido em destaque'],
+        ['Básicas especiais (Yelum nº 4 a 23)', 'Lista', 'Conforme mercadoria', 'Refrigerados e congelados (restrita/ampla), bovinos, animais vivos, aves vivas (aéreo), batata e bulbos, granel, óleo a granel, carvão, madeiras, borracha natural, juta, operações isoladas, bagagem, portadores, mostruários, títulos em malotes — a mercadoria escolhida sugere a básica'],
+        ['Roubo (Yelum nº 217) e extravio (nº 218)', 'Adicional', 'Não', '**Só com a Restrita (B)**; exige PGR mínimo'],
+        ['Quebra (Yelum nº 219)', 'Adicional', 'Não', '**Só com a Ampla (A)**'],
+        ['Demais adicionais Yelum', 'Lista', 'Não', '200 frete/seguro · 201 despesas · 204 lucros esperados · 205 devolução/redespacho · 206 aéreo sem valor declarado · 207 navio a avisar · 209 transbordo e desvio de rota · 210 greves · 212 prorrogação do prazo · 213 extensão e abertura de volumes · 214 benefícios internos · 215 destruição · 216 veículos do segurado · liberação de pista'],
+        ['Cláusulas específicas Yelum', 'Lista', 'Conforme dados', '301 bens usados · 302 aéreo sem valor declarado · 304 convés · 308/309 averbações · 310/311 franquia/POS · 312 máquinas e equipamentos · 313 quebra em granel · 314 contêiner padrão ISO · 315 estipulação · 316 beneficiário · 317 DDR'],
         ['Carga e descarga / içamento', 'Adicional', 'Não', '—'],
         ['Avarias', 'Adicional', 'Não', 'Mercadoria frágil'],
         ['Lucros esperados / impostos', 'Adicional', 'Não', '—'],
@@ -518,7 +548,7 @@
         ['Lucros esperados', '%', 'Não', 'Padrão 10%'],
         ['Despesas de nacionalização / impostos', 'Adicional', 'Não', '—'],
       ]),
-      UL('Mercadoria usada, granel ou sem embalagem: só ICC (C) ou restrita (parâmetro).'),
+      UL('Mercadoria usada, granel ou sem embalagem: só ICC (C) ou restrita (parâmetro).', 'Na Yelum (CG 15414.901725/2013-55) as básicas são as mesmas do nacional (C, B, A e especiais nº 4–23) e há adicionais próprios: 202/203 tributos de importação/exportação, 208 classificação de navios, 211 guerra (aquaviário e aéreo); cláusulas 305–309 de averbação (inclui averbação provisória única na importação).'),
     )],
     ['cob-combinacao', 'COB', 'Regras de combinação e dependência de coberturas', 'RVNX', D(
       UL('Adicional sem básica: bloqueado.', 'Coberturas mutuamente exclusivas (ex.: Ampla × Restrita) não podem ser marcadas juntas.', 'Adicional que depende de dado (ex.: frigorífica sem carga refrigerada): esconde ou alerta.', 'RC-DC só com RCTR-C ativo ou cotado junto (prática de mercado; parâmetro).', 'A tela mostra, para cada cobertura: limite, franquia/POS, taxa e prêmio.'),
@@ -566,7 +596,9 @@
     ['cal-taxa-base', 'CAL', 'Taxa base por modalidade, mercadoria e percurso', 'RVNX', D(
       P('Taxa básica (‰ ou % sobre o valor embarcado) vinda da tabela do produto. No anual com várias mercadorias e percursos, a taxa é a média ponderada pelos % informados.'),
       OL('Taxa da mercadoria (classe) × fator do percurso (UF/região) × fator do modal.', 'Média ponderada pela participação de cada mercadoria e percurso.', 'Taxa de cada cobertura adicional somada à básica.'),
-      UL('Tabelas versionadas com data de vigência; a cotação guarda a versão usada.'),
+      H('RCTR-C na Yelum: matriz de taxas por UF'),
+      P('A Cláusula nº 107 da Yelum (vigente desde 08/2018) define a taxa do RCTR-C por **UF de origem × UF de destino** (matriz 27 × 27, em %, de cerca de 0,03% a 0,32%). Viagens dentro do perímetro urbano/suburbano e das **regiões metropolitanas** listadas na cláusula têm taxa única de **0,015%**. O cotador precisa: tabela UF × UF versionada; tabela de municípios por região metropolitana; taxa média ponderada pela matriz de percursos informada.'),
+      UL('Tabelas versionadas com data de vigência; a cotação guarda a versão usada.', 'Confirmar com a subscrição se a tabela de 2018 continua valendo.'),
     )],
     ['cal-fatores', 'CAL', 'Fatores de agravo e desconto', 'RVNX', D(
       T(['Fator', 'Origem'], [

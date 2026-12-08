@@ -53,7 +53,7 @@
 <main id="doc">
 <h1>Seguro de Transportes no Brasil</h1>
 <p class="sub">Estudo de mercado para a Tese do Transporte: o ramo, as modalidades, a regulação, como os grandes players atuam e o que a Yelum Seguros oferece hoje.</p>
-<p class="meta">Versão 1 · dezembro de 2026 · preparado com pesquisa na web; cada fato traz a fonte entre colchetes, listada ao final. Pontos não confirmados estão marcados como <b>a validar</b>.</p>
+<p class="meta">Versão 2 (capítulo da Yelum com fonte oficial) · dezembro de 2026 · preparado com pesquisa na web; cada fato traz a fonte entre colchetes, listada ao final. Pontos não confirmados estão marcados como <b>a validar</b>.</p>
 
 <div class="box">
 <b>Como editar este documento.</b> Clique em <b>✎ Editar texto</b> na barra de cima e escreva direto no texto, nas tabelas e nos títulos. As edições ficam guardadas neste navegador automaticamente. Para mandar para alguém ou guardar a versão editada, use <b>⬇ Salvar cópia (HTML)</b>; para PDF, use <b>🖨 PDF</b>.
@@ -84,7 +84,7 @@
 <li><b>O RC-V ganhou ramo próprio (0659)</b> e, segundo fonte secundária, a transição terminou em setembro de 2026: novos contratos para cumprir a obrigação devem sair nesse ramo [4]. <b>A ANTT passou a receber os dados das apólices direto das seguradoras</b> (prazo de 10/03/2026) e suspende o RNTRC de quem não comprova os seguros [11]. Isso é requisito de integração para o novo core.</li>
 <li><b>A Lei 15.040/2024 (marco legal do contrato de seguro)</b> passou a valer para riscos iniciados a partir de 11/12/2025, e as seguradoras republicaram condições gerais por isso (a Chubb indica essa data na capa das novas CGs) [7]. O cotador e os documentos precisam seguir os novos prazos e deveres de informação.</li>
 <li><b>Mercado concentrado e de corretor.</b> Pelo ranking compilado por uma corretora a partir de dados SUSEP (a validar), lideram Sompo (~R$ 1,0 bi), Tokio Marine (~R$ 755 mi) e Akad (~R$ 573 mi); a Yelum aparece em 11º (~R$ 199 mi), próxima da HDI (~R$ 206 mi) [9]. A distribuição é quase toda por corretor, com cotação comparativa online em corretoras digitais [9][12][14].</li>
-<li><b>Yelum Seguros</b> (nome atual da Liberty Seguros, hoje no Grupo HDI) oferece, segundo fontes de terceiros, <b>Transporte Nacional, Transporte Internacional, Transporte Fácil (micro e pequenas empresas), RCTR-C, RC-DC (antigo RCF-DC) e RCTR-VI</b> [9][10][13]. <b>Não foi possível ler o site oficial da Yelum</b> (bloqueado no ambiente da pesquisa); detalhes de coberturas e regras da Yelum devem ser confirmados com o material interno da companhia.</li>
+<li><b>Yelum Seguros</b> (nome atual da Liberty Seguros, hoje no Grupo HDI) oferece, pelo site oficial: <b>Transporte Nacional, Transporte Internacional, Transporte Fácil (PME, sem averbação), RCTR-C, RC-DC, RC-V, RCTA-C, RCA-C e RCTR-VI</b>, todos com condições gerais do Grupo HDI atualizadas em dez/2025 (RC-V em 08/2026) [20]. O RCTR-C é tarifado por uma matriz de taxas UF de origem × UF de destino, e há listas de gerenciadoras e equipamentos de rastreamento homologados (capítulo 9).</li>
 <li><b>Para o cotador</b>, os dados que mais pesam no preço e na aceitação são: modalidade, mercadoria (classe de risco), percurso/UF, valor médio e máximo por veículo (LMG), volume mensal embarcado, PGR/gerenciadora, histórico de sinistros e comissão. O capítulo 10 resume isso e o módulo de cotação no Gap Analysis detalha campo a campo.</li>
 </ul>
 
@@ -248,32 +248,54 @@
 </ul>
 
 <h2 id="s9">9. Yelum Seguros</h2>
-<div class="box warn"><b>Limitação da pesquisa:</b> o site oficial (yelumseguros.com.br) e o antigo site da Liberty ficaram inacessíveis no ambiente usado para a pesquisa. As informações abaixo vêm de fontes de terceiros (corretoras, parceiros, imprensa). Nada sobre coberturas, taxas, limites ou regras de aceitação da Yelum foi inventado: onde não há fonte, está indicado como lacuna.</div>
+<div class="box ok"><b>Fonte primária.</b> Este capítulo foi levantado em 08/12/2026 direto no site oficial da Yelum (yelumseguros.com.br, seção Empresas › Transportes) e nos manuais/condições gerais publicados lá [20]. Os números de processo SUSEP, coberturas e cláusulas abaixo vêm dos índices desses documentos. Onde não li o corpo do texto, está dito.</div>
 <h3>Quem é</h3>
 <ul>
-<li>Yelum é o novo nome da <b>Liberty Seguros</b>, após a aquisição pelo Grupo Talanx e integração ao <b>Grupo HDI</b> (troca de marca em 2024) [10]. Opera no Brasil desde 1996, segundo parceiro [13].</li>
-<li>O Grupo HDI integra HDI Seguros, Yelum e Aliro; presença em 98,9% dos municípios, mais de 4 milhões de clientes e cerca de 30 mil corretores ativos [19].</li>
-<li>Prêmio emitido em transportes de ~R$ 199 mi no ranking da corretora (11º lugar, a validar) [9].</li>
-<li>Yelum foi patrocinadora ouro da ExpoCIST 2026 (Campinas), com painel do Grupo HDI sobre as mudanças do seguro de transportes [18].</li>
+<li>Yelum Seguros S.A. (CNPJ 61.550.141/0001-72, código SUSEP 518-5; razão social nos documentos: YLM Seguros S.A.) é o novo nome da <b>Liberty Seguros</b>, hoje no <b>Grupo HDI</b> (Talanx) [10][20]. As condições gerais de transporte saem com a marca <b>Grupo HDI</b> e são as mesmas para HDI, Yelum e Aliro (o manual do RC-V traz as três marcas na capa) [20].</li>
+<li>O Grupo HDI integra HDI Seguros, Yelum e Aliro; presença em 98,9% dos municípios, mais de 4 milhões de clientes e cerca de 30 mil corretores ativos [19]. Diretor de Transporte e Equipamentos: Marcos Siqueira [18].</li>
+<li>Prêmio emitido em transportes de ~R$ 199 mi no ranking da corretora (11º lugar, a validar) [9]. Patrocinadora ouro da ExpoCIST 2026 [18].</li>
+<li>Distribuição por corretor (Portal Corretor Yelum); atendimento WhatsApp (11) 3206-1414 [20].</li>
 </ul>
-<h3>O que oferece em transportes (segundo as fontes)</h3>
+<h3>Produtos de transporte no site oficial</h3>
 <table>
-<tr><th>Produto</th><th>Público</th><th>Fonte</th></tr>
-<tr><td>Transporte Nacional</td><td>Embarcador</td><td>[9][16] e página oficial "Transporte Nacional" (não lida)</td></tr>
-<tr><td>Transporte Internacional</td><td>Importador / exportador</td><td>[9] e FAQ oficial de coberturas nacional e internacional (não lida)</td></tr>
-<tr><td>Transporte Fácil</td><td>Micro e pequenas empresas</td><td>[9][10]</td></tr>
-<tr><td>RC Transportador – RCTR-C</td><td>Transportador rodoviário</td><td>[9][13]</td></tr>
-<tr><td>RCF-DC / RC-DC</td><td>Transportador rodoviário</td><td>[9][13] — parceiro descreve cobertura para colisões, abalroamentos, roubo, furto e contêineres vazios</td></tr>
-<tr><td>RCTR-VI</td><td>Transportador em viagem internacional</td><td>[10]</td></tr>
-<tr><td>RC-V</td><td>—</td><td><b>Não encontrado</b> em nenhuma fonte; confirmar internamente</td></tr>
+<tr><th>Produto</th><th>Como a Yelum descreve</th><th>Condições gerais (processo SUSEP)</th></tr>
+<tr><td><b>Transporte Nacional</b></td><td>Seguro do dono da carga: perdas e danos às mercadorias em viagens aquaviárias, terrestres e aéreas no Brasil, em caso de acidente com o veículo, avarias e roubo</td><td>15414.000694/2008-56 · versão dez/2025 (riscos a partir de 11/12/2025), 119 páginas</td></tr>
+<tr><td><b>Transporte Internacional</b></td><td>Importação e exportação, da saída do estabelecimento no Brasil até a entrega no exterior e vice-versa, por qualquer modal</td><td>15414.901725/2013-55 · dez/2025, 136 páginas</td></tr>
+<tr><td><b>Transporte Fácil</b></td><td>Para micro e pequenas empresas; mercadorias em viagens terrestres ou aéreas no Brasil; "dispensa a comunicação de embarques (averbação)"</td><td>15414.900220/2016-16 · dez/2025, 25 páginas</td></tr>
+<tr><td><b>RC Transportador – RCTR-C</b></td><td>Danos materiais à carga de terceiros em acidentes com o veículo transportador; "sinistros com regulação diferenciada para prejuízos de até R$ 5.000"</td><td>15414.002909/2011-79 · dez/2025, 47 páginas</td></tr>
+<tr><td><b>RC-DC</b> (o site ainda usa "RC Facultativa pelo Desaparecimento de Carga")</td><td>Desaparecimento da carga</td><td>15414.004158/2011-25 · dez/2025, 30 páginas</td></tr>
+<tr><td><b>RC-V</b></td><td>Danos materiais e/ou corporais a terceiros causados pelo veículo no transporte rodoviário de carga ou pela carga transportada; tem capítulo de estipulante e subestipulante</td><td>15414.645814/2025-40 · <b>versão de 07/08/2026</b> (há também versão dez/2025), 23 páginas</td></tr>
+<tr><td><b>RCTA-C</b> (aéreo)</td><td>Perdas e danos às mercadorias no transporte aéreo no Brasil</td><td>Manual dez/2025 publicado (processo não lido)</td></tr>
+<tr><td><b>RCA-C</b> (aquaviário)</td><td>—</td><td>Manual dez/2025 publicado (processo não lido)</td></tr>
+<tr><td><b>RCTR-VI</b></td><td>Transportador rodoviário em viagem internacional; o site o posiciona para "empresas grandes"</td><td>Manual RCTR-VI-C dez/2025 publicado (processo não lido)</td></tr>
 </table>
-<h3>Lacunas sobre a Yelum (para preencher com material interno)</h3>
+<h3>Transporte Nacional e Internacional: coberturas e cláusulas</h3>
+<p><b>Coberturas básicas</b> (nacional: nº 1 a 23; internacional: mesma lista): Restrita (C), Restrita (B), Ampla (A); versões próprias para mercadorias em ambiente refrigerado (restrita e ampla), congelados (restrita e ampla), bovinos (com reprodução), animais vivos, aves vivas em transporte aéreo, batata e bulbos, granel (aquaviário e terrestre), óleo a granel, carvão, madeiras (no convés e não acondicionada), borracha natural, juta, <b>operações isoladas</b>, bagagem, mercadorias conduzidas por portadores, mostruários de viajantes e títulos em malotes [20].</p>
+<p><b>Coberturas adicionais</b>: 200 frete e/ou seguro · 201 despesas · 204 lucros esperados · 205 mercadorias em devolução ou redespachadas · 206 embarques aéreos sem valor declarado · 207 navios "a avisar" (nacional) / 208 classificação de navios (internacional) · 209 transbordo e desvio de rota · 210 greves · 211 guerra (internacional, aquaviário e aéreo) · 202/203 tributos de importação/exportação (internacional) · 212 prorrogação do prazo dos riscos · 213 extensão de cobertura e abertura de volumes · 214 benefícios internos · 215 destruição · 216 mercadorias em veículos do segurado · <b>217 roubo e 218 extravio (só com a Restrita B)</b> · <b>219 quebra (só com a Ampla A)</b> · liberação de pista [20].</p>
+<p><b>Cláusulas específicas</b>: 301 bens usados · 302 aéreos sem valor declarado · 304 embarques no convés · <b>308 averbações</b> e <b>309 averbações simplificadas</b> (no internacional: 305–309, com averbação provisória única na importação) · <b>310 franquia</b> e <b>311 participação obrigatória/franquia</b> · 312 aparelhos, máquinas e equipamentos · 313 quebra (falta) em granel · 314 contêineres "padrão ISO" · 315 estipulação · 316 beneficiário · <b>317 dispensa do direito de regresso (DDR)</b> [20].</p>
+<p><b>Formas de contratação</b> (CG Transporte Nacional, cap. XI–XII): <b>apólice avulsa</b> (um embarque, prêmio à vista antes do início do risco), <b>apólice de averbação</b> (embarques comunicados por formulário ou meio eletrônico, fatura mensal com até 30 dias da emissão) e <b>apólice anual com prêmio fracionado</b> (prêmio fixo ou ajustável). Na averbação, fatura não paga pode impedir novas averbações. Exigem cláusula e prêmio adicional, entre outros: mercadorias usadas, em devolução, sem valor declarado, no convés, em navios com mais de 20 anos ou fora das sociedades classificadoras reconhecidas [20].</p>
+<h3>Transporte Fácil (PME)</h3>
 <ul>
-<li>Coberturas básicas e adicionais de cada produto, cláusulas e números de processo SUSEP.</li>
-<li>Regras de aceitação, mercadorias restritas, tabela de PGR por faixa de valor e gerenciadoras aceitas.</li>
-<li>Faixas de comissão, prêmio mínimo, custo de apólice e parcelamento.</li>
-<li>Como funciona hoje a averbação (portal próprio, averbadoras) e a emissão no core atual.</li>
-<li>Se há oferta de RC-V no ramo 0659 e de RCTA-C, RCA-C, RCTF-C, RC-OTM.</li>
+<li>Mercadorias próprias do segurado em viagens <b>terrestres e/ou aéreas</b> no Brasil, em veículos próprios ou de terceiros (agregados, autônomos, transportadoras) [20].</li>
+<li>Mercadoria <b>nova</b>: "todos os riscos" de perdas e danos por causas externas (acidente, incêndio, raio, explosão, avarias, roubo e furto qualificado), inclusive roubo em depósito por até 3 dias junto com o veículo; extensão a incentivos fiscais com verba própria. Mercadoria <b>usada</b>: só riscos nomeados (incêndio, capotagem/colisão/tombamento, queda da aeronave, perda total de volume em carga e descarga, inundação, terremoto) [20].</li>
+<li>Usa <b>LMI</b> (limite por evento ou série de eventos na vigência; a apólice é cancelada quando os prejuízos pagos atingem o LMI), <b>LMG</b> por viagem/acúmulo e <b>reintegração facultativa</b> com prêmio adicional; participação obrigatória do segurado; cobertura adicional de <b>liberação de pista</b>; condição particular de <b>remessa postal</b> (franqueadas dos Correios) [20].</li>
+<li>Não exige averbação embarque a embarque (o site destaca isso) e lembra que não substitui os seguros obrigatórios do transportador [20].</li>
+</ul>
+<h3>RC do transportador</h3>
+<ul>
+<li><b>RCTR-C</b> — adicionais nº 01 carga/descarga/içamento · 02 percurso complementar fluvial · 03 impostos suspensos e benefícios internos · 04 cargas excepcionais/especiais · 05 quebra, queda, derrame, vazamento, amassamento, má arrumação, chuva, oxidação, contaminação etc. · 06 liberação de pista · 07 paralisação de máquinas frigoríficas · 08 danos materiais/corporais a veículos terrestres em viagem a serviço do segurado. Cláusulas 101 mudanças · 102 animais vivos · 103 objetos de arte · 104 contêineres · 105 veículos por meios próprios [20].</li>
+<li><b>RC-DC</b> — capítulos próprios de <b>participação obrigatória do segurado</b>, IS e LMG, averbações, <b>embarque esporádico eventual</b> e redução de risco; única cobertura adicional: <b>nº 01 roubo no depósito do transportador</b>; cláusulas 101–105 e estipulação [20].</li>
+<li><b>RC-V</b> — condições novas (processo de 2025, versão de 07/08/2026), alinhadas à CNSP 478/2024; prevê estipulante e subestipulante (apólice coletiva) [20].</li>
+<li><b>Tabela de taxas do RCTR-C (Cláusula nº 107, vigente desde 08/2018)</b>: matriz <b>UF de origem × UF de destino</b> (27 × 27), com taxas em percentual (de cerca de 0,03% a 0,32%); viagens urbanas/suburbanas e dentro das regiões metropolitanas listadas têm taxa única de <b>0,015%</b> [20]. É a evidência mais direta de como o cálculo do RCTR-C funciona hoje na Yelum.</li>
+</ul>
+<h3>Gerenciamento de risco (PGR)</h3>
+<p>Todas as páginas de produto publicam listas de fornecedores <b>homologados</b>: gerenciadoras de risco (GRs), tecnologias de rastreamento principal, iscas eletrônicas, etiquetas adesivas eletrônicas de localização, equipamentos de contingência fixos de localização e imobilizadores inteligentes [20]. O cotador deve consumir essas listas.</p>
+<h3>O que ainda falta confirmar internamente</h3>
+<ul>
+<li>Taxas do embarcador (nacional, internacional, Fácil), prêmios mínimos, faixas de comissão e alçadas.</li>
+<li>Se a tabela de 2018 do RCTR-C continua em uso e como o RC-DC e o RC-V são tarifados.</li>
+<li>Regras de PGR por faixa de valor (os PDFs de homologados listam fornecedores, não regras).</li>
+<li>Como funciona a averbação hoje (portal, averbadoras, integração com TMS).</li>
 </ul>
 
 <h2 id="s10">10. O que isso significa para a tese (core e cotador)</h2>
@@ -289,7 +311,7 @@
 
 <h2 id="s11">11. Lacunas e próximos passos</h2>
 <ul>
-<li>Obter internamente as CGs e o manual de subscrição atuais da Yelum para cada produto de transporte.</li>
+<li>Obter internamente o manual de subscrição, as taxas e as regras de PGR da Yelum (as CGs já estão no site oficial).</li>
 <li>Extrair do SES/SUSEP o ranking oficial do grupo 06 (2025) para substituir o da seção 8.1.</li>
 <li>Confirmar os códigos de ramo (Circular 682/2022 consolidada) e a data de fim da transição do RC-V.</li>
 <li>Ler as CGs de Sompo, Allianz, Porto e AXA para completar o comparativo de coberturas adicionais.</li>
@@ -316,12 +338,13 @@
 <li>Sompo — CG RCTR-VI-C (a partir de 04/12/2025): https://sompo.com.br/documents/d/guest/0632-rctr-vi-c-a-partir-de-2025-12-04 · Zurich — CG RC Transportador (a partir de 21/05/2026): https://edge.sitecorecloud.io/zurichinsurf8c0-zwpshared-prod-d824/media/project/zurich-headless/brazil/docs/transporte/rc-transportador/condicao-geral---processo-susep-15414628051_2026-53---vigencia-a-partir-de-21052026.pdf (citadas pela data de vigência; conteúdo não lido)</li>
 <li>CQCS — HDI e Yelum levam debate sobre mudanças no seguro de transportes ao ExpoCIST (mar/2026): https://cqcs.com.br/noticia/hdi-e-yelum-levam-debate-sobre-mudancas-no-seguro-de-transportes-ao-expocist/</li>
 <li>Sonho Seguro — Grupo HDI reforça aposta no Norte e Nordeste com integração de marcas (mar/2026): https://www.sonhoseguro.com.br/2026/03/grupo-hdi-reforca-aposta-no-norte-e-nordeste-com-integracao-de-marcas-e-foco-nos-corretores/</li>
+<li>Yelum Seguros — site oficial, Empresas › Transportes (produtos, manuais e condições gerais do Grupo HDI de dez/2025 e ago/2026, tabela de taxas RCTR-C cláusula 107 e listas de homologados), consultado em 08/12/2026: https://www.yelumseguros.com.br/Pages/seguros/Empresas/Transporte.aspx</li>
 </ol>
 </main>
 
 <script>
 (function () {
-  const KEY = 'tese-transporte-estudo-v1';
+  const KEY = 'tese-transporte-estudo-v2';
   const doc = document.getElementById('doc'), st = document.getElementById('st');
   const bEdit = document.getElementById('bEdit');
   const saved = localStorage.getItem(KEY);
