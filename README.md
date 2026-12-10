@@ -77,7 +77,9 @@ o que os colegas mudaram a cada 15 s e ao voltar para a aba. A mescla é por ite
 ## Versão em arquivo único
 
 `dist/gap-analysis.html` é o app inteiro num só arquivo (CSS, JS e fontes embutidos), para mandar por
-e-mail ou abrir sem os demais arquivos. Depois de alterar o código, gere de novo com:
+e-mail ou abrir sem os demais arquivos. No site publicado, o botão **Baixar para usar offline** (no topo, à
+direita) baixa esse arquivo. Os dados ficam no navegador de cada um: para levá-los ao arquivo baixado, use
+*Exportar backup* no site e *Importar backup* no arquivo. Depois de alterar o código, gere de novo com:
 
 ```
 python3 tools/build-single.py

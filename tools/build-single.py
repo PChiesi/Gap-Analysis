@@ -39,6 +39,8 @@ def main():
         js = read(m.group(1)).replace("</script", "<\\/script")
         return f"<script>\n{js}\n</script>"
 
+    # O botão "Baixar para usar offline" só faz sentido no site; no arquivo único ele já é a cópia baixada
+    html = re.sub(r'\s*<!-- download-offline:.*?<!-- /download-offline -->', '', html, flags=re.S)
     html = re.sub(r'<link rel="stylesheet" href="([^"]+)">', css_tag, html)
     html = re.sub(r'<script src="([^"]+)"></script>', js_tag, html)
 

@@ -1405,6 +1405,9 @@ details.chg[open] summary::before { transform: rotate(90deg); }
 .spec-paper [id] { scroll-margin-top: 76px; } /* sumário: o título não fica atrás da barra do topo */
 
 /* Botão Voltar no topo */
+.download-offline { margin-left: auto; flex: none; gap: 6px; text-decoration: none; }
+.download-offline svg { width: 15px; height: 15px; }
+@media (max-width: 560px) { .download-offline span { display: none; } .download-offline { padding: 0 8px; } }
 .back-btn { flex: none; gap: 6px; padding-left: 8px; padding-right: 11px; }
 .back-btn svg { width: 15px; height: 15px; transition: transform .2s var(--spring); }
 .back-btn:hover svg { transform: translateX(-2px); }
