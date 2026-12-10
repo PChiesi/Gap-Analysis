@@ -49,6 +49,9 @@
         <a href="#/aprender" data-nav="learn">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
           Aprender <span class="ds-nav-new">vídeos</span></a>
+        <a href="#/manual" data-nav="manual">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>
+          Manual <span class="ds-nav-new hidden" id="nav-manual-new">novo</span></a>
       </nav>
       <div class="ds-sidebar-foot">
         <div class="ds-nav-label" style="padding-top:0">Equipe</div>
@@ -71,6 +74,7 @@
         </button>
         <button class="btn btn-sm back-btn hidden" id="back-btn" type="button" title="Voltar à tela anterior (Alt + ←)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Voltar</span></button>
         <nav class="ds-crumbs" id="crumbs" aria-label="Você está em"></nav>
+        <a class="btn btn-sm btn-ghost top-manual" id="top-manual" href="#/manual" data-tip="Manual: como usar cada função e o histórico de alterações"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span>Manual</span></a>
         <!-- download-offline: retirado pelo tools/build-single.py na versão em arquivo único -->
         <a class="btn btn-sm btn-primary download-offline" href="dist/gap-analysis.html" download="gap-analysis.html" data-tip="Baixa a ferramenta inteira num só arquivo HTML: abre com dois cliques, sem internet. Seus dados ficam em cada navegador — para levá-los, use Exportar backup aqui e Importar backup no arquivo baixado."><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span>Baixar para usar offline</span></a>
         <!-- /download-offline -->
@@ -90,6 +94,7 @@
   <script src="assets/js/tree-export.js"></script>
   <script src="assets/js/status.js"></script>
   <script src="assets/js/tutoriais.js"></script>
+  <script src="assets/js/manual.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

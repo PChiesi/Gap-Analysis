@@ -407,13 +407,14 @@ kbd {
 
 /* Segmentado (igual ao seletor Semana/Mês/Trimestre) */
 .segmented { display: inline-flex; padding: 3px; gap: 0; background: var(--seg); border-radius: 9px; }
-.segmented button {
+.segmented button, .segmented a {
+  text-decoration: none;
   border: 0; background: none; height: 30px; padding: 0 12px; border-radius: 7px; cursor: pointer;
   font-size: 13px; font-weight: 600; color: var(--text-2); display: inline-flex; align-items: center; gap: 6px;
   transition: background .2s, color .2s, box-shadow .2s, transform .2s var(--spring);
 }
-.segmented button:active { transform: scale(.96); }
-.segmented button.active { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 2px rgba(28,36,83,.14); }
+.segmented button:active, .segmented a:active { transform: scale(.96); }
+.segmented button.active, .segmented a.active { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 2px rgba(28,36,83,.14); }
 
 /* Progresso */
 .progress { height: 6px; border-radius: var(--r-full); background: var(--surface-sunk); overflow: hidden; }

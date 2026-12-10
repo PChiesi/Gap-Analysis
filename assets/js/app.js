@@ -44,6 +44,7 @@
     [/^\/comparar$/, (m, q) => CompareView(q), 'compare'],
     [/^\/configuracoes$/, () => SettingsView(), 'settings'],
     [/^\/aprender(?:\/([^/]+))?$/, m => LearnView(m[1]), 'learn'],
+    [/^\/manual(?:\/(historico))?$/, (m, q) => ManualView(m[1], q), 'manual'],
   ];
 
   function parseHash() {
@@ -2354,6 +2355,102 @@
   /* ------------------------------------------------------------------ */
   /* Tela: Aprender (trilha de tutoriais em vídeo)                       */
   /* ------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------ */
+  /* Tela: Manual e Histórico de alterações (conteúdo em manual.js)      */
+  /* ------------------------------------------------------------------ */
+  const TIPO = { novo: ['Novo', 'sparkles'], melhoria: ['Melhoria', 'arrowUp'], correcao: ['Correção', 'check'] };
+  const fmtVer = iso => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
+  const manVS = { q: '', tipo: '' };
+  function paintManualBadges() {
+    const show = !Manual.viu();
+    const nb = $('#nav-manual-new'); if (nb) nb.classList.toggle('hidden', !show);
+    const tb = $('#top-manual');
+    if (tb) { tb.classList.toggle('has-new', show); tb.setAttribute('data-tip', show ? `Novidades da versão ${Manual.ATUAL.versao} — veja no Manual` : 'Manual: como usar cada função e o histórico de alterações'); }
+  }
+  function ManualView(tab, query) {
+    const M = Manual, hist = tab === 'historico';
+    const focus = query && query.get('secao');
+    const secTitle = id => M.SECOES.find(s => s.id === id)?.titulo || '';
+    const isNew = id => M.NOVAS.includes(id);
+
+    const manualHtml = () => `
+      <div class="man-layout">
+        <aside class="card man-toc" aria-label="Índice do manual">
+          ${M.GRUPOS.map(g => `<div class="man-toc-g">${esc(g.nome)}</div>${M.SECOES.filter(s => s.grupo === g.id).map(s => `<a href="#/manual?secao=${s.id}" data-man-go="${s.id}" class="${isNew(s.id) ? 'is-new' : ''}">${esc(s.titulo)}${isNew(s.id) ? '<span class="man-dot" title="Novo nesta versão"></span>' : ''}</a>`).join('')}`).join('')}
+        </aside>
+        <div class="man-main">
+          <div class="man-nov">${icon('sparkles')}<div><b>Novidades da versão ${esc(M.ATUAL.versao)} (${fmtVer(M.ATUAL.data)}):</b> ${M.NOVAS.map(id => `<button type="button" class="linklike" data-man-go="${id}">${esc(secTitle(id))}</button>`).join(', ')}.
+            <a href="#/manual/historico">Ver o histórico de alterações</a></div></div>
+          <div class="man-bar">${searchBox('man-q', manVS.q, 'Buscar no manual… (ex.: backlog, prioridade, Excel)')}
+            <button class="btn btn-sm btn-ghost" data-man-all="open">${icon('expand')}Abrir tudo</button>
+            <button class="btn btn-sm btn-ghost" data-man-all="close">${icon('x')}Fechar tudo</button></div>
+          <div id="man-empty" class="hidden">${emptyState({ iconName: 'search', title: 'Nada encontrado', text: 'Tente outra palavra.' })}</div>
+          ${M.GRUPOS.map(g => `<section class="man-grp" data-man-grp="${g.id}"><h2 class="man-grp-h">${esc(g.nome)}</h2>
+            ${M.SECOES.filter(s => s.grupo === g.id).map(s => `<details class="man-sec ${isNew(s.id) ? 'is-new' : ''}" id="man-${s.id}" data-man-sec="${s.id}" ${focus === s.id ? 'open' : ''}>
+              <summary><span class="man-sum-t">${esc(s.titulo)}</span>${isNew(s.id) ? '<span class="man-new">Novo nesta versão</span>' : ''}</summary>
+              <div class="man-body">${s.html}</div></details>`).join('')}</section>`).join('')}
+        </div>
+      </div>`;
+
+    const histHtml = () => {
+      const n = t => M.HISTORICO.reduce((a, v) => a + v.itens.filter(x => !t || x.tipo === t).length, 0);
+      return `
+      <div class="card man-hbar">
+        <div class="segmented" role="tablist" aria-label="Tipo de alteração">
+          ${[['', 'Tudo'], ['novo', 'Novidades'], ['melhoria', 'Melhorias'], ['correcao', 'Correções']].map(([k, l]) => `<button data-man-tipo="${k}" class="${manVS.tipo === k ? 'active' : ''}">${l}<span class="mt-n">${n(k)}</span></button>`).join('')}
+        </div>
+        <span class="subtle small">${UI.plural(M.HISTORICO.length, 'versão', 'versões')} · do mais recente para o mais antigo</span>
+      </div>
+      <ol class="man-hist">${M.HISTORICO.map((v, i) => { const its = v.itens.filter(x => !manVS.tipo || x.tipo === manVS.tipo); if (!its.length) return '';
+        return `<li class="man-ver ${i === 0 ? 'is-cur' : ''}">
+          <div class="man-ver-h"><span class="man-ver-n">v${esc(v.versao)}</span><span class="man-ver-d">${fmtVer(v.data)}</span><h3>${esc(v.titulo)}</h3>${i === 0 ? '<span class="man-new">Versão atual</span>' : ''}</div>
+          <ul>${its.map(x => `<li><span class="man-tag t-${x.tipo}">${icon(TIPO[x.tipo][1])}${TIPO[x.tipo][0]}</span><span class="man-it">${esc(x.texto)}${x.secao ? ` <a class="man-link" href="#/manual?secao=${x.secao}">${icon('arrowRight')}${esc(secTitle(x.secao))}</a>` : ''}</span></li>`).join('')}</ul>
+        </li>`; }).join('')}</ol>`;
+    };
+
+    const html = `
+      <div class="ds-page-head">
+        <div class="grow"><div class="eyebrow">${icon('book')}Ajuda</div>
+          <h1>${hist ? 'Histórico de alterações' : 'Manual'}</h1>
+          <p>${hist ? 'Tudo o que mudou na ferramenta, versão por versão — com o link para o trecho do manual que explica cada função.' : 'Como usar cada função do Gap Analysis. Clique num assunto para abrir; use a busca para achar rápido.'}</p></div>
+        <div class="row gap-2 row-wrap">
+          <div class="segmented" role="tablist" aria-label="Manual ou histórico">
+            <a href="#/manual" class="${hist ? '' : 'active'}" role="tab">${icon('book')}Manual</a>
+            <a href="#/manual/historico" class="${hist ? 'active' : ''}" role="tab">${icon('history')}Histórico de alterações</a>
+          </div>
+          <a class="btn" href="#/aprender">${icon('sparkles')}Vídeos</a>
+        </div>
+      </div>
+      <div id="man-view">${hist ? histHtml() : manualHtml()}</div>`;
+
+    return {
+      title: hist ? 'Histórico de alterações' : 'Manual',
+      crumbs: [{ label: 'Manual', href: '#/manual' }].concat(hist ? [{ label: 'Histórico de alterações' }] : []),
+      html,
+      mount(root) {
+        M.marcarVisto(); paintManualBadges();
+        const goTo = id => { const d = $(`#man-${id}`, root); if (!d) return; d.open = true; d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+        if (focus) setTimeout(() => goTo(focus), 80);
+        const filter = () => {
+          const t = UI.normalizeText(manVS.q.trim()); let any = 0;
+          $$('[data-man-sec]', root).forEach(d => { const ok = !t || UI.normalizeText(d.textContent).includes(t); d.classList.toggle('hidden', !ok); if (t && ok) d.open = true; any += ok; });
+          $$('[data-man-grp]', root).forEach(g => g.classList.toggle('hidden', !$$('[data-man-sec]:not(.hidden)', g).length));
+          $('#man-empty', root)?.classList.toggle('hidden', !!any);
+        };
+        const q = $('#man-q', root);
+        if (q) { q.addEventListener('input', UI.debounce(() => { manVS.q = q.value; filter(); }, 120)); if (manVS.q) filter(); }
+        root.addEventListener('click', e => {
+          const g = e.target.closest('[data-man-go]');
+          if (g) { e.preventDefault(); if (manVS.q) { manVS.q = ''; q.value = ''; filter(); } goTo(g.dataset.manGo); history.replaceState(null, '', '#/manual?secao=' + g.dataset.manGo); return; }
+          const a = e.target.closest('[data-man-all]');
+          if (a) { $$('[data-man-sec]', root).forEach(d => { d.open = a.dataset.manAll === 'open'; }); return; }
+          const tp = e.target.closest('[data-man-tipo]');
+          if (tp) { manVS.tipo = tp.dataset.manTipo; $('#man-view', root).innerHTML = histHtml(); }
+        });
+      },
+    };
+  }
+
   function LearnView(id) {
     const T = Tutoriais.LIST;
     const cur = Tutoriais.get(id) || T.find(t => t.ready);
@@ -2874,6 +2971,7 @@
         <div class="row gap-2 row-wrap">
           <a class="btn" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
           <a class="btn" href="#/projeto/${p.id}/dependencias">${icon('dep')}Dependências</a>
+          <a class="btn btn-ghost" href="#/manual?secao=prioridades">${icon('book')}Manual</a>
         </div>
       </div>
       <div class="settings-grid pr-grid">
@@ -3050,6 +3148,7 @@
         <div class="row gap-2 row-wrap">
           <a class="btn" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
           <a class="btn" href="#/projeto/${p.id}/prioridades">${icon('flag')}Prioridades</a>
+          <a class="btn btn-ghost" href="#/manual?secao=dependencias">${icon('book')}Manual</a>
         </div>
       </div>
       <div class="card dp-new">
@@ -3543,6 +3642,7 @@
   });
 
   updateCounts();
+  paintManualBadges();
   render();
   Team.init();
 })();

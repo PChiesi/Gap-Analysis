@@ -17,6 +17,8 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 | **Dependências** | `#/projeto/:id/dependencias` | Diz que um requisito **depende de outro** para ser desenvolvido (o pré-requisito vem antes), só dentro do projeto. Escolha o requisito e de qual ele depende (listas com busca); ciclos — mesmo indiretos — são bloqueados. Mostra as dependências de cada requisito (com × para remover), a **ordem de desenvolvimento** em etapas e **pontos de atenção** com correção em um clique: pré-requisito com prioridade menor que quem depende dele, ou pré-requisito no backlog. Na lista do projeto e na reunião aparecem as marcas *depende de N* / *necessário p/ N*; Excel e especificação trazem prioridade, *Depende de* e *Necessário para*. Tirar um requisito do projeto remove as dependências dele. |
 | **Status executivo** | `#/projeto/:id/status` | Três slides montados com os números do projeto: visão geral (escopo, especificados, a desenvolver, já no core, cobertura por jornada), onde está o desenvolvimento (por bloco) e pendências com próximos passos. Baixa em **PowerPoint (.pptx)** com formas editáveis ou imprime em **PDF**. Cores: verde escuro, verde, vermelho e branco. |
 | **Aprender** | `#/aprender` | Trilha de tutoriais em vídeo, do começo ao fim de cada tarefa, com o passo a passo ao lado (clique num passo para pular para ele no vídeo). Oito tutoriais: criar um requisito, criar um projeto, alocar requisitos, marcar o que existe no sistema core, ler a árvore e o mapa de blocos, gerar a especificação e o Excel, conduzir a reunião (status, pauta, comentários e backlog) e trabalhar em equipe. Os vídeos ficam em `tutoriais/` e são gravados por `node tools/tutoriais/gravar.js <id|todos>` (Playwright + ffmpeg); no arquivo único, abrem a partir do site publicado. |
+| **Manual** | `#/manual` | Manual completo dentro da ferramenta (botão **Manual** no topo e em *Ajuda* na barra lateral): um assunto por função, com índice, busca e *Abrir/Fechar tudo*. Os assuntos que mudaram na versão atual ganham o selo **Novo nesta versão**, e o botão mostra um ponto até a pessoa abrir. `#/manual?secao=<id>` abre direto num assunto. |
+| **Histórico de alterações** | `#/manual/historico` | Tudo o que mudou na ferramenta, versão por versão (novidades, melhorias e correções), cada item com o link para o trecho do Manual. O mesmo conteúdo está em [`CHANGELOG.md`](CHANGELOG.md). |
 | **Configurações** | `#/configuracoes` | Listas da ferramenta (valem para todos os projetos): **jornadas**, **blocos** e **ramos** — adicionar, renomear, reordenar, mudar a cor e excluir. Uma jornada só pode ser excluída quando nenhum requisito a usa. |
 | **Comparar projetos** | `#/comparar` | Projeto A × B: em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois. Similaridade, jornadas divergentes, filtro por jornada, alocação rápida e exportação CSV. |
 
@@ -75,6 +77,19 @@ o que os colegas mudaram a cada 15 s e ao voltar para a aba. A mescla é por ite
 - se duas pessoas criam requisitos ao mesmo tempo, os códigos `REQ-###` são ajustados para não repetir;
 - um arquivo vazio (OneDrive ainda baixando) ou inválido nunca é gravado por cima — nada se perde;
 - ao **desconectar**, você volta aos dados pessoais deste computador; o arquivo continua na pasta.
+
+## Manual e histórico de alterações
+
+O texto do Manual e o histórico de versões ficam num só lugar: `assets/js/manual.js`. A cada versão nova:
+
+1. acrescente a versão no **início** de `HISTORICO` (número, data, título e itens — `novo`, `melhoria` ou `correcao`, com a `secao` do Manual que explica a função);
+2. atualize o texto das seções do Manual (`SECOES`) — as citadas na última versão ganham o selo *Novo nesta versão*;
+3. gere o `CHANGELOG.md` e o arquivo único:
+
+```
+node tools/gerar-changelog.js
+python3 tools/build-single.py
+```
 
 ## Versão em arquivo único
 
