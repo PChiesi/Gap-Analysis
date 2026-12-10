@@ -57,6 +57,8 @@
   const orderBy = (list, ids) => list.map(x => x.id).filter(id => (ids || []).includes(id));
   /* Blocos: agrupamentos funcionais que se repetem entre as telas (Dados do segurado, Coberturas…).
      Também é uma lista da ferramenta; a ordem dela é a ordem de exibição. Cada requisito tem no máximo um bloco. */
+  /* Prioridades do projeto (Prioridade 1, 2, 3… ou o nome que quiser): a ordem da lista é a ordem de importância */
+  const PRIO_COLORS = ['#C92A2A', '#E8590C', '#D9A400', '#2F9E44', '#1864AB', '#5F3DC4', '#0C8599', '#A61E4D', '#495057'];
   const BLOCO_COLORS = ['#1864AB', '#2B8A3E', '#E67700', '#862E9C', '#0B7285', '#C2255C', '#5F3DC4', '#A61E4D', '#364FC7', '#087F5B', '#D9480F', '#495057'];
 
   const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -148,6 +150,13 @@
       p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
       // Produtos afetados por bloco (só dentro do projeto). Só mexe se o campo existir, para não reescrever dados válidos.
       if (p.produtos !== undefined) p.produtos = cleanProdutos(p.produtos, blocoIds);
+      // Prioridades e dependências: só deste projeto (não vão para a biblioteca)
+      p.prioridades = uniq(arr(p.prioridades).filter(okItem)).map((x, i) => ({ id: x.id, name: String(x.name).slice(0, 40), color: okColor(x.color) ? x.color : PRIO_COLORS[i % PRIO_COLORS.length] }));
+      const prioIds = new Set(p.prioridades.map(x => x.id)), allocIds = new Set(p.allocations.map(a => a.reqId));
+      p.allocations.forEach(a => {
+        a.prioridade = prioIds.has(a.prioridade) ? a.prioridade : null;
+        a.deps = [...new Set(arr(a.deps).filter(id => id !== a.reqId && allocIds.has(id)))];
+      });
     });
     s.seq = Math.max(+s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
     return s;
@@ -526,7 +535,7 @@
 
   /* ----- Projetos ----- */
   function createProject({ name, description, ramos }) {
-    const p = { id: uid(), name: name.trim(), description: (description || '').trim(), ramos: ramoOrder(ramos || []), createdAt: now(), updatedAt: now(), allocations: [] };
+    const p = { id: uid(), name: name.trim(), description: (description || '').trim(), ramos: ramoOrder(ramos || []), createdAt: now(), updatedAt: now(), allocations: [], prioridades: [] };
     state.projects.push(p);
     persist();
     return p;
@@ -548,7 +557,8 @@
     const src = getProject(id);
     if (!src) return null;
     const p = createProject({ name: src.name + ' (cópia)', description: src.description, ramos: src.ramos });
-    p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now(), backlog: !!a.backlog, status: 'definicao', semProd: (a.semProd || []).slice() }));
+    p.allocations = src.allocations.map(a => ({ reqId: a.reqId, sections: a.sections.slice(), at: now(), backlog: !!a.backlog, status: 'definicao', semProd: (a.semProd || []).slice(), prioridade: a.prioridade || null, deps: (a.deps || []).slice() }));
+    p.prioridades = (src.prioridades || []).map(x => Object.assign({}, x));
     if (src.produtos && Object.keys(src.produtos).length) p.produtos = JSON.parse(JSON.stringify(src.produtos));
     p.allocations.forEach(a => { const r = getReq(a.reqId); r && pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: a.sections }); });
     persist();
@@ -574,12 +584,14 @@
     if (!next.length) {
       p.allocations = p.allocations.filter(a => a.reqId !== reqId);
       if (p.pauta) p.pauta = p.pauta.filter(x => x !== reqId);
+      // Saiu do projeto: as dependências com ele deixam de existir
+      p.allocations.forEach(a => { if (a.deps && a.deps.includes(reqId)) a.deps = a.deps.filter(x => x !== reqId); });
       pushHistory(r, { type: 'alloc', summary: `Removido do projeto “${p.name}”`, project: p.name, sections: [] });
     } else if (cur) {
       cur.sections = next;
       pushHistory(r, { type: 'alloc', summary: `Jornadas alteradas no projeto “${p.name}”`, project: p.name, from: prev, sections: next });
     } else {
-      p.allocations.push({ reqId, sections: next, at: now(), status: 'definicao' });
+      p.allocations.push({ reqId, sections: next, at: now(), status: 'definicao', prioridade: null, deps: [] });
       pushHistory(r, { type: 'alloc', summary: `Alocado no projeto “${p.name}”`, project: p.name, sections: next });
     }
     p.updatedAt = now();
@@ -758,6 +770,127 @@
     return [...map.values()].sort((a, b) => String(a.code).localeCompare(String(b.code), 'pt-BR', { numeric: true }));
   }
 
+  /* ----- Prioridades (só dentro do projeto) ----- */
+  const prioridadesOf = p => (p && p.prioridades) || [];
+  const getPrioridade = (p, id) => prioridadesOf(p).find(x => x.id === id) || null;
+  /** Prioridade do requisito neste projeto (objeto) ou null. */
+  function prioridadeOf(p, reqId) { const a = p && allocOf(p, reqId); return a && a.prioridade ? getPrioridade(p, a.prioridade) : null; }
+  /** Posição da prioridade na lista (0 = mais importante); sem prioridade vai para o fim. */
+  const prioRank = (p, reqId) => { const x = prioridadeOf(p, reqId); return x ? prioridadesOf(p).indexOf(x) : 1e6; };
+  function prioridadeNameTaken(p, name, excludeId) { return prioridadesOf(p).some(x => x.id !== excludeId && nameKey(x.name) === nameKey(name)); }
+  function createPrioridade(projectId, name) {
+    const p = getProject(projectId); if (!p) return null;
+    name = String(name || '').trim().slice(0, 40);
+    if (!name) throw new Error('Informe o nome da prioridade.');
+    if (prioridadeNameTaken(p, name)) throw new Error(`Já existe a prioridade “${name}” neste projeto.`);
+    p.prioridades = prioridadesOf(p).slice();
+    const used = new Set(p.prioridades.map(x => x.color));
+    const x = { id: uid(), name, color: PRIO_COLORS.find(c => !used.has(c)) || PRIO_COLORS[p.prioridades.length % PRIO_COLORS.length] };
+    p.prioridades.push(x); p.updatedAt = now(); persist();
+    return x;
+  }
+  function updatePrioridade(projectId, id, { name, color }) {
+    const p = getProject(projectId), x = getPrioridade(p, id); if (!x) return null;
+    if (name !== undefined) {
+      name = String(name || '').trim().slice(0, 40);
+      if (!name) throw new Error('Informe o nome da prioridade.');
+      if (prioridadeNameTaken(p, name, id)) throw new Error(`Já existe a prioridade “${name}” neste projeto.`);
+      x.name = name;
+    }
+    if (color) x.color = color;
+    p.updatedAt = now(); persist();
+    return x;
+  }
+  function movePrioridade(projectId, id, dir) {
+    const p = getProject(projectId); if (!p) return;
+    const list = prioridadesOf(p), i = list.findIndex(x => x.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]]; p.updatedAt = now(); persist();
+  }
+  function prioridadeUsage(p, id) { return p ? p.allocations.filter(a => a.prioridade === id).length : 0; }
+  function deletePrioridade(projectId, id) {
+    const p = getProject(projectId), x = getPrioridade(p, id); if (!x) return;
+    p.allocations.forEach(a => { if (a.prioridade === id) { a.prioridade = null; const r = getReq(a.reqId); r && pushHistory(r, { type: 'alloc', summary: `Prioridade “${x.name}” excluída do projeto “${p.name}” — requisito ficou sem prioridade`, project: p.name, sections: [] }); } });
+    p.prioridades = prioridadesOf(p).filter(y => y.id !== id); p.updatedAt = now(); persist();
+  }
+  /** Define a prioridade de um ou mais requisitos no projeto (null = sem prioridade). */
+  function setPrioridade(projectId, reqIds, prioId) {
+    const p = getProject(projectId); if (!p) return 0;
+    const x = prioId ? getPrioridade(p, prioId) : null; if (prioId && !x) return 0;
+    let n = 0;
+    [].concat(reqIds).forEach(rid => {
+      const a = allocOf(p, rid), r = getReq(rid); if (!a || !r || (a.prioridade || null) === (prioId || null)) return;
+      const prev = a.prioridade ? getPrioridade(p, a.prioridade) : null;
+      a.prioridade = prioId || null; n++;
+      pushHistory(r, { type: 'edit', summary: `Prioridade no projeto “${p.name}”`, project: p.name, changes: [{ field: 'prioridade', label: `Prioridade no projeto ${p.name}`, from: prev ? prev.name : 'Sem prioridade', to: x ? x.name : 'Sem prioridade' }] });
+    });
+    if (n) { p.updatedAt = now(); persist(); }
+    return n;
+  }
+
+  /* ----- Dependências entre requisitos (só dentro do projeto) -----
+     a.deps = requisitos de que ESTE depende (precisam ser desenvolvidos antes). */
+  const depsOf = (p, reqId) => { const a = p && allocOf(p, reqId); return a && a.deps ? a.deps.filter(id => allocOf(p, id)) : []; };
+  const dependentsOf = (p, reqId) => p ? p.allocations.filter(a => (a.deps || []).includes(reqId)).map(a => a.reqId) : [];
+  /** Lista de todas as dependências do projeto: { from (depende), to (pré-requisito) }. */
+  const dependencyList = p => p ? p.allocations.flatMap(a => depsOf(p, a.reqId).map(to => ({ from: a.reqId, to }))) : [];
+  /** Caminho de 'start' até 'goal' seguindo "depende de" (para mostrar o ciclo), ou null. */
+  function depPath(p, start, goal) {
+    const prev = new Map([[start, null]]), queue = [start];
+    while (queue.length) {
+      const cur = queue.shift();
+      if (cur === goal) { const path = []; for (let x = cur; x !== null; x = prev.get(x)) path.unshift(x); return path; }
+      depsOf(p, cur).forEach(n => { if (!prev.has(n)) { prev.set(n, cur); queue.push(n); } });
+    }
+    return null;
+  }
+  /** Faz 'from' depender de 'to'. Erro se for o mesmo, se já existir ou se criar um ciclo. */
+  function addDependency(projectId, from, to) {
+    const p = getProject(projectId), a = p && allocOf(p, from), rf = getReq(from), rt = getReq(to);
+    if (!a || !rf || !rt || !allocOf(p, to)) throw new Error('Os dois requisitos precisam estar alocados no projeto.');
+    if (from === to) throw new Error('Um requisito não pode depender dele mesmo.');
+    if ((a.deps || []).includes(to)) throw new Error(`${rf.code} já depende de ${rt.code}.`);
+    const cyc = depPath(p, to, from);
+    if (cyc) { const e = new Error(`Isso criaria um ciclo: ${rf.code} → ${cyc.map(id => getReq(id).code).join(' → ')} (cada seta é “depende de”). Um requisito não pode, mesmo indiretamente, depender de quem depende dele.`); e.cycle = cyc; throw e; }
+    a.deps = (a.deps || []).concat(to); p.updatedAt = now();
+    pushHistory(rf, { type: 'alloc', summary: `No projeto “${p.name}”: passou a depender de ${rt.code} ${rt.name}`, project: p.name, sections: [] });
+    pushHistory(rt, { type: 'alloc', summary: `No projeto “${p.name}”: ${rf.code} ${rf.name} passou a depender deste requisito`, project: p.name, sections: [] });
+    persist();
+  }
+  function removeDependency(projectId, from, to) {
+    const p = getProject(projectId), a = p && allocOf(p, from); if (!a || !(a.deps || []).includes(to)) return;
+    a.deps = a.deps.filter(x => x !== to); p.updatedAt = now();
+    const rf = getReq(from), rt = getReq(to);
+    rf && rt && pushHistory(rf, { type: 'alloc', summary: `No projeto “${p.name}”: deixou de depender de ${rt.code} ${rt.name}`, project: p.name, sections: [] });
+    rf && rt && pushHistory(rt, { type: 'alloc', summary: `No projeto “${p.name}”: ${rf.code} ${rf.name} deixou de depender deste requisito`, project: p.name, sections: [] });
+    persist();
+  }
+  /** Ordem de desenvolvimento dos requisitos que têm dependências: etapas (cada etapa só depende das anteriores).
+      Dentro da etapa, pela prioridade. Devolve { steps: [[reqId]], cycle: [reqId] } — cycle só se os dados vierem com ciclo. */
+  function devOrder(p) {
+    const ids = new Set(); dependencyList(p).forEach(d => { ids.add(d.from); ids.add(d.to); });
+    const level = new Map(), steps = [];
+    let left = [...ids];
+    while (left.length) {
+      const ready = left.filter(id => depsOf(p, id).every(d => level.has(d)));
+      if (!ready.length) break;
+      ready.sort((x, y) => prioRank(p, x) - prioRank(p, y) || String(getReq(x).code).localeCompare(String(getReq(y).code), 'pt-BR', { numeric: true }));
+      ready.forEach(id => level.set(id, steps.length));
+      steps.push(ready); left = left.filter(id => !level.has(id));
+    }
+    return { steps, cycle: left };
+  }
+  /** Avisos: o pré-requisito tem prioridade menor que quem depende dele, ou está no backlog enquanto o outro não está. */
+  function dependencyIssues(p) {
+    const out = [];
+    dependencyList(p).forEach(({ from, to }) => {
+      const pf = prioRank(p, from), pt = prioRank(p, to);
+      if (pf < pt) out.push({ type: 'prio', from, to });
+      if (isBacklog(p, to) && !isBacklog(p, from)) out.push({ type: 'backlog', from, to });
+    });
+    return out;
+  }
+
   /* ----- Backup ----- */
   function exportData() { return JSON.stringify(state, null, 2); }
   function importData(json) {
@@ -844,6 +977,8 @@
     SECTION_COLORS, createSection, updateSection, moveSection, deleteSection, sectionUsage, sectionNameTaken,
     REQ_STATUS, STATUS_MAP, statusSummary, statusOf, setStatus, setCotador, addComment, deleteComment,
     setBacklog, isBacklog, backlogOf, togglePauta, clearPauta,
+    PRIO_COLORS, prioridadesOf, getPrioridade, prioridadeOf, prioRank, prioridadeNameTaken, createPrioridade, updatePrioridade, movePrioridade, prioridadeUsage, deletePrioridade, setPrioridade,
+    depsOf, dependentsOf, dependencyList, depPath, addDependency, removeDependency, devOrder, dependencyIssues,
     get state() { return state; },
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
     getReq, getProject, projectsOfReq, allocOf, coverage, compare,

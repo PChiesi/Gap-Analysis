@@ -36,6 +36,8 @@
     [/^\/projeto\/([^/]+)\/especificacao$/, m => SpecView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/status$/, m => StatusView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/reuniao$/, m => MeetingView(m[1]), 'projects'],
+    [/^\/projeto\/([^/]+)\/prioridades$/, m => PrioridadesView(m[1]), 'projects'],
+    [/^\/projeto\/([^/]+)\/dependencias$/, (m, q) => DependenciasView(m[1], q), 'projects'],
     [/^\/requisitos$/, (m, q) => LibraryView(q), 'library'],
     [/^\/requisito\/novo$/, (m, q) => ReqView(null, q), 'library'],
     [/^\/requisito\/([^/]+)$/, (m, q) => ReqView(m[1], q), 'library'],
@@ -350,6 +352,39 @@
       if (cur === x.id) return; Store.setStatus(pid, rid, x.id); after();
       UI.toast(`${r.code} em ${p.name}: ${x.name}`, 'success', { action: 'Desfazer', onAction: () => { Store.setStatus(pid, rid, cur); after(); } }); } })));
   }
+  /* Prioridade do requisito NO PROJETO (lista criada em cada projeto: Prioridade 1, 2, 3… ou o nome que quiser) */
+  const prioBadge = (p, rid, { button = false } = {}) => {
+    const x = Store.prioridadeOf(p, rid);
+    const inner = x ? `${icon('flag', 'pr-ic')}${esc(x.name)}` : `${icon('flag', 'pr-ic')}${button ? 'Definir' : 'Sem prioridade'}`;
+    return button ? `<button type="button" class="pr-badge ${x ? '' : 'is-none'}" style="--c:${x ? x.color : 'var(--ink-400)'}" data-prio-set="${rid}" data-pid="${p.id}" data-tip="${x ? esc(x.name) + ' — clique para mudar a prioridade neste projeto' : 'Sem prioridade — clique para definir'}">${inner}${icon('chevronDown', 'pr-chev')}</button>`
+      : `<span class="pr-badge ${x ? '' : 'is-none'}" style="--c:${x ? x.color : 'var(--ink-400)'}">${inner}</span>`;
+  };
+  /** Menu para escolher a prioridade de um ou mais requisitos (rids) no projeto. */
+  function prioMenu(anchor, pid, rids, after) {
+    const p = Store.getProject(pid); if (!p) return;
+    rids = [].concat(rids).filter(rid => Store.allocOf(p, rid));
+    if (!rids.length) { UI.toast('Só requisitos alocados no projeto recebem prioridade', 'info'); return; }
+    const list = Store.prioridadesOf(p), cur = rids.length === 1 ? (Store.allocOf(p, rids[0]).prioridade || null) : undefined;
+    const set = id => {
+      const prev = rids.map(rid => [rid, Store.allocOf(p, rid).prioridade || null]);
+      const n = Store.setPrioridade(pid, rids, id); after && after();
+      if (!n) return;
+      const x = id ? Store.getPrioridade(p, id) : null, r = Store.getReq(rids[0]);
+      UI.toast(`${rids.length === 1 ? r.code : UI.plural(n, 'requisito', 'requisitos')}: ${x ? x.name : 'sem prioridade'}`, 'success', { action: 'Desfazer', onAction: () => { prev.forEach(([rid, v]) => Store.setPrioridade(pid, rid, v)); after && after(); } });
+    };
+    UI.openMenu(anchor, [
+      ...list.map(x => ({ icon: 'flag', label: (cur === x.id ? '✓ ' : '') + x.name, onClick: () => set(x.id) })),
+      ...(list.length ? [{ icon: 'x', label: (cur === null ? '✓ ' : '') + 'Sem prioridade', onClick: () => set(null) }, '-'] : []),
+      { icon: list.length ? 'settings' : 'plus', label: list.length ? 'Gerenciar prioridades do projeto…' : 'Criar as prioridades deste projeto…', onClick: () => go('#/projeto/' + pid + '/prioridades') },
+    ]);
+  }
+  /** Indicador de dependências na linha do requisito: "depende de N" e "bloqueia N". */
+  const depFlags = (p, rid) => {
+    const d = Store.depsOf(p, rid), b = Store.dependentsOf(p, rid), code = id => Store.getReq(id)?.code || '';
+    return (d.length ? ` <a class="dep-flag is-dep" href="#/projeto/${p.id}/dependencias?req=${rid}" data-tip="Depende de ${esc(d.map(code).join(', '))} — precisa${d.length > 1 ? 'm' : ''} ser desenvolvido${d.length > 1 ? 's' : ''} antes">${icon('dep')}depende de ${d.length}</a>` : '')
+      + (b.length ? ` <a class="dep-flag is-blk" href="#/projeto/${p.id}/dependencias?req=${rid}" data-tip="Necessário para ${esc(b.map(code).join(', '))}">${icon('link')}necessário p/ ${b.length}</a>` : '');
+  };
+
   /* Produtos do bloco para ESTE requisito neste projeto: clique para retirar (ou voltar) só aqui */
   function reqProdutos(p, r) {
     const all = Store.produtosOf(p, r.bloco || '__sem'); if (!all.length) return '';
@@ -1027,6 +1062,8 @@
     if (st.core === undefined) st.core = '';
     if (st.rstatus === undefined) st.rstatus = '';
     if (st.cot === undefined) st.cot = '';
+    if (st.prio === undefined) st.prio = '';
+    st.prio = fv(st.prio).filter(k => k === '__none' || Store.getPrioridade(p, k)).join(',');
 
     const html = `
       <div class="ds-page-head">
@@ -1041,6 +1078,8 @@
         </div>
         <div class="row gap-2 row-wrap pj-actions">
           <a class="btn btn-primary" href="#/projeto/${p.id}/reuniao" title="Lista para conduzir a reunião com negócio e TI: pauta, status e comentários">${icon('users')}Reunião</a>
+          <a class="btn" href="#/projeto/${p.id}/prioridades" title="Crie as prioridades do projeto (Prioridade 1, 2, 3… ou o nome que quiser) e distribua os requisitos">${icon('flag')}Prioridades</a>
+          <a class="btn" href="#/projeto/${p.id}/dependencias" title="Diga quais requisitos dependem de outros para serem desenvolvidos">${icon('dep')}Dependências</a>
           <button class="btn" data-act="batch">${icon('layers')}Editar em lote</button>
           <a class="btn" href="#/projeto/${p.id}/especificacao" title="Documento para enviar à TI, organizado por bloco">${icon('file')}Especificação</a>
           <a class="btn" href="#/projeto/${p.id}/status" title="Status executivo em 3 slides: painel na tela, PowerPoint e PDF">${icon('chart')}Status executivo</a>
@@ -1067,7 +1106,7 @@
         <div class="filters">
           <div class="filters-top">${searchBox('pj-q', st.q, 'Buscar por código, nome ou descrição…')}<span id="pj-group"></span>
             <button class="btn btn-sm btn-primary" data-act="new-req" title="Cadastra um requisito novo na biblioteca e já aloca neste projeto">${icon('plus')}Novo requisito</button></div>
-          ${fpanel('proj-list', '<div id="pj-fstatus"></div><div id="pj-fsec"></div><div id="pj-fbloco"></div><div id="pj-fcore"></div><div id="pj-fcot"></div>')}
+          ${fpanel('proj-list', '<div id="pj-fstatus"></div><div id="pj-fprio"></div><div id="pj-fsec"></div><div id="pj-fbloco"></div><div id="pj-fcore"></div><div id="pj-fcot"></div>')}
         </div>
         <div id="pj-bulk"></div>
         <div id="pj-list"></div>
@@ -1077,9 +1116,10 @@
     const scopeIds = () => new Set(Store.scopeOf(p).map(r => r.id));
     const relevant = () => { const sc = scopeIds(); return Store.state.requirements.filter(r => sc.has(r.id) || Store.allocOf(p, r.id)); };
 
+    const prioKey = r => Store.prioridadeOf(p, r.id)?.id || '__none';
     function rowsFor(tab) {
       const sc = scopeIds();
-      const reqs = relevant().filter(r => fany(st.section, r.sections) && blocoFilterOk(r, st.bloco) && fok(st.core, devKey(r.core)) && fok(st.rstatus, Store.statusOf(p, r.id)) && cotFilterOk(r, st.cot) && matches(r, st.q));
+      const reqs = relevant().filter(r => fany(st.section, r.sections) && blocoFilterOk(r, st.bloco) && fok(st.core, devKey(r.core)) && fok(st.rstatus, Store.statusOf(p, r.id)) && cotFilterOk(r, st.cot) && fok(st.prio, prioKey(r)) && matches(r, st.q));
       const isIn = r => { const a = Store.allocOf(p, r.id); return a && fany(st.section, a.sections); };
       // Backlog: continua alocado (não é gap), mas sai da lista de alocados — fica para uma segunda fase
       if (tab === 'alloc') return reqs.filter(r => isIn(r) && !Store.isBacklog(p, r.id));
@@ -1184,6 +1224,10 @@
       if (sb) { const keepS = st.rstatus; const countS = k => { st.rstatus = k; const n = rowsFor(st.tab).length; st.rstatus = keepS; return n; };
         sb.innerHTML = filterBar({ key: 'pstatus', label: 'Status', iconName: 'check', all: 'Todos', total: countS(''), value: st.rstatus,
           options: Store.REQ_STATUS.map(x => ({ id: x.id, name: x.name, color: x.color, count: countS(x.id) })) }); }
+      const pb = $('#pj-fprio', root), prios = Store.prioridadesOf(p);
+      if (pb) { const keepP = st.prio; const countP = k => { st.prio = k; const n = rowsFor(st.tab).length; st.prio = keepP; return n; };
+        pb.innerHTML = prios.length ? filterBar({ key: 'pprio', label: 'Prioridade', iconName: 'flag', all: 'Todas', total: countP(''), value: st.prio,
+          options: prios.map(x => ({ id: x.id, name: x.name, color: x.color, count: countP(x.id) })).concat([{ id: '__none', name: 'Sem prioridade', count: countP('__none') }]) }) : ''; }
       const cb = $('#pj-fcore', root);
       if (cb) { const keepC = st.core; const countC = k => { st.core = k; const n = rowsFor(st.tab).length; st.core = keepC; return n; };
         cb.innerHTML = filterBar({ key: 'pcore', label: 'Core', iconName: 'code', all: 'Todos', total: countC(''), value: st.core,
@@ -1226,14 +1270,14 @@
         if (!grouped || (i > 0 && (rows[i - 1].bloco || null) === (r.bloco || null))) return '';
         const inB = rows.filter(x => (x.bloco || null) === (r.bloco || null));
         const al = inB.filter(x => Store.allocOf(p, x.id)).length, selAll = inB.every(x => st.sel.has(x.id));
-        return blocoHeaderRow(r.bloco, 9, `${al} de ${inB.length} ${inB.length === 1 ? 'alocado' : 'alocados'}`,
+        return blocoHeaderRow(r.bloco, 10, `${al} de ${inB.length} ${inB.length === 1 ? 'alocado' : 'alocados'}`,
           prodButton(p, r.bloco || '__sem', { compact: true }) + `<div class="progress grp-bar"><span style="width:${inB.length ? al / inB.length * 100 : 0}%"></span></div>`,
           `<input type="checkbox" class="cb" data-selblock="${r.bloco || '__sem'}" ${selAll ? 'checked' : ''} aria-label="Selecionar o bloco ${esc(blocoName(r.bloco))}" title="Selecionar o bloco inteiro">`);
       };
       box.innerHTML = `<div class="table-wrap"><table class="table alloc-table">
         <thead><tr>
           <th class="w-check"><input type="checkbox" class="cb" data-all ${allSel ? 'checked' : ''} aria-label="Selecionar todos"></th>
-          <th>Código</th><th>Requisito</th><th>Jornadas neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a jornada">${icon('info')}</span></th><th>Alocação</th><th>Status <span class="th-hint" data-tip="Status do requisito neste projeto (cada projeto valida o requisito). Clique para alterar">${icon('info')}</span></th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th>Cotador <span class="th-hint" data-tip="Existe no cotador? Clique para alterar">${icon('info')}</span></th><th></th>
+          <th>Código</th><th>Requisito</th><th>Jornadas neste projeto <span class="th-hint" data-tip="Clique para ligar/desligar a jornada">${icon('info')}</span></th><th>Alocação</th><th>Status <span class="th-hint" data-tip="Status do requisito neste projeto (cada projeto valida o requisito). Clique para alterar">${icon('info')}</span></th><th>Prioridade <span class="th-hint" data-tip="Prioridade do requisito neste projeto. Clique para alterar — a lista de prioridades é criada no próprio projeto">${icon('info')}</span></th><th>Sistema core <span class="th-hint" data-tip="Existe no sistema core? Clique para alterar">${icon('info')}</span></th><th>Cotador <span class="th-hint" data-tip="Existe no cotador? Clique para alterar">${icon('info')}</span></th><th></th>
         </tr></thead>
         <tbody>${rows.map((r, ri) => {
           const a = Store.allocOf(p, r.id);
@@ -1244,11 +1288,12 @@
           return groupHead(r, ri) + `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''} ${a && a.backlog ? 'is-backlog' : ''}">
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>
-            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${(() => { const off = a ? Store.produtosRetirados(p, r) : []; return off.length ? ` <span class="rp-flag" data-tip="Produto retirado só deste requisito: ${esc(off.map(x => [x.code, x.name].filter(Boolean).join(' – ')).join(', '))}">${icon('tag')}−${off.length}</span>` : ''; })()}${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
+            <td class="req-cell"><a href="#/requisito/${r.id}" class="strong req-link">${esc(r.name)}</a>${(() => { const off = a ? Store.produtosRetirados(p, r) : []; return off.length ? ` <span class="rp-flag" data-tip="Produto retirado só deste requisito: ${esc(off.map(x => [x.code, x.name].filter(Boolean).join(' – ')).join(', '))}">${icon('tag')}−${off.length}</span>` : ''; })()}${a ? depFlags(p, r.id) : ''}${hasBlocos() && !grouped ? ` <span class="req-ramos">${UI.blocoBadge(r.bloco)}</span>` : ''}${r.description ? `<div class="desc-snip">${esc(snippet(r.description, 110))}</div>` : ''}</td>
             <td class="sec-cell"><div class="row row-wrap gap-1">${r.sections.map(sid => { const s = Store.SECTION_MAP[sid]; const on = al.includes(sid);
               return `<button class="chip chip-sm ${on ? 'on' : ''}" style="--c:${s.color}" data-toggle="${sid}" aria-pressed="${on}" title="${on ? 'Remover' : 'Alocar'} em ${esc(s.name)}"><span class="dot"></span>${esc(s.name)}${icon('check', 'check')}</button>`; }).join('')}</div></td>
             <td>${status}</td>
             <td class="nowrap">${a ? statusBadge(Store.statusOf(p, r.id), { button: true, id: r.id, pid: p.id, short: true }) : '<span class="subtle xs" data-tip="O status é dado quando o requisito é alocado no projeto">—</span>'}</td>
+            <td class="nowrap">${a ? prioBadge(p, r.id, { button: true }) : '<span class="subtle xs" data-tip="A prioridade é dada quando o requisito é alocado no projeto">—</span>'}</td>
             <td class="nowrap">${devBadge(r.core, { button: true, id: r.id, short: true })}</td>
             <td class="cot-cell">${cotButton(r.cotador, r.id)}</td>
             <td class="nowrap" style="text-align:right">${a
@@ -1264,6 +1309,7 @@
       box.innerHTML = n ? `<div class="bulk-bar">
         <span class="strong">${UI.plural(n, 'selecionado', 'selecionados')}</span>
         <button class="btn btn-sm btn-primary" data-bulk="alloc">${icon('link')}Alocar ${st.section ? 'em ' + esc(joinE(secNamesOf(st.section))) : 'em todas as jornadas'}</button>
+        <button class="btn btn-sm" data-bulk="prio" title="Só os já alocados recebem prioridade">${icon('flag')}Definir prioridade</button>
         ${st.tab === 'backlog' ? `<button class="btn btn-sm" data-bulk="unbacklog">${icon('arrowLeft')}Tirar do backlog</button>` : `<button class="btn btn-sm" data-bulk="backlog" title="Só os já alocados vão para o backlog">${icon('archive')}Mover para backlog</button>`}
         <button class="btn btn-sm" data-bulk="unalloc">${icon('unlink')}Remover do projeto</button>
         <button class="btn btn-sm btn-ghost" data-bulk="clear">Limpar seleção</button></div>` : '';
@@ -1496,6 +1542,8 @@
           const fc = e.target.closest('[data-f="psec"],[data-f="tsec"],[data-f="pbloco"],[data-f="pcore"],[data-f="pstatus"]');
           const fc2 = e.target.closest('[data-f="pcot"]');
           if (fc2) { st.cot = fchipValue(fc2, st.cot); refresh(root); return; }
+          const fc3 = e.target.closest('[data-f="pprio"]');
+          if (fc3) { st.prio = fchipValue(fc3, st.prio); refresh(root); return; }
           if (fc) { if (fc.dataset.f === 'pstatus') st.rstatus = fchipValue(fc, st.rstatus); else if (fc.dataset.f === 'pcore') st.core = fchipValue(fc, st.core); else if (fc.dataset.f === 'pbloco') st.bloco = fchipValue(fc, st.bloco); else st.section = fchipValue(fc, st.section); refresh(root); return; }
           const t = e.target.closest('[data-view],[data-tsec],[data-tcollapse],[data-tblock],[data-tact],[data-tall-sec],[data-mcell],[data-mrow],.tn-req');
           if (!t) return;
@@ -1563,9 +1611,10 @@
         });
 
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set],[data-cot-set],[data-status-set],[data-pstatus],[data-backlog]');
+          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set],[data-cot-set],[data-status-set],[data-pstatus],[data-backlog],[data-prio-set]');
           if (!t) return;
           const rid = t.closest('tr')?.dataset.id;
+          if (t.dataset.prioSet) { e.stopPropagation(); prioMenu(t, p.id, t.dataset.prioSet, () => refresh(root)); return; }
           if (t.dataset.cotSet) { e.stopPropagation(); cotMenu(t, t.dataset.cotSet, () => refresh(root)); return; }
           if (t.dataset.act === 'new-req') {
             const qs = new URLSearchParams({ projeto: p.id });
@@ -1630,6 +1679,7 @@
           else if (t.dataset.bulk) {
             const ids = Array.from(st.sel);
             if (t.dataset.bulk === 'clear') { st.sel.clear(); paintList(root); return; }
+            if (t.dataset.bulk === 'prio') { prioMenu(t, p.id, ids, () => { st.sel.clear(); refresh(root); }); return; }
             if (t.dataset.bulk === 'backlog' || t.dataset.bulk === 'unbacklog') {
               const on = t.dataset.bulk === 'backlog';
               const moved = ids.filter(i => Store.allocOf(p, i) && Store.isBacklog(p, i) !== on);
@@ -1937,7 +1987,7 @@
       const ic = h.type === 'create' ? 'plus' : h.type === 'alloc' ? 'link' : 'edit';
       let body = '';
       if (h.type === 'edit') body = (Array.isArray(h.changes) ? h.changes : []).map(c => {
-        if (c.field === 'name' || c.field === 'core' || c.field === 'cotador' || c.field === 'status') return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(c.from)}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(c.to)}</ins></div></div>`;
+        if (c.field === 'name' || c.field === 'core' || c.field === 'cotador' || c.field === 'status' || c.field === 'prioridade') return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div><del>${esc(c.from)}</del> ${icon('arrowRight', 'chg-arrow')} <ins>${esc(c.to)}</ins></div></div>`;
         if (c.field === 'sections') {
           const add = c.to.filter(x => !c.from.includes(x)), rem = c.from.filter(x => !c.to.includes(x));
           return `<div class="chg"><div class="chg-label">${esc(c.label)}</div><div class="row row-wrap gap-1">
@@ -2559,9 +2609,11 @@
     const p = Store.getProject(id);
     if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
     const st = vs.meet[id] = vs.meet[id] || { mode: (p.pauta || []).length ? 'pauta' : 'todos', status: '', q: '', done: new Set() };
-    Object.entries({ bloco: '', section: '', core: '', cot: '', group: true }).forEach(([k, v]) => { if (st[k] === undefined) st[k] = v; });
+    Object.entries({ bloco: '', section: '', core: '', cot: '', prio: '', group: true }).forEach(([k, v]) => { if (st[k] === undefined) st[k] = v; });
     if (!st.closed) st.closed = new Set();
     st.bloco = cleanBlocos(st.bloco); st.section = cleanSecs(st.section);
+    st.prio = fv(st.prio).filter(k => k === '__none' || Store.getPrioridade(p, k)).join(',');
+    const prioKey = r => Store.prioridadeOf(p, r.id)?.id || '__none';
     const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 
     const S = r => Store.statusOf(p, r.id) || 'definicao'; // status NESTE projeto
@@ -2583,8 +2635,9 @@
       && (skip === 'section' || fany(st.section, secsOf(r)))
       && (skip === 'core' || fok(st.core, devKey(r.core)))
       && (skip === 'cot' || cotFilterOk(r, st.cot))
+      && (skip === 'prio' || fok(st.prio, prioKey(r)))
       && matches(r, st.q);
-    const anyFilter = () => !!(st.status || st.bloco || st.section || st.core || st.cot || st.q);
+    const anyFilter = () => !!(st.status || st.bloco || st.section || st.core || st.cot || st.prio || st.q);
     function rows() {
       const list = base().filter(r => pass(r));
       // agrupado: na ordem dos blocos; dentro do bloco mantém a ordem do modo (pauta, status, código)
@@ -2611,7 +2664,7 @@
           ${searchBox('mt-q', st.q, 'Buscar requisito…')}
           <label class="toggle"><input type="checkbox" data-mgroup ${st.group ? 'checked' : ''}><span class="toggle-ui"></span>Separar por bloco</label>
         </div>
-        <div class="mt-fstatus">${fpanel('meet', '<div id="mt-fstatus"></div><div id="mt-fbloco"></div><div id="mt-fsec"></div><div id="mt-fcore"></div><div id="mt-fcot"></div>')}</div>
+        <div class="mt-fstatus">${fpanel('meet', '<div id="mt-fstatus"></div><div id="mt-fprio"></div><div id="mt-fbloco"></div><div id="mt-fsec"></div><div id="mt-fcore"></div><div id="mt-fcot"></div>')}</div>
         <div class="mt-hintrow"><div id="mt-hint" class="mt-hint"></div><span id="mt-blocks"></span></div>
         <ol class="mt-list" id="mt-list"></ol>
       </div>`;
@@ -2626,6 +2679,8 @@
       const opts = Store.REQ_STATUS.filter(x => st.mode !== 'todos' || x.id !== 'completo' || all.some(r => S(r) === 'completo'));
       $('#mt-fstatus', root).innerHTML = filterBar({ key: 'mstatus', label: 'Status', iconName: 'check', all: 'Todos', total: cnt('status', () => true), value: st.status,
         options: opts.map(x => ({ id: x.id, name: x.name, color: x.color, count: cnt('status', r => S(r) === x.id) })) });
+      $('#mt-fprio', root).innerHTML = Store.prioridadesOf(p).length ? filterBar({ key: 'mprio', label: 'Prioridade', iconName: 'flag', all: 'Todas', total: cnt('prio', () => true), value: st.prio,
+        options: Store.prioridadesOf(p).map(x => ({ id: x.id, name: x.name, color: x.color, count: cnt('prio', r => prioKey(r) === x.id) })).concat([{ id: '__none', name: 'Sem prioridade', count: cnt('prio', r => prioKey(r) === '__none') }]) }) : '';
       $('#mt-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'mbloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: cnt('bloco', () => true), value: st.bloco,
         options: blocoOptions(b => cnt('bloco', r => blocoFilterOk(r, b))).filter(o => o.count || fhas(st.bloco, o.id)) }) : '';
       $('#mt-fsec', root).innerHTML = filterBar({ key: 'msec', label: 'Jornada', total: cnt('section', () => true), value: st.section,
@@ -2671,10 +2726,10 @@
             <div class="mt-title"><span class="mono">${esc(r.code)}</span><span class="mt-name">${esc(r.name)}</span>${doneNow ? `<span class="mt-donetag">${icon('check')}concluído agora</span>` : ''}</div>
             <div class="mt-meta">${r.bloco && !st.group ? UI.blocoBadge(r.bloco) : ''}
               ${(a ? a.sections : r.sections).map(sid => { const x = Store.SECTION_MAP[sid]; return x ? `<span class="mt-sec" style="--c:${x.color}"><span class="dot"></span>${esc(x.name)}</span>` : ''; }).join('')}
-              ${nC ? `<span class="mt-cmt" title="${UI.plural(nC, 'comentário', 'comentários')}">${icon('chat')}${nC}</span>` : ''}</div>
+              ${nC ? `<span class="mt-cmt" title="${UI.plural(nC, 'comentário', 'comentários')}">${icon('chat')}${nC}</span>` : ''}${depFlags(p, r.id)}</div>
             ${last ? `<div class="mt-last">${icon('chat')}<span><b>${esc(last.by || 'Sem nome')}</b> · ${UI.fmtDateTime(last.at)} — ${esc(snippet(last.text, 140))}</span></div>` : ''}
           </div>
-          <div class="mt-side">${statusBadge(S(r), { button: true, id: r.id })}${icon('chevronRight', 'mt-go')}</div>
+          <div class="mt-side">${prioBadge(p, r.id, { button: true })}${statusBadge(S(r), { button: true, id: r.id })}${icon('chevronRight', 'mt-go')}</div>
         </li>`;
       }).join('');
     }
@@ -2691,6 +2746,9 @@
           <dt>Jornadas</dt><dd><div class="row row-wrap gap-1">${(a ? a.sections : r.sections).map(sid => { const x = Store.SECTION_MAP[sid]; return x ? `<span class="mt-sec" style="--c:${x.color}"><span class="dot"></span>${esc(x.name)}</span>` : ''; }).join('')}</div></dd>
           <dt>Sistema core</dt><dd>${r.core === null || r.core === undefined ? '<span class="subtle">Não informado</span>' : coreBadge(r.core)}</dd>
           <dt>Cotador</dt><dd>${r.cotador === null || r.cotador === undefined ? '<span class="subtle">Não informado</span>' : cotBadge(r.cotador)}</dd>
+          <dt>Prioridade</dt><dd>${Store.prioridadeOf(p, rid) ? prioBadge(p, rid) : '<span class="subtle">Sem prioridade</span>'}</dd>
+          ${(() => { const d = Store.depsOf(p, rid), b = Store.dependentsOf(p, rid), lst = ids => ids.map(x => { const y = Store.getReq(x); return `<span class="mt-dep"><span class="mono">${esc(y.code)}</span><span>${esc(y.name)}</span>${statusBadge(Store.statusOf(p, x), { short: true })}</span>`; }).join('');
+            return (d.length ? `<dt>Depende de</dt><dd>${lst(d)}</dd>` : '') + (b.length ? `<dt>Necessário para</dt><dd>${lst(b)}</dd>` : ''); })()}
           ${a && a.backlog ? `<dt>Projeto</dt><dd><span class="badge badge-backlog">${icon('archive')}Backlog — fica para um segundo momento</span></dd>` : ''}
         </dl>`;
       const foot = () => `${a ? `<button class="btn" data-m="backlog">${icon(a.backlog ? 'arrowLeft' : 'archive')}${a.backlog ? 'Tirar do backlog' : 'Mover para backlog'}</button>` : ''}
@@ -2754,8 +2812,8 @@
         q.addEventListener('input', UI.debounce(() => { st.q = q.value; paint(root); }, 120));
         root.addEventListener('change', e => { if (e.target.matches('[data-mgroup]')) { st.group = e.target.checked; paint(root); } });
         root.addEventListener('click', e => {
-          const fc = e.target.closest('[data-f="mstatus"],[data-f="mbloco"],[data-f="msec"],[data-f="mcore"],[data-f="mcot"]');
-          if (fc) { const k = { mstatus: 'status', mbloco: 'bloco', msec: 'section', mcore: 'core', mcot: 'cot' }[fc.dataset.f]; st[k] = fchipValue(fc, st[k]); paint(root); return; }
+          const fc = e.target.closest('[data-f="mstatus"],[data-f="mbloco"],[data-f="msec"],[data-f="mcore"],[data-f="mcot"],[data-f="mprio"]');
+          if (fc) { const k = { mstatus: 'status', mbloco: 'bloco', msec: 'section', mcore: 'core', mcot: 'cot', mprio: 'prio' }[fc.dataset.f]; st[k] = fchipValue(fc, st[k]); paint(root); return; }
           const ab = e.target.closest('[data-mblocks]');
           if (ab) { if (ab.dataset.mblocks === 'open') st.closed.clear(); else rows().forEach(r => st.closed.add(r.bloco || '__sem')); paint(root); return; }
           const gb = e.target.closest('[data-mblock]');
@@ -2772,6 +2830,9 @@
             }
             return;
           }
+          const pb = e.target.closest('[data-prio-set]');
+          if (pb) { e.stopPropagation(); prioMenu(pb, p.id, pb.dataset.prioSet, () => paint(root)); return; }
+          if (e.target.closest('.dep-flag')) { e.stopPropagation(); return; }
           const sb = e.target.closest('[data-status-set]');
           if (sb) { e.stopPropagation(); statusMenu(sb, p.id, sb.dataset.statusSet, () => { const r = Store.getReq(sb.dataset.statusSet); if (r && S(r) === 'completo') st.done.add(r.id); paint(root); }); return; }
           const row = e.target.closest('.mt-row'); if (!row) return;
@@ -2782,6 +2843,392 @@
         // sai do modo apresentação ao trocar de tela
         const off = () => { if (!location.hash.includes('/reuniao')) { document.body.classList.remove('meet-focus'); window.removeEventListener('hashchange', off); } };
         window.addEventListener('hashchange', off);
+      },
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tela: Prioridades do projeto                                        */
+  /* A lista (Prioridade 1, 2, 3… ou o nome que quiser) é criada em cada  */
+  /* projeto e só vale nele — a biblioteca não muda.                     */
+  /* ------------------------------------------------------------------ */
+  const prioVS = {};
+  const PRIO_PRESETS = [
+    ['Prioridade 1', 'Prioridade 2', 'Prioridade 3'],
+    ['Alta', 'Média', 'Baixa'],
+    ['MVP', 'Fase 2', 'Fase 3'],
+    ['Must have', 'Should have', 'Could have'],
+  ];
+  function PrioridadesView(id) {
+    const p = Store.getProject(id);
+    if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
+    const st = prioVS[id] = prioVS[id] || { q: '', backlog: false };
+
+    const html = `
+      <div class="ds-page-head">
+        <div class="grow" style="min-width:min(380px, 100%)">
+          <div class="eyebrow">${icon('flag')}Prioridades</div>
+          <h1>Prioridades do projeto</h1>
+          <p>Crie as prioridades de <b>${esc(p.name)}</b> e distribua os requisitos entre elas — arraste um cartão para outra coluna ou clique na etiqueta. Vale só para este projeto: a biblioteca não muda.</p>
+        </div>
+        <div class="row gap-2 row-wrap">
+          <a class="btn" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
+          <a class="btn" href="#/projeto/${p.id}/dependencias">${icon('dep')}Dependências</a>
+        </div>
+      </div>
+      <div class="settings-grid pr-grid">
+        <div class="col gap-6" style="min-width:0">
+          <div class="card">
+            <div class="card-head"><h3>${icon('flag')} Lista de prioridades</h3><span class="subtle xs" id="pr-count"></span></div>
+            <div class="card-body">
+              <p class="muted small mb-4">A ordem da lista é a ordem de importância: a primeira é a mais importante. Use o nome que quiser.</p>
+              <form class="ramo-add" id="pr-add" novalidate>
+                <input class="input" id="pr-name" maxlength="40" placeholder="Nome — ex.: Prioridade 1, Alta, MVP…" autocomplete="off">
+                <button class="btn btn-primary" type="submit">${icon('plus')}Adicionar</button>
+              </form>
+              <div class="field-error hidden mt-2" id="pr-err"></div>
+              <div id="pr-presets" class="mt-2"></div>
+              <ul class="ramo-list" id="pr-list"></ul>
+            </div>
+          </div>
+        </div>
+        <div class="col gap-6 side-col">
+          <div class="card card-pad tip-card">
+            <div class="row gap-2 strong">${icon('info')}Como usar</div>
+            <ul>
+              <li>Na <b>lista do projeto</b> há a coluna <i>Prioridade</i>: clique na etiqueta para mudar. Selecione vários e use <i>Definir prioridade</i> para mudar em lote.</li>
+              <li>No modo <b>Reunião</b> a prioridade também aparece e muda com um clique.</li>
+              <li>Excluir uma prioridade deixa os requisitos dela <i>sem prioridade</i> — nada é apagado.</li>
+              <li>Em <b>Dependências</b>, a ferramenta avisa quando um requisito depende de outro com prioridade menor.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="mt-6">
+          <div class="card">
+            <div class="card-head"><h3>${icon('grid')} Requisitos por prioridade</h3><span class="subtle xs" id="pr-sub"></span></div>
+            <div class="pr-bar">
+              ${searchBox('pr-q', st.q, 'Buscar requisito…')}
+              <label class="toggle"><input type="checkbox" data-prbacklog ${st.backlog ? 'checked' : ''}><span class="toggle-ui"></span>Mostrar o backlog</label>
+            </div>
+            <div id="pr-board"></div>
+          </div>
+      </div>`;
+
+    const reqsOf = () => Store.state.requirements.filter(r => { const a = Store.allocOf(p, r.id); return a && (st.backlog || !a.backlog) && matches(r, st.q); });
+
+    function paintList(root) {
+      const list = Store.prioridadesOf(p), box = $('#pr-list', root);
+      $('#pr-count', root).textContent = UI.plural(list.length, 'prioridade', 'prioridades');
+      $('#pr-presets', root).innerHTML = list.length ? '' : `<div class="pr-presets"><span class="subtle xs">Começar com:</span>${PRIO_PRESETS.map((set, i) => `<button class="btn btn-sm btn-ghost" data-preset="${i}">${icon('plus')}${esc(set.join(', '))}</button>`).join('')}</div>`;
+      if (!list.length) { box.innerHTML = `<li class="ramo-none">${icon('flag')}<div><b>Nenhuma prioridade neste projeto</b><br><span class="subtle small">Digite acima ou comece com uma das listas prontas.</span></div></li>`; return; }
+      box.innerHTML = list.map((x, i) => `<li class="cfg-item" data-prid="${x.id}" style="--c:${x.color}">
+          <span class="pr-pos" title="Ordem de importância">${i + 1}</span>
+          <span class="pop-wrap"><button class="ramo-color" data-pr-color="${x.id}" title="Cor da prioridade" aria-label="Cor da prioridade ${esc(x.name)}"></button></span>
+          <input class="input ramo-input" value="${esc(x.name)}" data-pr-rename="${x.id}" maxlength="40" aria-label="Nome da prioridade">
+          <span class="ramo-usage subtle xs">${UI.plural(Store.prioridadeUsage(p, x.id), 'requisito', 'requisitos')}</span>
+          <button class="btn btn-ghost btn-icon btn-sm" data-pr-move="-1" ${i === 0 ? 'disabled' : ''} data-tip="Mais importante">${icon('arrowUp')}</button>
+          <button class="btn btn-ghost btn-icon btn-sm" data-pr-move="1" ${i === list.length - 1 ? 'disabled' : ''} data-tip="Menos importante">${icon('arrowDown')}</button>
+          <button class="btn btn-ghost btn-icon btn-sm ramo-del" data-pr-del="${x.id}" data-tip="Excluir">${icon('trash')}</button>
+        </li>`).join('');
+    }
+
+    function paintBoard(root) {
+      const list = Store.prioridadesOf(p), reqs = reqsOf(), box = $('#pr-board', root);
+      const total = p.allocations.filter(a => st.backlog || !a.backlog).length;
+      $('#pr-sub', root).textContent = `${UI.plural(total, 'requisito alocado', 'requisitos alocados')}${st.backlog ? ' (com o backlog)' : ''}`;
+      if (!p.allocations.length) { box.innerHTML = emptyState({ iconName: 'layers', title: 'Nenhum requisito alocado', text: 'Aloque requisitos no projeto para dar prioridade a eles.', actions: `<a class="btn btn-primary" href="#/projeto/${p.id}">${icon('arrowLeft')}Ir para o projeto</a>` }); return; }
+      if (!list.length) { box.innerHTML = emptyState({ iconName: 'flag', title: 'Crie as prioridades do projeto', text: 'Adicione as prioridades ao lado (ou comece com uma lista pronta). Depois é só arrastar os requisitos para cada uma.' }); return; }
+      const cols = [{ id: '', name: 'Sem prioridade', color: 'var(--ink-400)' }].concat(list);
+      const card = r => { const a = Store.allocOf(p, r.id);
+        return `<div class="pr-card ${a.backlog ? 'is-backlog' : ''}" draggable="true" data-prcard="${r.id}">
+          <div class="pr-card-top"><span class="mono subtle">${esc(r.code)}</span>${r.bloco ? UI.blocoBadge(r.bloco) : ''}${a.backlog ? `<span class="badge badge-backlog">${icon('archive')}Backlog</span>` : ''}</div>
+          <a class="pr-card-name" href="#/requisito/${r.id}" draggable="false">${esc(r.name)}</a>
+          <div class="pr-card-foot">${statusBadge(Store.statusOf(p, r.id), { short: true })}${depFlags(p, r.id)}<span class="grow"></span>${prioBadge(p, r.id, { button: true })}</div>
+        </div>`; };
+      box.innerHTML = `<div class="pr-board" style="--n:${cols.length}">${cols.map(c => {
+        const items = reqs.filter(r => (Store.allocOf(p, r.id).prioridade || '') === c.id).sort(Store.byBloco);
+        return `<section class="pr-col ${c.id ? '' : 'is-none'}" data-prcol="${c.id}" style="--c:${c.color}">
+          <header class="pr-col-head"><span class="pr-col-dot"></span><span class="pr-col-name">${esc(c.name)}</span><span class="pr-col-n">${items.length}</span></header>
+          <div class="pr-col-body">${items.map(card).join('') || `<div class="pr-col-empty">${c.id ? 'Arraste requisitos para cá' : 'Todos têm prioridade 🎉'}</div>`}</div>
+        </section>`; }).join('')}</div>`;
+    }
+    const paint = root => { paintList(root); paintBoard(root); };
+
+    return {
+      title: 'Prioridades · ' + p.name,
+      crumbs: [{ label: 'Projetos', href: '#/' }, { label: p.name, href: '#/projeto/' + p.id }, { label: 'Prioridades' }],
+      html,
+      mount(root) {
+        paint(root);
+        const name = $('#pr-name', root), err = $('#pr-err', root);
+        const showErr = msg => { err.textContent = msg; err.classList.toggle('hidden', !msg); name.classList.toggle('is-invalid', !!msg); };
+        const add = n => { try { const x = Store.createPrioridade(p.id, n); showErr(''); name.value = ''; paint(root); UI.toast(`Prioridade “${x.name}” criada`); } catch (e) { showErr(e.message); } };
+        $('#pr-add', root).addEventListener('submit', e => { e.preventDefault(); add(name.value); name.focus(); });
+        name.addEventListener('input', () => showErr(''));
+        const q = $('#pr-q', root);
+        q.addEventListener('input', UI.debounce(() => { st.q = q.value; paintBoard(root); }, 120));
+        root.addEventListener('change', e => {
+          if (e.target.matches('[data-prbacklog]')) { st.backlog = e.target.checked; paintBoard(root); return; }
+          const inp = e.target.closest('[data-pr-rename]'); if (!inp) return;
+          const x = Store.getPrioridade(p, inp.dataset.prRename); if (!x) return;
+          if (inp.value.trim() === x.name) { inp.value = x.name; return; }
+          try { Store.updatePrioridade(p.id, x.id, { name: inp.value }); UI.toast('Prioridade renomeada'); paint(root); }
+          catch (er) { UI.toast(er.message, 'error'); inp.value = x.name; }
+        });
+        root.addEventListener('keydown', e => {
+          const inp = e.target.closest('[data-pr-rename]'); if (!inp) return;
+          if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+          if (e.key === 'Escape') { inp.value = Store.getPrioridade(p, inp.dataset.prRename)?.name || inp.value; inp.blur(); }
+        });
+        root.addEventListener('click', async e => {
+          const t = e.target.closest('[data-preset],[data-pr-move],[data-pr-del],[data-pr-color],[data-pr-pick],[data-prio-set]');
+          if (!t) return;
+          if (t.dataset.prioSet) { e.stopPropagation(); prioMenu(t, p.id, t.dataset.prioSet, () => paint(root)); return; }
+          if (t.dataset.preset) { PRIO_PRESETS[+t.dataset.preset].forEach(n => { if (!Store.prioridadeNameTaken(p, n)) Store.createPrioridade(p.id, n); }); paint(root); UI.toast('Prioridades criadas — agora arraste os requisitos para cada uma'); return; }
+          if (t.dataset.prPick) { Store.updatePrioridade(p.id, t.dataset.item, { color: t.dataset.prPick }); paint(root); return; }
+          const pid = t.closest('[data-prid]')?.dataset.prid;
+          if (t.dataset.prMove) { Store.movePrioridade(p.id, pid, +t.dataset.prMove); paint(root); return; }
+          if (t.dataset.prColor) {
+            const wrap = t.parentElement, open = wrap.querySelector('.color-pop');
+            $$('.color-pop', root).forEach(x => x.remove());
+            if (!open) wrap.insertAdjacentHTML('beforeend', `<div class="color-pop">${Store.PRIO_COLORS.map(c => `<button style="--sw:${c}" data-pr-pick="${c}" data-item="${pid}" aria-label="Cor ${c}"></button>`).join('')}</div>`);
+            return;
+          }
+          if (t.dataset.prDel) {
+            const x = Store.getPrioridade(p, pid), n = Store.prioridadeUsage(p, pid);
+            const ok = await UI.confirm({ title: `Excluir a prioridade “${x.name}”?`, message: n ? `${UI.plural(n, 'requisito fica', 'requisitos ficam')} sem prioridade neste projeto — nada é apagado.` : 'Nenhum requisito usa esta prioridade.', confirmText: 'Excluir prioridade', danger: true });
+            if (!ok) return;
+            Store.deletePrioridade(p.id, pid); paint(root); UI.toast(`Prioridade “${x.name}” excluída`);
+          }
+        });
+        document.addEventListener('mousedown', function close(ev) {
+          if (!root.isConnected) { document.removeEventListener('mousedown', close); return; }
+          if (!ev.target.closest('.pop-wrap')) $$('.color-pop', root).forEach(x => x.remove());
+        });
+        // Arrastar e soltar entre as colunas
+        let dragId = null;
+        root.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-prcard]'); if (!c) return; dragId = c.dataset.prcard; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragId); } catch (er) { /* ignora */ } });
+        root.addEventListener('dragend', () => { dragId = null; $$('.dragging,.drop-on', root).forEach(x => x.classList.remove('dragging', 'drop-on')); });
+        root.addEventListener('dragover', e => { const col = dragId && e.target.closest('[data-prcol]'); if (!col) return; e.preventDefault(); $$('.drop-on', root).forEach(x => x !== col && x.classList.remove('drop-on')); col.classList.add('drop-on'); });
+        root.addEventListener('drop', e => {
+          const col = e.target.closest('[data-prcol]'); if (!col || !dragId) return;
+          e.preventDefault();
+          const rid = dragId, prev = Store.allocOf(p, rid)?.prioridade || null, next = col.dataset.prcol || null;
+          dragId = null;
+          if (prev === next) { paintBoard(root); return; }
+          Store.setPrioridade(p.id, rid, next); paint(root);
+          const r = Store.getReq(rid), x = next ? Store.getPrioridade(p, next) : null;
+          UI.toast(`${r.code}: ${x ? x.name : 'sem prioridade'}`, 'success', { action: 'Desfazer', onAction: () => { Store.setPrioridade(p.id, rid, prev); paint(root); } });
+        });
+      },
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tela: Dependências de requisitos (dentro do projeto)                */
+  /* "A depende de B": B precisa ser desenvolvido antes de A.            */
+  /* ------------------------------------------------------------------ */
+  const depVS = {};
+  function DependenciasView(id, query) {
+    const p = Store.getProject(id);
+    if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
+    const st = depVS[id] = depVS[id] || { a: '', b: '', q: '', focus: '' };
+    if (query && query.get('req')) { st.focus = query.get('req'); st.a = st.focus; st.b = ''; }
+    const alive = rid => rid && Store.allocOf(p, rid);
+    if (!alive(st.a)) st.a = ''; if (!alive(st.b)) st.b = ''; if (!alive(st.focus)) st.focus = '';
+    const code = rid => Store.getReq(rid)?.code || '';
+    const reqLabel = rid => { const r = Store.getReq(rid); return r ? `<span class="mono">${esc(r.code)}</span> ${esc(r.name)}` : ''; };
+
+    const html = `
+      <div class="ds-page-head">
+        <div class="grow" style="min-width:min(380px, 100%)">
+          <div class="eyebrow">${icon('dep')}Dependências</div>
+          <h1>Dependências de requisitos</h1>
+          <p>Diga quais requisitos de <b>${esc(p.name)}</b> dependem de outros para serem desenvolvidos. Vale só para este projeto: a biblioteca não muda.</p>
+        </div>
+        <div class="row gap-2 row-wrap">
+          <a class="btn" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
+          <a class="btn" href="#/projeto/${p.id}/prioridades">${icon('flag')}Prioridades</a>
+        </div>
+      </div>
+      <div class="card dp-new">
+        <div class="card-head"><h3>${icon('plus')} Criar dependência</h3><span class="subtle xs">O pré-requisito precisa ser desenvolvido antes</span></div>
+        <div class="card-body">
+          <div class="dp-form">
+            <div class="dp-slot"><label class="label">Requisito</label><div id="dp-pa"></div></div>
+            <div class="dp-arrow">${icon('arrowRight')}<span>depende de</span></div>
+            <div class="dp-slot"><label class="label">Pré-requisito <span class="subtle xs">(desenvolvido antes)</span></label><div id="dp-pb"></div></div>
+            <button class="btn btn-primary dp-go" id="dp-create" type="button">${icon('dep')}Criar dependência</button>
+          </div>
+          <div class="field-error hidden mt-2" id="dp-err"></div>
+          <p class="subtle xs mt-2" id="dp-hint"></p>
+        </div>
+      </div>
+      <div id="dp-sum" class="mt-4"></div>
+      <div id="dp-issues"></div>
+      <div class="dp-grid mt-4">
+        <div class="card">
+          <div class="card-head"><h3>${icon('list')} Dependências</h3><span class="subtle xs" id="dp-count"></span></div>
+          <div class="pr-bar">${searchBox('dp-q', st.q, 'Buscar requisito…')}<span id="dp-focus"></span></div>
+          <div id="dp-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>${icon('layers')} Ordem de desenvolvimento</h3></div>
+          <div class="card-body"><p class="subtle small mb-4">Cada etapa só depende das anteriores. Dentro da etapa, pela prioridade.</p><div id="dp-order"></div></div>
+        </div>
+      </div>`;
+
+    const allocated = () => Store.state.requirements.filter(r => Store.allocOf(p, r.id)).sort(Store.byBloco);
+    /** Por que B não pode ser pré-requisito de A (ou '' se pode). */
+    const blockReason = (a, b) => !a ? '' : a === b ? 'é o próprio requisito' : Store.depsOf(p, a).includes(b) ? 'já é pré-requisito' : Store.depPath(p, b, a) ? 'criaria um ciclo' : '';
+
+    function picker(slot, value, placeholder) {
+      const cur = value ? Store.getReq(value) : null;
+      const opts = allocated().map(r => { const why = slot === 'b' ? blockReason(st.a, r.id) : '';
+        return `<button type="button" role="option" class="bsel-opt ${value === r.id ? 'on' : ''} ${why ? 'is-off' : ''}" style="--c:${blocoColor(r.bloco)}" data-dp-opt="${r.id}" data-q="${esc(UI.normalizeText(r.code + ' ' + r.name))}" ${why ? `disabled title="${esc(why)}"` : ''}>
+          <span class="bsel-dot"></span><span class="bsel-name"><span class="mono subtle">${esc(r.code)}</span> ${esc(r.name)}</span>${why ? `<span class="bsel-n">${esc(why)}</span>` : ''}${icon('check', 'bsel-ck')}</button>`; }).join('');
+      return `<div class="bsel dp-pick" data-dp-slot="${slot}">
+        <button type="button" class="bsel-btn ${cur ? '' : 'is-sem'}" data-dp-btn aria-haspopup="listbox" aria-expanded="false" style="--c:${cur ? blocoColor(cur.bloco) : 'var(--ink-400)'}">
+          <span class="bsel-dot"></span><span class="bsel-val">${cur ? `${esc(cur.code)} · ${esc(cur.name)}` : placeholder}</span>${icon('chevronDown', 'bsel-chev')}</button>
+        <div class="bsel-pop hidden" role="listbox">
+          <div class="bsel-search">${icon('search')}<input class="input" placeholder="Buscar por código ou nome…" data-dp-q autocomplete="off"></div>
+          <div class="bsel-list">${opts || '<div class="bsel-empty">Nenhum requisito alocado no projeto.</div>'}</div>
+          <div class="bsel-empty hidden" data-dp-none>Nenhum requisito com esse nome.</div>
+        </div></div>`;
+    }
+
+    function paintForm(root) {
+      $('#dp-pa', root).innerHTML = picker('a', st.a, 'Escolha o requisito…');
+      $('#dp-pb', root).innerHTML = picker('b', st.b, 'Escolha de qual ele depende…');
+      $('#dp-create', root).disabled = !(st.a && st.b);
+      const d = st.a ? Store.depsOf(p, st.a) : [];
+      $('#dp-hint', root).innerHTML = st.a && d.length ? `${esc(code(st.a))} já depende de ${d.map(x => `<b>${esc(code(x))}</b>`).join(', ')}.` : 'Um requisito pode depender de vários. Ciclos (A depende de B e B depende de A, mesmo indiretamente) não são permitidos.';
+    }
+
+    function paintSummary(root) {
+      const deps = Store.dependencyList(p), ord = Store.devOrder(p), iss = Store.dependencyIssues(p);
+      const n = new Set(deps.map(d => d.from)).size;
+      $('#dp-sum', root).innerHTML = deps.length ? `<div class="dp-tiles">
+        <div class="dp-tile"><b>${deps.length}</b><span>${deps.length === 1 ? 'dependência' : 'dependências'}</span></div>
+        <div class="dp-tile"><b>${n}</b><span>${n === 1 ? 'requisito depende de outros' : 'requisitos dependem de outros'}</span></div>
+        <div class="dp-tile"><b>${ord.steps.length}</b><span>${ord.steps.length === 1 ? 'etapa de desenvolvimento' : 'etapas de desenvolvimento'}</span></div>
+        <div class="dp-tile ${iss.length ? 'is-warn' : 'is-ok'}"><b>${iss.length}</b><span>${iss.length === 1 ? 'ponto de atenção' : 'pontos de atenção'}</span></div></div>` : '';
+      $('#dp-issues', root).innerHTML = iss.length ? `<div class="card dp-warn mt-4"><div class="card-head"><h3>${icon('alert')} Pontos de atenção</h3></div><ul>${iss.map(x => {
+        const pf = Store.prioridadeOf(p, x.from), pt = Store.prioridadeOf(p, x.to);
+        return x.type === 'prio'
+          ? `<li>${icon('flag')}<span><b>${esc(code(x.from))}</b> (${esc(pf.name)}) depende de <b>${esc(code(x.to))}</b>, que está ${pt ? `em <b>${esc(pt.name)}</b>` : '<b>sem prioridade</b>'} — o pré-requisito deveria ter prioridade igual ou maior.</span>
+              <button class="btn btn-sm" data-fix-prio="${x.to}" data-to="${pf.id}">Passar ${esc(code(x.to))} para ${esc(pf.name)}</button></li>`
+          : `<li>${icon('archive')}<span><b>${esc(code(x.to))}</b> está no <b>backlog</b>, mas <b>${esc(code(x.from))}</b> depende dele e está no escopo atual.</span>
+              <button class="btn btn-sm" data-fix-backlog="${x.to}">Tirar ${esc(code(x.to))} do backlog</button></li>`; }).join('')}</ul></div>` : '';
+    }
+
+    function paintList(root) {
+      const deps = Store.dependencyList(p), box = $('#dp-list', root);
+      $('#dp-count', root).textContent = UI.plural(deps.length, 'dependência', 'dependências');
+      $('#dp-focus', root).innerHTML = st.focus ? `<button class="fchip on" data-dp-unfocus>${icon('filter', 'fic')}<span>Só ${esc(code(st.focus))}</span><span class="fx">${icon('x')}</span></button>` : '';
+      if (!deps.length) { box.innerHTML = emptyState({ iconName: 'dep', title: 'Nenhuma dependência ainda', text: p.allocations.length > 1 ? 'Escolha acima um requisito e de qual ele depende.' : 'Aloque pelo menos dois requisitos no projeto para criar dependências.' }); return; }
+      const froms = [...new Set(deps.map(d => d.from))].map(Store.getReq).filter(Boolean)
+        .filter(r => !st.focus || r.id === st.focus || Store.depsOf(p, r.id).includes(st.focus))
+        .filter(r => !st.q || matches(r, st.q) || Store.depsOf(p, r.id).some(x => matches(Store.getReq(x), st.q)))
+        .sort((x, y) => Store.prioRank(p, x.id) - Store.prioRank(p, y.id) || Store.byBloco(x, y));
+      if (!froms.length) { box.innerHTML = emptyState({ iconName: 'search', title: 'Nada encontrado', text: st.focus && !Store.depsOf(p, st.focus).length && !Store.dependentsOf(p, st.focus).length ? `${esc(code(st.focus))} ainda não tem dependências. Crie acima.` : 'Limpe a busca ou o filtro.' }); return; }
+      box.innerHTML = `<ul class="dp-list">${froms.map(r => {
+        const blk = Store.dependentsOf(p, r.id);
+        return `<li class="dp-item ${st.focus === r.id ? 'is-focus' : ''}">
+          <div class="dp-head"><a href="#/requisito/${r.id}" class="strong req-link">${reqLabel(r.id)}</a><span class="grow"></span>${statusBadge(Store.statusOf(p, r.id), { short: true })}${prioBadge(p, r.id, { button: true })}</div>
+          <div class="dp-deps"><span class="dp-lbl">${icon('dep')}Depende de</span>${Store.depsOf(p, r.id).map(to => { const t = Store.getReq(to), pt = Store.prioridadeOf(p, to);
+            return `<span class="dp-chip" style="--c:${pt ? pt.color : 'var(--ink-400)'}"><button type="button" class="dp-chip-go" data-dp-focus="${to}" data-tip="${esc(t.name)}${pt ? ' · ' + esc(pt.name) : ''} — ver as dependências dele">${esc(t.code)} <span class="dp-chip-name">${esc(t.name)}</span></button><button type="button" class="dp-x" data-dp-del="${r.id}|${to}" aria-label="Remover dependência de ${esc(t.code)}" data-tip="Remover esta dependência">${icon('x')}</button></span>`; }).join('')}
+            <button type="button" class="btn btn-sm btn-ghost" data-dp-addto="${r.id}">${icon('plus')}Adicionar</button></div>
+          ${blk.length ? `<div class="dp-blk">${icon('link')}Necessário para ${blk.map(x => `<button type="button" class="linklike" data-dp-focus="${x}">${esc(code(x))}</button>`).join(', ')}</div>` : ''}
+        </li>`; }).join('')}</ul>`;
+    }
+
+    function paintOrder(root) {
+      const ord = Store.devOrder(p), box = $('#dp-order', root);
+      if (!ord.steps.length) { box.innerHTML = '<p class="subtle small">Aparece quando houver dependências.</p>'; return; }
+      box.innerHTML = `<ol class="dp-steps">${ord.steps.map((ids, i) => `<li><div class="dp-step-h"><span class="dp-step-n">${i + 1}</span>Etapa ${i + 1}${i === 0 ? ' <span class="subtle xs">— não depende de nada</span>' : ''}</div>
+          <ul>${ids.map(rid => { const r = Store.getReq(rid), pr = Store.prioridadeOf(p, rid);
+            return `<li><button type="button" class="dp-step-req ${st.focus === rid ? 'on' : ''}" data-dp-focus="${rid}"><span class="mono subtle">${esc(r.code)}</span> <span class="dp-step-name">${esc(r.name)}</span></button>${pr ? `<span class="pr-dot" style="--c:${pr.color}" data-tip="${esc(pr.name)}"></span>` : ''}</li>`; }).join('')}</ul></li>`).join('')}</ol>
+        ${ord.cycle.length ? `<p class="dp-cycle">${icon('alert')}Há um ciclo entre ${ord.cycle.map(code).join(', ')} (veio de dados antigos ou do arquivo da equipe). Remova uma das dependências.</p>` : ''}`;
+    }
+
+    const paint = root => { paintForm(root); paintSummary(root); paintList(root); paintOrder(root); };
+
+    return {
+      title: 'Dependências · ' + p.name,
+      crumbs: [{ label: 'Projetos', href: '#/' }, { label: p.name, href: '#/projeto/' + p.id }, { label: 'Dependências' }],
+      html,
+      mount(root) {
+        paint(root);
+        const err = $('#dp-err', root);
+        const showErr = msg => { err.textContent = msg; err.classList.toggle('hidden', !msg); };
+        const closePops = () => $$('.dp-pick .bsel-pop', root).forEach(x => { x.classList.add('hidden'); x.previousElementSibling.setAttribute('aria-expanded', 'false'); });
+        const q = $('#dp-q', root);
+        q.addEventListener('input', UI.debounce(() => { st.q = q.value; paintList(root); }, 120));
+        root.addEventListener('input', e => {
+          if (!e.target.matches('[data-dp-q]')) return;
+          const pop = e.target.closest('.bsel-pop'), t = UI.normalizeText(e.target.value);
+          let n = 0; $$('[data-dp-opt]', pop).forEach(o => { const ok = !t || o.dataset.q.includes(t); o.classList.toggle('hidden', !ok); n += ok; });
+          $('[data-dp-none]', pop).classList.toggle('hidden', !!n);
+        });
+        root.addEventListener('keydown', e => {
+          if (e.target.matches('[data-dp-q]') && e.key === 'Enter') { e.preventDefault(); const o = $$('[data-dp-opt]:not(.hidden):not([disabled])', e.target.closest('.bsel-pop'))[0]; o && o.click(); }
+          if (e.key === 'Escape' && e.target.closest('.dp-pick')) closePops();
+        });
+        document.addEventListener('mousedown', function close(ev) {
+          if (!root.isConnected) { document.removeEventListener('mousedown', close); return; }
+          if (!ev.target.closest('.dp-pick')) closePops();
+        });
+        root.addEventListener('click', async e => {
+          const btn = e.target.closest('[data-dp-btn]');
+          if (btn) {
+            const pop = btn.nextElementSibling, open = pop.classList.contains('hidden');
+            closePops();
+            if (open) { pop.classList.remove('hidden'); btn.setAttribute('aria-expanded', 'true'); const inp = $('[data-dp-q]', pop); inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); }
+            return;
+          }
+          const opt = e.target.closest('[data-dp-opt]');
+          if (opt) {
+            const slot = opt.closest('[data-dp-slot]').dataset.dpSlot;
+            st[slot] = opt.dataset.dpOpt;
+            if (slot === 'a' && blockReason(st.a, st.b)) st.b = '';
+            showErr(''); paintForm(root);
+            if (slot === 'a' && !st.b) setTimeout(() => $('#dp-pb [data-dp-btn]', root)?.click(), 0);
+            return;
+          }
+          if (e.target.closest('#dp-create')) {
+            try {
+              Store.addDependency(p.id, st.a, st.b);
+              const a = st.a, b = st.b;
+              UI.toast(`${code(a)} agora depende de ${code(b)}`, 'success', { action: 'Desfazer', onAction: () => { Store.removeDependency(p.id, a, b); paint(root); } });
+              st.b = ''; showErr(''); paint(root);
+            } catch (er) { showErr(er.message); }
+            return;
+          }
+          const t = e.target.closest('[data-dp-del],[data-dp-focus],[data-dp-unfocus],[data-dp-addto],[data-fix-prio],[data-fix-backlog],[data-prio-set]');
+          if (!t) return;
+          if (t.dataset.prioSet) { e.stopPropagation(); prioMenu(t, p.id, t.dataset.prioSet, () => paint(root)); return; }
+          if (t.dataset.dpDel) {
+            const [a, b] = t.dataset.dpDel.split('|');
+            Store.removeDependency(p.id, a, b); paint(root);
+            UI.toast(`${code(a)} não depende mais de ${code(b)}`, 'info', { action: 'Desfazer', onAction: () => { try { Store.addDependency(p.id, a, b); } catch (er) { UI.toast(er.message, 'error'); } paint(root); } });
+            return;
+          }
+          if (t.dataset.dpFocus) { st.focus = t.dataset.dpFocus; st.a = st.focus; st.b = ''; showErr(''); paint(root); history.replaceState(null, '', `#/projeto/${p.id}/dependencias?req=${st.focus}`); return; }
+          if ('dpUnfocus' in t.dataset) { st.focus = ''; paint(root); history.replaceState(null, '', `#/projeto/${p.id}/dependencias`); return; }
+          if (t.dataset.dpAddto) { st.a = t.dataset.dpAddto; st.b = ''; showErr(''); paintForm(root); $('.dp-new', root).scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#dp-pb [data-dp-btn]', root)?.click(), 250); return; }
+          if (t.dataset.fixPrio) {
+            const rid = t.dataset.fixPrio, prev = Store.allocOf(p, rid).prioridade || null;
+            Store.setPrioridade(p.id, rid, t.dataset.to); paint(root);
+            UI.toast(`${code(rid)}: ${Store.getPrioridade(p, t.dataset.to).name}`, 'success', { action: 'Desfazer', onAction: () => { Store.setPrioridade(p.id, rid, prev); paint(root); } });
+            return;
+          }
+          if (t.dataset.fixBacklog) {
+            const rid = t.dataset.fixBacklog; Store.setBacklog(p.id, rid, false); paint(root);
+            UI.toast(`${code(rid)} voltou para o escopo atual`, 'success', { action: 'Desfazer', onAction: () => { Store.setBacklog(p.id, rid, true); paint(root); } });
+          }
+        });
       },
     };
   }

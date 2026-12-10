@@ -152,20 +152,23 @@
     sheets.push({ name: 'Resumo', tab: GRAPH, active: true, grid: false, cols: [26, 18, 18, 18, 18, 22], rows: R, merges, heights: Object.assign(tall, { 0: 28, [kpiRow]: 30, [kpiRow + 1]: 30, [secHead]: 20, [R.length - 1]: 30 }) });
 
     /* --- Requisitos --- */
-    const head = ['Código', 'Requisito', 'Bloco', 'Produtos (bloco)', 'Ramo', 'Existe no core', 'Existe no cotador', 'Status no projeto', 'Alocação', ...S.map(s => s.name), 'Jornadas alocadas', 'Jornadas em gap', 'Nº de jornadas em gap', 'Descrição (resumo)', 'Última alteração'];
+    const codeOf = id => Store.getReq(id)?.code || '';
+    const head = ['Código', 'Requisito', 'Bloco', 'Produtos (bloco)', 'Ramo', 'Existe no core', 'Existe no cotador', 'Status no projeto', 'Prioridade', 'Depende de', 'Necessário para', 'Alocação', ...S.map(s => s.name), 'Jornadas alocadas', 'Jornadas em gap', 'Nº de jornadas em gap', 'Descrição (resumo)', 'Última alteração'];
     const rows = reqs.map(r => {
       const i = info.get(r.id);
       const desc = plain(r.description).replace(/\s+/g, ' ');
       return [c(r.code, 'code'), c(r.name, 'strong'), c(blocoName(r.bloco), 'cell'),
-        c(Store.produtosOfReq(p, r).map(x => x.code || x.name).join(', ') + (Store.produtosRetirados(p, r).length ? ` (sem ${Store.produtosRetirados(p, r).map(x => x.code || x.name).join(', ')})` : ''), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), rstat(p, r), c(i.status, statusStyle(i.status)),
+        c(Store.produtosOfReq(p, r).map(x => x.code || x.name).join(', ') + (Store.produtosRetirados(p, r).length ? ` (sem ${Store.produtosRetirados(p, r).map(x => x.code || x.name).join(', ')})` : ''), 'cell'), c(ramoText(r.ramos), 'cell'), core(r), cot(r), rstat(p, r),
+        c(i.a ? (Store.prioridadeOf(p, r.id)?.name || 'Sem prioridade') : '—', 'cell'), c(Store.depsOf(p, r.id).map(codeOf).join(', '), 'cell'), c(Store.dependentsOf(p, r.id).map(codeOf).join(', '), 'cell'),
+        c(i.status, statusStyle(i.status)),
         ...S.map(s => !r.sections.includes(s.id) ? c('—', 'na') : i.al.includes(s.id) ? c(i.a.backlog ? 'Backlog' : 'Alocado', i.a.backlog ? 'stBl' : 'ok') : c('Gap', 'gap')),
         c(secNames(i.al), 'cell'), c(secNames(i.gap), i.gap.length ? 'cell' : 'cell'), c(i.gap.length, i.gap.length ? 'gap' : 'num'),
         c(desc.length > 300 ? desc.slice(0, 297) + '…' : desc, 'cell'), c(fmtDate(r.updatedAt), 'cell')];
     });
     sheets.push(listSheet({
       name: 'Requisitos', tab: '#747883', head, rows, freezeCol: 2,
-      widths: [11, 44, 24, 18, 26, 13, 13, 18, 14, ...S.map(() => 12), 32, 28, 11, 60, 16],
-      headStyles: Object.fromEntries(S.map((s, k) => [9 + k, 'headC']).concat([[S.length + 11, 'headC'], [5, 'headC'], [6, 'headC']])),
+      widths: [11, 44, 24, 18, 26, 13, 13, 18, 16, 18, 18, 14, ...S.map(() => 12), 32, 28, 11, 60, 16],
+      headStyles: Object.fromEntries(S.map((s, k) => [12 + k, 'headC']).concat([[S.length + 14, 'headC'], [5, 'headC'], [6, 'headC']])),
       pre: intro('Requisitos do projeto', `${p.name} · ${reqs.length} requisitos · filtre pelo cabeçalho (ex.: Alocação = Parcial ou Backlog, Status no projeto = Em definição, ou uma jornada = Gap)`),
     }));
 

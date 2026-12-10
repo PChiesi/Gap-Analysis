@@ -190,6 +190,9 @@
             ${(() => { const off = Store.produtosRetirados(p, x.r); return off.length ? row('Produtos afetados', Store.produtosOfReq(p, x.r).map(prodText).join('<br>') + `<br><span class="sd-muted">Retirado${off.length > 1 ? 's' : ''} deste requisito: ${off.map(y => esc(y.code || y.name)).join(', ')}</span>`) : ''; })()}
             ${row('Existe no cotador', cotText(x.r))}
             ${row('Status neste projeto', statusText(p, x.r))}
+            ${(() => { const pr = Store.prioridadeOf(p, x.r.id); return pr ? row('Prioridade', `<b style="color:${pr.color}">●</b>&nbsp;${esc(pr.name)}`) : ''; })()}
+            ${(() => { const lnk = id => { const y = Store.getReq(id); return y ? `<a href="#sd-r-${y.id}">${esc(y.code)}</a> · ${esc(y.name)}` : ''; }, d = Store.depsOf(p, x.r.id), b = Store.dependentsOf(p, x.r.id);
+              return (d.length ? row('Depende de', d.map(lnk).join('<br>') + '<br><span class="sd-muted">Precisa(m) ser desenvolvido(s) antes deste requisito.</span>') : '') + (b.length ? row('Necessário para', b.map(lnk).join('<br>')) : ''); })()}
             ${x.outside.length ? row('Fora deste projeto', `${secList(x.outside)} <span class="sd-muted">— o requisito existe nessas jornadas na biblioteca, mas não faz parte deste projeto</span>`) : ''}
             ${x.outOfScope ? row('Atenção', '<span class="sd-warn">Requisito de outro ramo, alocado neste projeto.</span>') : ''}
           </table>
