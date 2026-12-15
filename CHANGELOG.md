@@ -10,6 +10,7 @@ Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` —
 - **Melhoria:** Mescla por item: vale a alteração mais recente de cada requisito, projeto, ramo, bloco e jornada; apagar vale para todos; arquivo que ainda está baixando nunca apaga nada. _(Manual: Trabalho em equipe (SharePoint))_
 - **Correção:** O arquivo único antigo e as cópias em conflito que o OneDrive criou são lidos ao conectar a pasta: alterações que tinham ficado nessas cópias voltam. _(Manual: Trabalho em equipe (SharePoint))_
 - **Melhoria:** Tutorial em vídeo da equipe regravado com a pasta. _(Manual: Ajuda: Manual, histórico e vídeos)_
+- **Correção:** Código REQ repetido entre o arquivo antigo e uma cópia em conflito (duas pessoas criaram o mesmo número): o requisito criado depois ganha o próximo número, igual em todos os computadores, com registro no histórico. _(Manual: Trabalho em equipe (SharePoint))_
 
 ## v1.5 — 15/12/2026 · Backups de versões antigas e alocação No projeto
 

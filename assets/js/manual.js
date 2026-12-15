@@ -263,6 +263,7 @@
       { tipo: 'melhoria', secao: 'equipe', texto: 'Mescla por item: vale a alteração mais recente de cada requisito, projeto, ramo, bloco e jornada; apagar vale para todos; arquivo que ainda está baixando nunca apaga nada.' },
       { tipo: 'correcao', secao: 'equipe', texto: 'O arquivo único antigo e as cópias em conflito que o OneDrive criou são lidos ao conectar a pasta: alterações que tinham ficado nessas cópias voltam.' },
       { tipo: 'melhoria', secao: 'aprender', texto: 'Tutorial em vídeo da equipe regravado com a pasta.' },
+      { tipo: 'correcao', secao: 'equipe', texto: 'Código REQ repetido entre o arquivo antigo e uma cópia em conflito (duas pessoas criaram o mesmo número): o requisito criado depois ganha o próximo número, igual em todos os computadores, com registro no histórico.' },
     ] },
     { versao: '1.5', data: '2026-12-15', titulo: 'Backups de versões antigas e alocação No projeto', itens: [
       { tipo: 'melhoria', secao: 'dados', texto: 'Importar backup aceita backups de todas as versões anteriores (v1.0 a v1.4): a ferramenta reconhece a versão do arquivo e atualiza os dados passo a passo, sem perder nada. Uma mensagem avisa quando o backup era de uma versão antiga.' },
