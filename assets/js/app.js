@@ -3478,7 +3478,14 @@
       ? { title: 'Importar backup para a equipe?', message: '<b>Você está conectado ao arquivo da equipe.</b> Os requisitos e projetos de todos serão substituídos pelos do backup, para toda a equipe. Recomendamos exportar um backup antes.', confirmText: 'Substituir para a equipe', danger: true }
       : { title: 'Importar backup?', message: 'Os dados atuais (projetos e requisitos) serão substituídos pelos do arquivo. Recomendamos exportar um backup antes.', confirmText: 'Substituir dados', danger: true });
     if (!ok) return;
-    try { Store.importData(text); UI.toast('Backup importado'); go('#/'); render(); }
+    try {
+      const info = Store.importData(text);
+      // Backup de versão antiga: avisa que foi atualizado (e o que precisou de ajuste), sem perder nada
+      const antigo = info.formatoOrigem < info.formatoAtual;
+      UI.toast(antigo ? `Backup importado. Ele era da versão ${info.versaoOrigem} e foi atualizado para a versão atual, sem perda de dados.` : 'Backup importado', 'success', { timeout: antigo ? 7000 : 3800 });
+      info.avisos.forEach(a => UI.toast('Backup: ' + a, 'info', { timeout: 9000 }));
+      go('#/'); render();
+    }
     catch (e) { UI.toast('Arquivo inválido: ' + e.message, 'error'); }
   });
 

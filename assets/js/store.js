@@ -62,11 +62,112 @@
   const BLOCO_COLORS = ['#1864AB', '#2B8A3E', '#E67700', '#862E9C', '#0B7285', '#C2255C', '#5F3DC4', '#A61E4D', '#364FC7', '#087F5B', '#D9480F', '#495057'];
 
   const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+  /* ----- Formato dos dados (backup, localStorage e arquivo da equipe) -----
+     "formato" é o número da estrutura dos dados. Até a v1.4 os arquivos não traziam esse número:
+     ele é descoberto pelos campos que o arquivo usa (detectarFormato). Ao ler dados de um formato
+     antigo, as migrações abaixo rodam em ordem (1→2→…→atual) e depois o normalize valida tudo.
+     Mudou a estrutura? Some 1 em FORMATO_ATUAL, descreva em FORMATOS e, se precisar, crie a migração.
+     Testes: node tests/importar-backups.test.js (usa as amostras de tests/amostras-backup). */
+  const FORMATO_ATUAL = 9;
+  const FORMATOS = {
+    1: 'v1.0', 2: 'v1.1 (ramos)', 3: 'v1.1 (blocos)', 4: 'v1.2 (produtos por bloco)', 5: 'v1.2 (sistema core)',
+    6: 'v1.3 (jornadas, cotador, comentários e backlog)', 7: 'v1.3 (status por projeto)', 8: 'v1.3 (produto retirado do requisito)',
+    9: 'v1.4 (prioridades e dependências)',
+  };
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  const listOf = v => (Array.isArray(v) ? v : []);
+  const allocsOf = d => listOf(d.projects).filter(isObj).flatMap(p => listOf(p.allocations).filter(isObj));
+
+  function detectarFormato(d) {
+    if (Number.isInteger(d.formato) && d.formato > 0) return d.formato;
+    const reqs = listOf(d.requirements).filter(isObj), projs = listOf(d.projects).filter(isObj), allocs = allocsOf(d);
+    const tem = (list, k) => list.some(x => x[k] !== undefined);
+    if (tem(projs, 'prioridades') || tem(allocs, 'prioridade') || tem(allocs, 'deps')) return 9;
+    if (tem(allocs, 'semProd')) return 8;
+    if (tem(allocs, 'status') && !tem(reqs, 'status')) return 7;
+    if (Array.isArray(d.sections) || tem(reqs, 'status') || tem(reqs, 'cotador') || tem(reqs, 'comments') || tem(allocs, 'backlog') || tem(projs, 'pauta')) return 6;
+    if (tem(reqs, 'core')) return 5;
+    if (tem(projs, 'produtos')) return 4;
+    if (Array.isArray(d.blocos) || tem(reqs, 'bloco')) return 3;
+    if (Array.isArray(d.ramos) || tem(reqs, 'ramos') || tem(projs, 'ramos')) return 2;
+    return 1;
+  }
+
+  /* Migração "para": roda quando os dados vêm de um formato anterior a "para". Cada uma é idempotente. */
+  const MIGRACOES = [
+    { para: 2, o_que: 'ramos', aplicar(d) {
+      d.ramos = listOf(d.ramos);
+      listOf(d.requirements).filter(isObj).forEach(r => { r.ramos = listOf(r.ramos); });
+      listOf(d.projects).filter(isObj).forEach(p => { p.ramos = listOf(p.ramos); });
+    } },
+    { para: 3, o_que: 'blocos', aplicar(d) {
+      d.blocos = listOf(d.blocos);
+      listOf(d.requirements).filter(isObj).forEach(r => { if (r.bloco === undefined) r.bloco = null; });
+    } },
+    { para: 4, o_que: 'produtos por bloco', aplicar() { /* campo opcional no projeto: sem ele, nenhum produto */ } },
+    { para: 5, o_que: 'sistema core', aplicar(d) {
+      listOf(d.requirements).filter(isObj).forEach(r => { if (r.core === undefined) r.core = null; });
+    } },
+    { para: 6, o_que: 'jornadas configuráveis, cotador, comentários e backlog', aplicar(d) {
+      // Antes da v1.3 as jornadas eram fixas: são exatamente as padrão
+      if (!Array.isArray(d.sections) || !d.sections.length) d.sections = DEFAULT_SECTIONS.map(x => Object.assign({}, x));
+      listOf(d.requirements).filter(isObj).forEach(r => { if (r.cotador === undefined) r.cotador = null; r.comments = listOf(r.comments); });
+      listOf(d.projects).filter(isObj).forEach(p => { p.pauta = listOf(p.pauta); });
+      allocsOf(d).forEach(a => { a.backlog = a.backlog === true; });
+    } },
+    { para: 7, o_que: 'status por projeto', aplicar(d, avisos) {
+      // O status ficava no requisito; passa para cada alocação (cada projeto herda o status que o requisito tinha).
+      const allocated = new Set(allocsOf(d).map(a => a.reqId));
+      const legacy = new Map(), semProjeto = [];
+      listOf(d.requirements).filter(isObj).forEach(r => {
+        if (r.status === undefined) return;
+        if (STATUS_MAP[r.status]) legacy.set(r.id, r.status);
+        // Requisito sem projeto não tem onde guardar o status: ele fica registrado no histórico
+        if (STATUS_MAP[r.status] && r.status !== 'definicao' && !allocated.has(r.id)) {
+          r.history = [{ id: uid(), at: now(), type: 'edit', summary: `Status anterior à v1.3 (antes de ser por projeto): ${STATUS_MAP[r.status].name}`, changes: [] }].concat(listOf(r.history));
+          semProjeto.push(r.code || r.name);
+        }
+        delete r.status;
+      });
+      allocsOf(d).forEach(a => { if (a.status === undefined && legacy.has(a.reqId)) a.status = legacy.get(a.reqId); });
+      if (semProjeto.length) avisos.push(`${semProjeto.length === 1 ? 'o requisito ' + semProjeto[0] + ' não está' : semProjeto.length + ' requisitos (' + semProjeto.slice(0, 5).join(', ') + (semProjeto.length > 5 ? '…' : '') + ') não estão'} em nenhum projeto: o status que tinha${semProjeto.length === 1 ? '' : 'm'} foi guardado no histórico`);
+    } },
+    { para: 8, o_que: 'produto retirado do requisito', aplicar(d) { allocsOf(d).forEach(a => { a.semProd = listOf(a.semProd); }); } },
+    { para: 9, o_que: 'prioridades e dependências', aplicar(d) {
+      listOf(d.projects).filter(isObj).forEach(p => { p.prioridades = listOf(p.prioridades); });
+      allocsOf(d).forEach(a => { if (a.prioridade === undefined) a.prioridade = null; a.deps = listOf(a.deps); });
+    } },
+  ];
+
+  /** Informações da última leitura de dados: de qual formato vieram e o que foi ajustado. */
+  let ultimaLeitura = { formatoOrigem: FORMATO_ATUAL, formatoAtual: FORMATO_ATUAL, migracoes: [], avisos: [] };
+
+  /** Jornadas que este navegador conhece: as da tela, as dos dados pessoais e as do arquivo da equipe. */
+  function jornadasConhecidas() {
+    const out = SECTIONS.slice();
+    [PERSONAL_KEY, TEAM_CACHE_KEY].forEach(k => {
+      try { const d = JSON.parse(lsGet(k) || '{}'); listOf(d.sections).forEach(x => { if (isObj(x) && typeof x.name === 'string') out.push(x); }); } catch (e) { /* ignora */ }
+    });
+    return out.concat(DEFAULT_SECTIONS);
+  }
+
+  function migrar(data) {
+    const d = isObj(data) ? data : {};
+    const de = detectarFormato(d), avisos = [], feitas = [];
+    MIGRACOES.forEach(m => { if (de < m.para) { m.aplicar(d, avisos); feitas.push(m.o_que); } });
+    // Dados de formato mais novo (backup feito numa versão mais nova da ferramenta): nada é descartado,
+    // campos que esta versão não conhece continuam no arquivo.
+    if (de > FORMATO_ATUAL) avisos.push(`o arquivo é de uma versão mais nova da ferramenta (formato ${de}); atualize a ferramenta para ver tudo`);
+    ultimaLeitura = { formatoOrigem: de, formatoAtual: FORMATO_ATUAL, migracoes: feitas, avisos };
+    return d;
+  }
+
   let state = load();
   syncSections();
   const listeners = new Set();
 
-  function empty() { return { version: 1, seq: 0, sections: DEFAULT_SECTIONS.map(x => Object.assign({}, x)), ramos: [], blocos: [], requirements: [], projects: [] }; }
+  function empty() { return { version: 1, formato: FORMATO_ATUAL, seq: 0, sections: DEFAULT_SECTIONS.map(x => Object.assign({}, x)), ramos: [], blocos: [], requirements: [], projects: [] }; }
 
   function load() {
     try {
@@ -101,6 +202,7 @@
   }
 
   function normalize(data) {
+    data = migrar(data);
     const s = Object.assign(empty(), data || {});
     // Dados podem vir de backup ou do arquivo da equipe (de outra pessoa): ids e cores vão para atributos HTML,
     // então só valores seguros passam — o resto é descartado (ids) ou trocado pela paleta (cores).
@@ -113,6 +215,19 @@
     const okDate = v => (typeof v === 'string' && !isNaN(new Date(v).getTime()) ? v : '');
     s.sections = uniq(arr(s.sections).filter(okItem)).map(x => ({ id: x.id, name: String(x.name).slice(0, 40), color: x.color }));
     if (!s.sections.length) s.sections = DEFAULT_SECTIONS.map(x => Object.assign({}, x));
+    // Jornada usada por requisito ou alocação mas ausente da lista (ex.: arquivo da equipe gravado sem as jornadas):
+    // volta para a lista, com o nome que este navegador conhece — senão o requisito perderia a jornada.
+    {
+      const known = new Set(s.sections.map(x => x.id)), faltam = [];
+      arr(s.requirements).filter(isObj).forEach(r => arr(r.sections).forEach(id => { if (okId(id) && !known.has(id)) { known.add(id); faltam.push(id); } }));
+      allocsOf(s).forEach(a => arr(a.sections).forEach(id => { if (okId(id) && !known.has(id)) { known.add(id); faltam.push(id); } }));
+      faltam.forEach((id, i) => {
+        const conhecida = jornadasConhecidas().find(x => x.id === id);
+        const name = conhecida ? conhecida.name : 'Jornada recuperada' + (i ? ' ' + (i + 1) : '');
+        s.sections.push({ id, name, color: conhecida ? conhecida.color : '' });
+        ultimaLeitura.avisos.push(`a jornada “${name}” não estava na lista de jornadas e foi recuperada`);
+      });
+    }
     s.sections.forEach((x, i) => { if (!okColor(x.color)) x.color = SECTION_COLORS[i % SECTION_COLORS.length]; });
     const secIds = s.sections.map(x => x.id);
     const sectionOrder = ids => secIds.filter(id => ids.includes(id)); // (ordem da lista que está chegando)
@@ -123,13 +238,12 @@
     s.blocos = uniq(arr(s.blocos).filter(okItem));
     s.blocos.forEach((x, i) => { if (!okColor(x.color)) x.color = BLOCO_COLORS[i % BLOCO_COLORS.length]; });
     const blocoIds = new Set(s.blocos.map(x => x.id));
-    const legacyStatus = new Map(); // versão anterior guardava o status no requisito
     s.requirements.forEach(r => {
       r.sections = sectionOrder(arr(r.sections)); r.ramos = orderBy(s.ramos, arr(r.ramos));
       r.bloco = blocoIds.has(r.bloco) ? r.bloco : null;
       r.core = coreValue(r.core);
       r.cotador = coreValue(r.cotador);
-      if (r.status !== undefined) { if (STATUS_MAP[r.status]) legacyStatus.set(r.id, r.status); delete r.status; }
+      delete r.status; // (formato 6) já foi levado para as alocações em migrar()
       r.comments = arr(r.comments).filter(c => c && typeof c === 'object' && typeof c.text === 'string' && c.text.trim()).map(c => ({
         id: okId(c.id) ? c.id : uid(), at: okDate(c.at) || now(), by: typeof c.by === 'string' ? c.by.slice(0, 60) : '', text: c.text.slice(0, 4000),
         project: typeof c.project === 'string' ? c.project.slice(0, 200) : '', projectId: okId(c.projectId) ? c.projectId : '', meeting: !!c.meeting }));
@@ -143,7 +257,7 @@
     });
     const reqIds = new Set(s.requirements.map(r => r.id));
     s.projects.forEach(p => {
-      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)), backlog: a.backlog === true, status: statusValue(a.status !== undefined ? a.status : legacyStatus.get(a.reqId)),
+      p.allocations = arr(p.allocations).filter(a => a && reqIds.has(a.reqId)).map(a => Object.assign(a, { sections: sectionOrder(arr(a.sections)), backlog: a.backlog === true, status: statusValue(a.status),
         semProd: [...new Set(arr(a.semProd).filter(k => typeof k === 'string' && k).map(k => k.slice(0, 120)))] }));
       { const alloc = new Set(p.allocations.map(a => a.reqId)); p.pauta = [...new Set(arr(p.pauta).filter(id => alloc.has(id)))]; }
       p.ramos = orderBy(s.ramos, arr(p.ramos)); p.description = typeof p.description === 'string' ? p.description : '';
@@ -159,6 +273,9 @@
       });
     });
     s.seq = Math.max(+s.seq || 0, ...s.requirements.map(r => parseInt(String(r.code || '').replace(/\D/g, ''), 10) || 0));
+    if (!(s.formato > FORMATO_ATUAL)) s.formato = FORMATO_ATUAL;
+    // Dados do arquivo (de onde veio, quando foi salvo) não fazem parte dos dados da ferramenta
+    ['app', 'exportadoEm', 'versao', 'salvoEm', 'salvoPor'].forEach(k => delete s[k]);
     return s;
   }
 
@@ -892,13 +1009,20 @@
   }
 
   /* ----- Backup ----- */
-  function exportData() { return JSON.stringify(state, null, 2); }
+  /* O backup leva o formato dos dados e a data; "app" identifica o arquivo. */
+  function exportData() {
+    return JSON.stringify(Object.assign({ app: 'gap-analysis', formato: state.formato, exportadoEm: now() }, state), null, 2);
+  }
+  /** Importa um backup de qualquer versão da ferramenta. Devolve de qual formato ele veio e o que foi ajustado. */
   function importData(json) {
     const data = JSON.parse(json);
     if (!data || !Array.isArray(data.requirements) || !Array.isArray(data.projects)) throw new Error('Arquivo inválido');
+    if (data.app && data.app !== 'gap-analysis') throw new Error('esse arquivo é de outro programa');
     state = normalize(data);
+    const info = Object.assign({}, ultimaLeitura, { versaoOrigem: FORMATOS[ultimaLeitura.formatoOrigem] || '' });
     syncSections();
     persist();
+    return info;
   }
   function resetAll() { state = empty(); syncSections(); persist(); }
 
@@ -987,6 +1111,7 @@
     setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
     produtosOf, setBlocoProdutos, projectProdutos, prodKey, produtosOfReq, produtosRetirados, setReqProduto,
     exportData, importData, resetAll, seed,
+    FORMATO_ATUAL, FORMATOS, detectarFormato, get ultimaLeitura() { return ultimaLeitura; },
     replaceData, useTeamStorage, setAuthor,
     getRamo, ramoOrder, appliesTo, scopeOf, outOfScope, createRamo, updateRamo, moveRamo, deleteRamo, ramoUsage, ramoNameTaken, RAMO_COLORS,
     getBloco, blocoIndex, byBloco, blockMatrix, createBloco, updateBloco, moveBloco, deleteBloco, blocoUsage, blocoNameTaken, BLOCO_COLORS,

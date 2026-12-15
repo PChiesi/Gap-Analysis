@@ -173,6 +173,30 @@ O mesmo nome em jornadas diferentes é permitido (o sistema apenas avisa).
 
 - Ficam salvos no `localStorage` do navegador.
 - Use **Exportar backup** / **Importar backup** (menu lateral) para levar os dados para outra máquina ou guardar uma cópia.
+- **Backups de versões antigas**: *Importar backup* aceita backups de qualquer versão (desde a v1.0) sem perder dados.
+  O backup leva `"formato"` (número da estrutura dos dados; hoje **9**) e `"app": "gap-analysis"`. Arquivos sem esse
+  número (até a v1.4) têm o formato reconhecido pelos campos que usam. As migrações ficam em `assets/js/store.js`
+  (`FORMATOS` e `MIGRACOES`) e rodam em ordem (1 → 2 → … → atual) no backup, nos dados do navegador e no arquivo da equipe.
+
+  | Formato | Versão | O que entrou |
+  |---|---|---|
+  | 1 | v1.0 | requisitos, projetos, alocações e histórico |
+  | 2 | v1.1 | ramos |
+  | 3 | v1.1 | blocos |
+  | 4 | v1.2 | produtos afetados por bloco |
+  | 5 | v1.2 | existe no sistema core |
+  | 6 | v1.3 | jornadas configuráveis, cotador, status no requisito, comentários, backlog e pauta |
+  | 7 | v1.3 | status passa para cada projeto (migração: cada alocação herda o status do requisito; requisito sem projeto guarda o status no histórico) |
+  | 8 | v1.3 | produto retirado de um requisito no projeto |
+  | 9 | v1.4 | prioridades e dependências por projeto |
+
+  Mudou a estrutura dos dados? Some 1 em `FORMATO_ATUAL`, descreva o formato em `FORMATOS`, crie a migração em
+  `MIGRACOES` (se precisar), gere a amostra nova e rode os testes:
+
+  ```
+  node tools/backups/gerar-amostras.js      # amostras de backup de cada formato, geradas com o código de cada versão (precisa do git)
+  node tests/importar-backups.test.js       # importa cada amostra com o código atual e confere campo a campo que nada se perdeu
+  ```
 - Na primeira vez, o botão **Carregar dados de exemplo** cria requisitos e dois projetos de demonstração.
 - **Exemplo de Transporte** (tela de Projetos ou Configurações → Dados de exemplo) cria 4 projetos completos de seguro de transporte — RC do transportador (RCTR-C, RC-DC, RC-V, RCTA-C, RCTR-VI), cotador de apólice avulsa, nacional anual com averbação e internacional — com ~100 requisitos em 16 blocos, produtos afetados e alguns gaps para comparar. Os códigos de produto são fictícios; as referências regulatórias são ponto de partida e devem ser validadas.
 - **Produtos afetados**: dentro de cada projeto, cada bloco pode listar os produtos (código – nome) que ele afeta. Clique na etiqueta de produtos no cabeçalho do bloco (lista ou mapa de blocos) ou em *Produtos por bloco* no topo do projeto. Não altera o cadastro do bloco nem os requisitos.
