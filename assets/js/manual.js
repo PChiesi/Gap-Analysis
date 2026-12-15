@@ -85,6 +85,23 @@
         <li>Filtros por jornada, bloco, ramo, sistema core, cotador e uso (“sem projeto” mostra o que ainda não está em nenhum projeto). Veja <a href="#/manual?secao=filtros">Filtros</a>.</li>
         <li>Clique no cabeçalho da coluna para ordenar.</li>
       </ul>` },
+    { id: 'transferir', grupo: 'biblioteca', titulo: 'Levar requisitos para outra máquina', html: `
+      <p>Use para passar requisitos de um computador para outro sem levar projetos e sem substituir nada. É diferente do backup, que leva tudo e substitui os dados.</p>
+      <ol>
+        <li>Na máquina de origem, abra a <b>Biblioteca de requisitos</b> e clique em <b>Exportar requisitos</b>. Se houver filtros ou busca, escolha entre <b>só a lista filtrada</b> ou <b>todos</b>. Baixa um arquivo <span class="mono">.json</span>.</li>
+        <li>O arquivo leva só o requisito puro: código, nome, descrição, jornadas, bloco, ramos, sistema core e cotador. <b>Projetos, alocações, status, prioridades, histórico e comentários ficam de fora.</b></li>
+        <li>Na outra máquina, na biblioteca, clique em <b>Importar requisitos</b> e escolha o arquivo. A prévia mostra quantos requisitos vêm, quantos já existem aqui e quais nomes de jornada, bloco ou ramo não existem aqui.</li>
+        <li>Os requisitos entram <b>no fim da biblioteca</b>, numerados a partir do último código criado aqui (se o último é REQ-040, o primeiro importado é REQ-041). O código antigo fica no histórico do requisito e na tela de ajuste (“era REQ-007”).</li>
+        <li><b>Repetidos</b> (mesmo nome, bloco e jornada de um que já existe): escolha não importar ou importar como cópia, com “(importado)” no nome.</li>
+      </ol>
+      <p><b>Ajustar em lote depois da importação</b></p>
+      <ul>
+        <li>Logo depois de importar, abre a tela <b>Ajustar requisitos importados</b>. Ela continua disponível pelo aviso no topo da biblioteca até você concluir.</li>
+        <li><b>Particularidades do arquivo</b>: cada jornada, bloco ou ramo do arquivo que não existe aqui aparece uma vez, com quantos requisitos o usam. Escolha <b>Criar aqui</b>, <b>usar um que já existe</b> (ex.: o bloco “Dados do cliente” vira o seu “Dados do segurado”) ou <b>Não usar</b>, e clique em <b>Aplicar</b>. Vale para todos os requisitos de uma vez.</li>
+        <li><b>Requisitos importados</b>: marque os requisitos (ou todos) e mude em lote o <b>bloco</b>, <b>inclua ou tire jornadas e ramos</b>, e marque <b>sistema core</b> e <b>cotador</b>. Cada mudança fica no histórico do requisito.</li>
+        <li><b>Concluir importação</b> tira a marca de importado. Nomes ainda sem decisão são descartados, com aviso antes.</li>
+        <li>Também aceita um <b>backup completo</b> como arquivo de origem: só os requisitos são aproveitados.</li>
+      </ul>` },
 
     /* ---------------- Projeto ---------------- */
     { id: 'projeto', grupo: 'projeto', titulo: 'Criar e editar um projeto', html: `
@@ -258,6 +275,11 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.7', data: '2026-12-15', titulo: 'Levar requisitos para outra máquina', itens: [
+      { tipo: 'novo', secao: 'transferir', texto: 'Exportar requisitos e Importar requisitos na biblioteca: o arquivo leva só o requisito puro (sem projetos, status, histórico e comentários), da lista filtrada ou da biblioteca inteira.' },
+      { tipo: 'novo', secao: 'transferir', texto: 'Na importação, os requisitos entram no fim da biblioteca com a numeração seguindo o último código criado. O código de origem fica no histórico. Repetidos podem ficar de fora ou entrar como cópia.' },
+      { tipo: 'novo', secao: 'transferir', texto: 'Nova tela Ajustar requisitos importados: decide de uma vez o que fazer com jornadas, blocos e ramos do arquivo que não existem aqui (criar, trocar por um existente ou não usar) e muda em lote bloco, jornadas, ramos, sistema core e cotador.' },
+    ] },
     { versao: '1.6', data: '2026-12-15', titulo: 'Pasta da equipe: um arquivo por computador', itens: [
       { tipo: 'melhoria', secao: 'equipe', texto: 'Trabalho em equipe pela pasta do SharePoint: cada computador grava o seu próprio arquivo e lê os de todos. Acaba o problema das versões diferentes do mesmo arquivo (cópias em conflito do OneDrive), que deixavam alterações de fora.' },
       { tipo: 'melhoria', secao: 'equipe', texto: 'Mescla por item: vale a alteração mais recente de cada requisito, projeto, ramo, bloco e jornada; apagar vale para todos; arquivo que ainda está baixando nunca apaga nada.' },

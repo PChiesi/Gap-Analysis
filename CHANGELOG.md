@@ -4,6 +4,12 @@ Tudo o que mudou no Gap Analysis, versão por versão (do mais recente para o ma
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.7 — 15/12/2026 · Levar requisitos para outra máquina
+
+- **Novo:** Exportar requisitos e Importar requisitos na biblioteca: o arquivo leva só o requisito puro (sem projetos, status, histórico e comentários), da lista filtrada ou da biblioteca inteira. _(Manual: Levar requisitos para outra máquina)_
+- **Novo:** Na importação, os requisitos entram no fim da biblioteca com a numeração seguindo o último código criado. O código de origem fica no histórico. Repetidos podem ficar de fora ou entrar como cópia. _(Manual: Levar requisitos para outra máquina)_
+- **Novo:** Nova tela Ajustar requisitos importados: decide de uma vez o que fazer com jornadas, blocos e ramos do arquivo que não existem aqui (criar, trocar por um existente ou não usar) e muda em lote bloco, jornadas, ramos, sistema core e cotador. _(Manual: Levar requisitos para outra máquina)_
+
 ## v1.6 — 15/12/2026 · Pasta da equipe: um arquivo por computador
 
 - **Melhoria:** Trabalho em equipe pela pasta do SharePoint: cada computador grava o seu próprio arquivo e lê os de todos. Acaba o problema das versões diferentes do mesmo arquivo (cópias em conflito do OneDrive), que deixavam alterações de fora. _(Manual: Trabalho em equipe (SharePoint))_
