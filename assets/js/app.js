@@ -20,6 +20,7 @@
     meet: {},   // modo reunião, por id de projeto: { mode, status, q, done:Set }
     cmp: { a: '', b: '', section: '', ramo: '', bloco: '', group: 'both', q: '' },
     hist: 'all',
+    imp: {},    // por lote de importação: { sel:Set, dec }
   };
 
   const content = $('#view');
@@ -41,6 +42,7 @@
     [/^\/requisitos$/, (m, q) => LibraryView(q), 'library'],
     [/^\/requisito\/novo$/, (m, q) => ReqView(null, q), 'library'],
     [/^\/requisito\/([^/]+)$/, (m, q) => ReqView(m[1], q), 'library'],
+    [/^\/importacao\/([^/]+)$/, m => ImportView(m[1]), 'library'],
     [/^\/comparar$/, (m, q) => CompareView(q), 'compare'],
     [/^\/configuracoes$/, () => SettingsView(), 'settings'],
     [/^\/aprender(?:\/([^/]+))?$/, m => LearnView(m[1]), 'learn'],
@@ -1718,8 +1720,13 @@
     const html = `
       <div class="ds-page-head">
         <div><h1>Biblioteca de requisitos</h1><p>Todos os requisitos cadastrados, organizados por jornada, prontos para reaproveitar entre projetos.</p></div>
-        <button class="btn btn-primary" data-act="new">${icon('plus')}Novo requisito</button>
+        <div class="row gap-2">
+          <button class="btn" data-act="rexport" data-tip="Baixar um arquivo com os requisitos (sem projetos) para levar a outra máquina">${icon('download')}Exportar requisitos</button>
+          <button class="btn" data-act="rimport" data-tip="Trazer requisitos de um arquivo exportado em outra máquina">${icon('upload')}Importar requisitos</button>
+          <button class="btn btn-primary" data-act="new">${icon('plus')}Novo requisito</button>
+        </div>
       </div>
+      ${Store.importLotes().map(l => `<a class="imp-banner" href="#/importacao/${l.lote}">${icon('upload')}<span><b>${UI.plural(l.total, 'requisito importado', 'requisitos importados')}${l.arquivo ? ` de ${esc(l.arquivo)}` : ''}</b>${l.pendentes ? ` · ${UI.plural(l.pendentes, 'tem', 'têm')} particularidades para ajustar` : ' · revise e conclua a importação'}</span><span class="btn btn-sm btn-primary">Ajustar em lote</span></a>`).join('')}
       <div class="card">
         <div class="filters">
           <div class="filters-top">
@@ -1770,6 +1777,7 @@
       const baseB = reqs.filter(r => pass(r, 'bloco'));
       $('#l-fbloco', root).innerHTML = Store.state.blocos.length ? filterBar({ key: 'bloco', label: 'Bloco', iconName: 'box', all: 'Todos', total: baseB.length, options: blocoOptions(id => baseB.filter(r => blocoFilterOk(r, id)).length), value: st.bloco }) : '';
       let rows = reqs.filter(r => pass(r)).map(r => ({ r, projs: Store.projectsOfReq(r.id) }));
+      st.lastIds = rows.map(x => x.r.id);
       const active = [st.section && secNamesOf(st.section).join(' ou '), st.bloco && fv(st.bloco).map(b => b === '__sem' ? 'Sem bloco' : Store.getBloco(b)?.name).join(' ou '), st.ramo && fv(st.ramo).map(x => x === '__geral' ? 'Só gerais' : Store.getRamo(x)?.name).join(' ou '), st.usage !== 'all' && (st.usage === 'used' ? 'Em projetos' : 'Sem projeto'), st.core && fv(st.core).map(k => ({ sim: 'Existe no core', nao: 'Não existe no core', ni: 'Core não informado' })[k]).join(' ou '), st.cot && fv(st.cot).map(k => ({ sim: 'Existe no cotador', nao: 'Não existe no cotador', ni: 'Cotador não informado' })[k]).join(' ou '), st.q && `“${st.q}”`].filter(Boolean);
       $('#l-ffoot', root).innerHTML = `<span class="subtle small"><b>${UI.plural(rows.length, 'requisito', 'requisitos')}</b>${rows.length !== reqs.length ? ` de ${reqs.length}` : ''}${active.length ? ` · filtrando por ${active.map(esc).join(', ')}` : ''}</span>
         ${active.length ? `<button class="btn btn-sm btn-ghost" data-act="clear">${icon('x')}Limpar filtros</button>` : ''}`;
@@ -1788,7 +1796,7 @@
           ? blocoHeaderRow(r.bloco, 8 + (Store.state.ramos.length ? 1 : 0), UI.plural(rows.filter(x => (x.r.bloco || null) === (r.bloco || null)).length, 'requisito', 'requisitos'),
             `<a class="btn btn-ghost btn-sm" href="#/requisito/novo?bloco=${r.bloco || ''}" data-stop>${icon('plus')}Novo neste bloco</a>`) : ''}
           <tr class="clickable" data-id="${r.id}">
-            <td class="mono subtle nowrap">${esc(r.code)}</td>
+            <td class="mono subtle nowrap">${esc(r.code)}${r.importacao ? `<div><span class="badge badge-outline imp-badge" data-tip="Importado de outra máquina${r.importacao.codigoOrigem ? ' (era ' + esc(r.importacao.codigoOrigem) + ')' : ''}">Importado</span></div>` : ''}</td>
             <td class="req-cell"><span class="strong">${esc(r.name)}</span>${r.description ? `<div class="desc-snip">${esc(snippet(r.description))}</div>` : ''}</td>
             ${Store.state.blocos.length && !grouped ? `<td>${UI.blocoBadge(r.bloco)}</td>` : ''}
             <td class="lib-secs">${UI.sectionBadges(r.sections)}</td>
@@ -1835,12 +1843,240 @@
             ]);
           }
           else if (t.dataset.act === 'new') go('#/requisito/novo?' + [st.section && 'secao=' + st.section, fsingle(st.bloco) && fsingle(st.bloco) !== '__sem' && 'bloco=' + fsingle(st.bloco)].filter(Boolean).join('&'));
+          else if (t.dataset.act === 'rexport') exportReqsFlow(reqs.length ? st.lastIds : null);
+          else if (t.dataset.act === 'rimport') importReqsFlow();
           else if (t.dataset.act === 'seed') { Store.seed(); UI.toast('Dados de exemplo carregados'); rerender(); }
           else if (t.dataset.act === 'clear') { st.q = ''; st.usage = 'all'; st.core = ''; st.cot = ''; st.section = ''; st.ramo = ''; st.bloco = ''; history.replaceState(null, '', '#/requisitos'); lastHash = location.hash; rerender(); }
           else if (t.dataset.id) go('#/requisito/' + t.dataset.id);
         });
       },
       onNew: () => go('#/requisito/novo' + (st.section ? '?secao=' + st.section : '')),
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Transferir requisitos entre máquinas (exportar / importar)         */
+  /* ------------------------------------------------------------------ */
+  function exportReqsFlow(filtrados) {
+    const total = Store.state.requirements.length;
+    if (!total) { UI.toast('Não há requisitos para exportar', 'info'); return; }
+    const baixar = ids => {
+      const n = ids ? ids.length : total;
+      UI.download(`gap-analysis-requisitos-${new Date().toISOString().slice(0, 10)}.json`, Store.exportRequirements(ids));
+      UI.toast(`${UI.plural(n, 'requisito exportado', 'requisitos exportados')}. Na outra máquina, use “Importar requisitos” na biblioteca.`, 'success', { timeout: 6000 });
+    };
+    const temFiltro = filtrados && filtrados.length && filtrados.length < total;
+    UI.modal({
+      title: 'Exportar requisitos',
+      iconHtml: `<div class="modal-icon">${icon('download')}</div>`,
+      subtitle: 'Gera um arquivo para levar requisitos a outra máquina.',
+      body: `<p class="imp-p">O arquivo leva só o requisito: <b>código, nome, descrição, jornadas, bloco, ramos, sistema core e cotador</b>.
+        Projetos, alocações, status, histórico e comentários ficam de fora.</p>
+        ${temFiltro ? `<div class="imp-choice">
+          <label><input type="radio" name="rx-q" value="f" checked><span><b>Só os ${filtrados.length} da lista filtrada</b><small>Os que aparecem agora na biblioteca, com os filtros e a busca atuais.</small></span></label>
+          <label><input type="radio" name="rx-q" value="t"><span><b>Todos os ${total} requisitos</b><small>A biblioteca inteira.</small></span></label></div>` : ''}`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${icon('download')}Baixar arquivo</button>`,
+      onMount(m) {
+        m.el.querySelector('[data-ok]').onclick = () => {
+          const f = m.el.querySelector('input[name="rx-q"]:checked');
+          m.close(); baixar(f && f.value === 'f' ? filtrados : null);
+        };
+      },
+    });
+  }
+
+  const reqFileIn = document.createElement('input');
+  reqFileIn.type = 'file'; reqFileIn.accept = '.json,application/json'; reqFileIn.hidden = true;
+  document.body.appendChild(reqFileIn);
+  function importReqsFlow() { reqFileIn.click(); }
+  reqFileIn.addEventListener('change', async () => {
+    const f = reqFileIn.files[0]; reqFileIn.value = '';
+    if (!f) return;
+    const text = await f.text();
+    let pv;
+    try { pv = Store.previewRequirementsImport(text); }
+    catch (e) { UI.toast('Não foi possível ler o arquivo: ' + e.message, 'error', { timeout: 7000 }); return; }
+    const falta = pv.falta, nFalta = falta.sections.length + falta.blocos.length + falta.ramos.length;
+    const seq = Store.state.seq;
+    const lista = (rot, arr) => arr.length ? `<li><b>${rot}:</b> ${arr.map(x => esc(x.name)).join(', ')}</li>` : '';
+    UI.modal({
+      title: 'Importar requisitos', size: 'modal-lg',
+      iconHtml: `<div class="modal-icon">${icon('upload')}</div>`,
+      subtitle: `${esc(f.name)}${pv.origem ? ` · exportado por ${esc(pv.origem)}` : ''}${pv.em ? ` em ${UI.fmtDateTime(pv.em)}` : ''}`,
+      body: `<div class="imp-stats">
+          <div><span class="imp-n">${pv.total}</span><span>${pv.total === 1 ? 'requisito no arquivo' : 'requisitos no arquivo'}</span></div>
+          <div><span class="imp-n">${pv.repetidos.length}</span><span>${pv.repetidos.length === 1 ? 'já existe aqui' : 'já existem aqui'}</span></div>
+          <div><span class="imp-n">${nFalta}</span><span>${nFalta === 1 ? 'particularidade nova' : 'particularidades novas'}</span></div>
+        </div>
+        <p class="imp-p">Eles entram <b>no fim da biblioteca</b>, numerados a partir do <b class="mono">REQ-${String(seq + 1).padStart(3, '0')}</b>, sem projeto. O código antigo fica registrado no histórico de cada um.</p>
+        ${pv.repetidos.length ? `<div class="imp-choice"><div class="imp-choice-t">${icon('copy')}${UI.plural(pv.repetidos.length, 'requisito tem', 'requisitos têm')} o mesmo nome, bloco e jornada de um que já existe aqui</div>
+          <label><input type="radio" name="ri-rep" value="ignorar" checked><span><b>Não importar os repetidos</b><small>${esc(pv.repetidos.slice(0, 4).join(' · '))}${pv.repetidos.length > 4 ? ` e mais ${pv.repetidos.length - 4}` : ''}</small></span></label>
+          <label><input type="radio" name="ri-rep" value="copiar"><span><b>Importar mesmo assim, como cópia</b><small>Entram com “(importado)” no fim do nome.</small></span></label></div>` : ''}
+        ${nFalta ? `<div class="imp-warn">${icon('alert')}<div><b>O arquivo usa nomes que não existem nesta máquina.</b> Depois da importação, abre a tela de ajuste para você decidir, em lote, se cria cada um aqui, troca por um que já existe ou não usa.
+          <ul>${lista('Jornadas', falta.sections)}${lista('Blocos', falta.blocos)}${lista('Ramos', falta.ramos)}</ul></div></div>` : ''}`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${icon('upload')}Importar</button>`,
+      onMount(m) {
+        m.el.querySelector('[data-ok]').onclick = () => {
+          const rep = m.el.querySelector('input[name="ri-rep"]:checked');
+          let res;
+          try { res = Store.importRequirements(text, { repetidos: rep ? rep.value : 'ignorar', arquivo: f.name }); }
+          catch (e) { UI.toast('Não foi possível importar: ' + e.message, 'error'); return; }
+          m.close();
+          if (!res.criados) { UI.toast('Nenhum requisito importado: todos já existiam aqui', 'info', { timeout: 6000 }); return; }
+          UI.toast(`${UI.plural(res.criados, 'requisito importado', 'requisitos importados')}${res.ignorados.length ? ` (${res.ignorados.length} repetidos ficaram de fora)` : ''}`, 'success', { timeout: 6000 });
+          go('#/importacao/' + res.lote);
+        };
+      },
+    });
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Tela: Ajustar importação (#/importacao/:lote)                       */
+  /* ------------------------------------------------------------------ */
+  function ImportView(lote) {
+    const reqsLote = () => Store.state.requirements.filter(r => r.importacao && r.importacao.lote === lote);
+    const info = Store.importLotes().find(l => l.lote === lote);
+    if (!info) return NotFound('Importação já concluída', 'Os requisitos dessa importação já estão na biblioteca como os demais.');
+    const st = vs.imp[lote] || (vs.imp[lote] = { sel: new Set(), dec: {} });
+    const codes = reqsLote().map(r => r.code);
+
+    const html = `
+      <div class="ds-page-head">
+        <div class="grow" style="min-width:0">
+          <div class="eyebrow">${icon('upload')}Importação de requisitos</div>
+          <h1>Ajustar requisitos importados</h1>
+          <p>${esc(info.arquivo || 'Arquivo de requisitos')}${info.origem ? ` · de ${esc(info.origem)}` : ''} · importado ${UI.relative(info.em)} · <span class="mono">${esc(codes[0])}</span>${codes.length > 1 ? ` a <span class="mono">${esc(codes[codes.length - 1])}</span>` : ''}</p>
+        </div>
+        <div class="row gap-2"><a class="btn" href="#/requisitos">${icon('list')}Biblioteca</a>
+          <button class="btn btn-primary" data-act="done">${icon('check')}Concluir importação</button></div>
+      </div>
+      <div id="im-pend"></div>
+      <div class="card">
+        <div class="card-head"><div><h3>Requisitos importados</h3>
+          <p class="subtle small">Selecione e ajuste em lote: bloco, jornadas, ramos, sistema core e cotador.</p></div></div>
+        <div id="im-bulk"></div>
+        <div id="im-list"></div>
+      </div>`;
+
+    const opcoes = (k, nome) => {
+      const lista = k === 'sections' ? Store.SECTIONS : k === 'blocos' ? Store.state.blocos : Store.state.ramos;
+      const tipo = { sections: 'jornada', blocos: 'bloco', ramos: 'ramo' }[k];
+      const cur = st.dec[k + '|' + nome] || 'criar';
+      return `<select class="select select-sm" data-dec="${k}" data-nome="${esc(nome)}" aria-label="O que fazer com ${esc(nome)}">
+        <option value="criar" ${cur === 'criar' ? 'selected' : ''}>Criar ${tipo} “${esc(nome)}” aqui</option>
+        ${lista.length ? `<optgroup label="Usar ${tipo === 'jornada' ? 'a jornada' : 'o ' + tipo} que já existe">${lista.map(x => `<option value="${x.id}" ${cur === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : ''}
+        <option value="ignorar" ${cur === 'ignorar' ? 'selected' : ''}>Não usar</option></select>`;
+    };
+
+    function paintPend(root) {
+      const p = Store.importPendencias(lote), box = $('#im-pend', root);
+      const linhas = [['sections', 'Jornada', 'layers'], ['blocos', 'Bloco', 'box'], ['ramos', 'Ramo', 'tag']]
+        .flatMap(([k, rot, ic]) => p[k].map(x => ({ k, rot, ic, ...x })));
+      if (!linhas.length) { box.innerHTML = ''; return; }
+      box.innerHTML = `<div class="card imp-pend">
+        <div class="card-head"><div><h3>${icon('alert')}Particularidades do arquivo</h3>
+          <p class="subtle small">Estes nomes vêm da outra máquina e não existem aqui. Decida uma vez e vale para todos os requisitos que usam cada um.</p></div></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Tipo</th><th>Nome no arquivo</th><th>Requisitos</th><th>O que fazer aqui</th></tr></thead>
+        <tbody>${linhas.map(x => `<tr><td class="nowrap">${icon(x.ic)} ${x.rot}</td><td class="strong">${esc(x.name)}</td><td>${x.n}</td><td>${opcoes(x.k, x.name)}</td></tr>`).join('')}</tbody></table></div>
+        <div class="table-foot row gap-2" style="justify-content:flex-end"><button class="btn btn-primary" data-act="apply">${icon('check')}Aplicar nos ${UI.plural(new Set(reqsLote().filter(r => r.importacao.pendente).map(r => r.id)).size, 'requisito', 'requisitos')}</button></div>
+      </div>`;
+    }
+
+    function paintList(root) {
+      const rs = reqsLote(), box = $('#im-list', root);
+      [...st.sel].forEach(id => { if (!rs.some(r => r.id === id)) st.sel.delete(id); });
+      const all = rs.length && rs.every(r => st.sel.has(r.id));
+      const pendTxt = p => p ? [...p.sections.map(n => 'jornada ' + n), ...(p.bloco ? ['bloco ' + p.bloco] : []), ...p.ramos.map(n => 'ramo ' + n)] : [];
+      box.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr>
+        <th class="w-check"><input type="checkbox" class="cb" data-all ${all ? 'checked' : ''} aria-label="Selecionar todos"></th>
+        <th>Código</th><th>Requisito</th><th>Bloco</th><th>Jornadas</th><th>Ramo</th><th>Core</th><th>Cotador</th></tr></thead>
+        <tbody>${rs.map(r => { const pend = pendTxt(r.importacao.pendente); return `<tr class="${st.sel.has(r.id) ? 'selected' : ''}">
+          <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
+          <td class="mono subtle nowrap"><a href="#/requisito/${r.id}">${esc(r.code)}</a>${r.importacao.codigoOrigem ? `<div class="desc-snip">era ${esc(r.importacao.codigoOrigem)}</div>` : ''}</td>
+          <td class="req-cell"><span class="strong">${esc(r.name)}</span>${pend.length ? `<div class="imp-pend-tag">${icon('alert')}Falta decidir: ${esc(pend.join(', '))}</div>` : ''}</td>
+          <td>${UI.blocoBadge(r.bloco)}</td>
+          <td class="lib-secs">${r.sections.length ? UI.sectionBadges(r.sections) : '<span class="badge badge-warning">Sem jornada</span>'}</td>
+          <td>${UI.ramoBadges(r.ramos, 'Todos', { max: 2 })}</td>
+          <td>${coreBadge(r.core)}</td><td>${cotBadge(r.cotador)}</td></tr>`; }).join('')}</tbody></table></div>`;
+      paintBulk(root);
+    }
+
+    function paintBulk(root) {
+      const n = st.sel.size;
+      $('#im-bulk', root).innerHTML = n ? `<div class="bulk-bar"><span class="strong">${UI.plural(n, 'selecionado', 'selecionados')}</span>
+        <button class="btn btn-sm" data-bulk="bloco">${icon('box')}Bloco</button>
+        <button class="btn btn-sm" data-bulk="addSec">${icon('plus')}Incluir jornada</button>
+        <button class="btn btn-sm" data-bulk="delSec">${icon('x')}Tirar jornada</button>
+        ${Store.state.ramos.length ? `<button class="btn btn-sm" data-bulk="addRamo">${icon('plus')}Incluir ramo</button><button class="btn btn-sm" data-bulk="delRamo">${icon('x')}Tirar ramo</button>` : ''}
+        <button class="btn btn-sm" data-bulk="core">${icon('layers')}Sistema core</button>
+        <button class="btn btn-sm" data-bulk="cotador">${icon('grid')}Cotador</button>
+        <button class="btn btn-sm btn-ghost" data-bulk="clear">Limpar seleção</button></div>` : '';
+    }
+
+    function aplicarLote(root, acao, rotulo) {
+      const res = Store.bulkEditRequirements([...st.sel], acao);
+      if (res.erros.length) UI.toast(`${UI.plural(res.erros.length, 'requisito não mudou', 'requisitos não mudaram')}: ${res.erros.slice(0, 2).join(' · ')}${res.erros.length > 2 ? '…' : ''}`, 'error', { timeout: 9000 });
+      if (res.ok) UI.toast(`${rotulo}: ${UI.plural(res.ok, 'requisito alterado', 'requisitos alterados')}`);
+      else if (!res.erros.length) UI.toast('Nada mudou: os selecionados já estavam assim', 'info');
+      paintList(root);
+    }
+
+    function bulkMenu(root, t) {
+      const k = t.dataset.bulk;
+      const sim = [{ v: true, l: 'Sim' }, { v: false, l: 'Não' }, { v: null, l: 'Não informado' }];
+      const itens = {
+        bloco: () => [...Store.state.blocos.map(b => ({ icon: 'box', label: b.name, onClick: () => aplicarLote(root, { bloco: b.id }, 'Bloco ' + b.name) })), '-', { icon: 'x', label: 'Sem bloco', onClick: () => aplicarLote(root, { bloco: '' }, 'Sem bloco') }],
+        addSec: () => Store.SECTIONS.map(s => ({ icon: 'plus', label: 'Incluir ' + s.name, onClick: () => aplicarLote(root, { addSec: s.id }, 'Jornada ' + s.name + ' incluída') })),
+        delSec: () => Store.SECTIONS.map(s => ({ icon: 'x', label: 'Tirar ' + s.name, onClick: () => aplicarLote(root, { delSec: s.id }, 'Jornada ' + s.name + ' retirada') })),
+        addRamo: () => Store.state.ramos.map(x => ({ icon: 'plus', label: 'Incluir ' + x.name, onClick: () => aplicarLote(root, { addRamo: x.id }, 'Ramo ' + x.name + ' incluído') })),
+        delRamo: () => Store.state.ramos.map(x => ({ icon: 'x', label: 'Tirar ' + x.name, onClick: () => aplicarLote(root, { delRamo: x.id }, 'Ramo ' + x.name + ' retirado') })),
+        core: () => sim.map(o => ({ icon: o.v === true ? 'check' : o.v === false ? 'x' : 'info', label: 'Existe no core: ' + o.l, onClick: () => aplicarLote(root, { core: o.v }, 'Sistema core') })),
+        cotador: () => sim.map(o => ({ icon: o.v === true ? 'check' : o.v === false ? 'x' : 'info', label: 'Existe no cotador: ' + o.l, onClick: () => aplicarLote(root, { cotador: o.v }, 'Cotador') })),
+      }[k];
+      const lista = itens ? itens() : [];
+      if (!lista.filter(x => x !== '-').length) { UI.toast(k === 'bloco' ? 'Não há blocos cadastrados. Crie em Configurações.' : 'Nada para escolher', 'info'); return; }
+      UI.openMenu(t, lista);
+    }
+
+    async function concluir() {
+      const pend = reqsLote().filter(r => r.importacao.pendente).length;
+      const ok = await UI.confirm(pend
+        ? { title: 'Concluir com nomes sem decisão?', message: `${UI.plural(pend, 'requisito ainda tem', 'requisitos ainda têm')} jornada, bloco ou ramo do arquivo sem decisão. Se concluir agora, esses nomes são descartados (o requisito fica sem eles).`, confirmText: 'Concluir mesmo assim' }
+        : { title: 'Concluir a importação?', message: 'Os requisitos ficam na biblioteca como os demais. O histórico de cada um continua registrando de onde ele veio.', confirmText: 'Concluir' });
+      if (!ok) return;
+      Store.concluirImportacao(lote);
+      delete vs.imp[lote];
+      UI.toast('Importação concluída');
+      go('#/requisitos');
+    }
+
+    return {
+      title: 'Ajustar importação', crumbs: [{ label: 'Biblioteca de requisitos', href: '#/requisitos' }, { label: 'Ajustar importação' }],
+      html,
+      mount(root) {
+        paintPend(root); paintList(root);
+        root.addEventListener('change', e => {
+          const s = e.target;
+          if (s.matches('[data-dec]')) { st.dec[s.dataset.dec + '|' + s.dataset.nome] = s.value; return; }
+          if (s.matches('[data-all]')) { reqsLote().forEach(r => s.checked ? st.sel.add(r.id) : st.sel.delete(r.id)); paintList(root); return; }
+          if (s.matches('[data-sel]')) { s.checked ? st.sel.add(s.dataset.sel) : st.sel.delete(s.dataset.sel); s.closest('tr').classList.toggle('selected', s.checked); const all = $('[data-all]', root); const rs = reqsLote(); all.checked = rs.every(r => st.sel.has(r.id)); paintBulk(root); }
+        });
+        root.addEventListener('click', e => {
+          const t = e.target.closest('[data-act],[data-bulk]');
+          if (!t) return;
+          if (t.dataset.act === 'apply') {
+            const dec = { sections: {}, blocos: {}, ramos: {} };
+            $$('[data-dec]', root).forEach(s => { dec[s.dataset.dec][s.dataset.nome] = s.value; });
+            const n = Store.resolveImportacao(lote, dec);
+            st.dec = {};
+            UI.toast(n ? `Particularidades aplicadas em ${UI.plural(n, 'requisito', 'requisitos')}` : 'Particularidades resolvidas');
+            paintPend(root); paintList(root);
+          }
+          else if (t.dataset.act === 'done') concluir();
+          else if (t.dataset.bulk === 'clear') { st.sel.clear(); paintList(root); }
+          else if (t.dataset.bulk) { e.stopPropagation(); bulkMenu(root, t); }
+        });
+      },
     };
   }
 

@@ -1517,3 +1517,33 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
 .man-it { flex: 1; }
 .man-link { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .man-link svg { width: 12px; height: 12px; }
+
+/* Transferir requisitos (exportar / importar) */
+.menu-list { max-height: min(60vh, 440px); overflow-y: auto; }
+.modal-icon:not(.danger) { background: var(--primary-soft); color: var(--primary-text); }
+.imp-p { margin: 0 0 var(--sp-4); color: var(--text-2); line-height: 1.6; }
+.imp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.imp-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.imp-stats span:last-child { font-size: var(--fs-sm); color: var(--text-3); }
+.imp-n { font-size: 24px; font-weight: 700; color: var(--text); line-height: 1.1; }
+.imp-choice { display: flex; flex-direction: column; gap: 8px; margin-bottom: var(--sp-4); }
+.imp-choice-t { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.imp-choice-t svg { width: 16px; height: 16px; color: var(--primary-text); }
+.imp-choice label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.imp-choice label:has(input:checked) { border-color: var(--green-l); background: var(--primary-soft); }
+.imp-choice input { margin-top: 3px; accent-color: var(--green-l); }
+.imp-choice small { display: block; color: var(--text-3); font-size: var(--fs-sm); margin-top: 2px; }
+.imp-warn { display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--warning-50, #FFF4E5); color: var(--text); line-height: 1.55; }
+.imp-warn > svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--warning-500, #D9822B); }
+.imp-warn ul { margin: 6px 0 0; padding-left: 18px; }
+.imp-banner { display: flex; align-items: center; gap: 10px; margin-bottom: var(--sp-4); padding: 10px 14px; border-radius: 12px; background: var(--sel-bg); color: var(--text); text-decoration: none; border: 1px solid var(--border); }
+.imp-banner:hover { border-color: var(--green-l); }
+.imp-banner > svg { width: 18px; height: 18px; flex: none; color: var(--primary-text); }
+.imp-banner > span:first-of-type { flex: 1; }
+.imp-pend { margin-bottom: var(--sp-4); }
+.imp-pend .card-head h3 { display: flex; align-items: center; gap: 8px; }
+.imp-pend .card-head h3 svg { color: var(--warning-500, #D9822B); }
+.imp-pend-tag { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: var(--fs-sm); color: var(--warning-500, #B8641A); }
+.imp-pend-tag svg { width: 13px; height: 13px; }
+.imp-badge { margin-top: 3px; font-size: 11px; }
+:root[data-theme="dark"] .imp-warn { background: rgba(217,130,43,.14); }

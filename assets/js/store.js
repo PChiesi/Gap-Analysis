@@ -69,11 +69,12 @@
      antigo, as migrações abaixo rodam em ordem (1→2→…→atual) e depois o normalize valida tudo.
      Mudou a estrutura? Some 1 em FORMATO_ATUAL, descreva em FORMATOS e, se precisar, crie a migração.
      Testes: node tests/importar-backups.test.js (usa as amostras de tests/amostras-backup). */
-  const FORMATO_ATUAL = 9;
+  const FORMATO_ATUAL = 10;
   const FORMATOS = {
     1: 'v1.0', 2: 'v1.1 (ramos)', 3: 'v1.1 (blocos)', 4: 'v1.2 (produtos por bloco)', 5: 'v1.2 (sistema core)',
     6: 'v1.3 (jornadas, cotador, comentários e backlog)', 7: 'v1.3 (status por projeto)', 8: 'v1.3 (produto retirado do requisito)',
     9: 'v1.4 (prioridades e dependências)',
+    10: 'v1.7 (requisitos importados de outra máquina)',
   };
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
   const listOf = v => (Array.isArray(v) ? v : []);
@@ -83,6 +84,7 @@
     if (Number.isInteger(d.formato) && d.formato > 0) return d.formato;
     const reqs = listOf(d.requirements).filter(isObj), projs = listOf(d.projects).filter(isObj), allocs = allocsOf(d);
     const tem = (list, k) => list.some(x => x[k] !== undefined);
+    if (tem(reqs, 'importacao')) return 10;
     if (tem(projs, 'prioridades') || tem(allocs, 'prioridade') || tem(allocs, 'deps')) return 9;
     if (tem(allocs, 'semProd')) return 8;
     if (tem(allocs, 'status') && !tem(reqs, 'status')) return 7;
@@ -138,6 +140,7 @@
       listOf(d.projects).filter(isObj).forEach(p => { p.prioridades = listOf(p.prioridades); });
       allocsOf(d).forEach(a => { if (a.prioridade === undefined) a.prioridade = null; a.deps = listOf(a.deps); });
     } },
+    { para: 10, o_que: 'requisitos importados', aplicar() { /* campo opcional no requisito (importacao): sem ele, nada a fazer */ } },
   ];
 
   /** Informações da última leitura de dados: de qual formato vieram e o que foi ajustado. */
@@ -254,6 +257,16 @@
       });
       r.createdAt = okDate(r.createdAt); r.updatedAt = okDate(r.updatedAt) || r.createdAt;
       r.code = String(r.code || ''); r.description = typeof r.description === 'string' ? r.description : '';
+      // Marca de requisito importado de outra máquina (lote, origem e nomes que ainda não existem aqui)
+      if (r.importacao !== undefined) {
+        const im = r.importacao, str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), strs = (v, n) => arr(v).filter(x => typeof x === 'string' && x).map(x => x.slice(0, n));
+        if (!im || typeof im !== 'object' || !okId(im.lote)) delete r.importacao;
+        else {
+          const p = im.pendente && typeof im.pendente === 'object' ? { sections: strs(im.pendente.sections, 40), bloco: str(im.pendente.bloco, 80), ramos: strs(im.pendente.ramos, 60) } : null;
+          r.importacao = { lote: im.lote, em: okDate(im.em), arquivo: str(im.arquivo, 120), origem: str(im.origem, 60), codigoOrigem: str(im.codigoOrigem, 20),
+            pendente: p && (p.sections.length || p.bloco || p.ramos.length) ? p : null };
+        }
+      }
     });
     const reqIds = new Set(s.requirements.map(r => r.id));
     s.projects.forEach(p => {
@@ -1008,6 +1021,190 @@
     return out;
   }
 
+  /* ----- Transferir requisitos entre máquinas -----
+     O arquivo leva só o requisito "puro": nome, descrição, jornadas, bloco, ramos, sistema core e cotador.
+     Fica de fora tudo o que é de projeto (alocação, status, prioridade, backlog) e da máquina de origem
+     (histórico, comentários, ids). Jornadas, blocos e ramos vão pelo NOME: em outra máquina os ids são outros.
+     Na importação, cada requisito entra no fim da biblioteca com o próximo código (REQ-###). Nomes de
+     jornada, bloco ou ramo que não existem aqui ficam pendentes e são resolvidos na tela de importação. */
+  const ARQ_REQ = 'requisitos';
+  const txt = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  const nomes = (v, n) => [...new Map((Array.isArray(v) ? v : []).map(x => txt(x, n)).filter(Boolean).map(x => [nameKey(x), x])).values()];
+
+  /** Gera o arquivo com os requisitos (todos ou só os ids informados), na ordem do código. */
+  function exportRequirements(ids) {
+    const want = ids ? new Set(ids) : null;
+    const reqs = state.requirements.filter(r => !want || want.has(r.id))
+      .slice().sort((a, b) => (parseInt(String(a.code).replace(/\D/g, ''), 10) || 0) - (parseInt(String(b.code).replace(/\D/g, ''), 10) || 0));
+    return JSON.stringify({
+      app: 'gap-analysis', tipo: ARQ_REQ, formato: 1, exportadoEm: now(), exportadoPor: author || '',
+      requisitos: reqs.map(r => ({
+        codigo: r.code, nome: r.name, descricao: r.description || '',
+        jornadas: r.sections.map(id => SECTION_MAP[id]?.name).filter(Boolean),
+        bloco: getBloco(r.bloco)?.name || '',
+        ramos: r.ramos.map(id => getRamo(id)?.name).filter(Boolean),
+        core: coreValue(r.core), cotador: coreValue(r.cotador),
+      })),
+    }, null, 2);
+  }
+
+  /** Lê um arquivo de requisitos (ou um backup completo, de qualquer versão) e devolve os requisitos puros. */
+  function readRequirementsFile(json) {
+    const d = JSON.parse(json);
+    if (!d || typeof d !== 'object') throw new Error('Arquivo inválido');
+    if (d.app && d.app !== 'gap-analysis') throw new Error('esse arquivo é de outro programa');
+    let itens;
+    if (d.tipo === ARQ_REQ && Array.isArray(d.requisitos)) {
+      itens = d.requisitos.filter(x => x && typeof x === 'object');
+    } else if (Array.isArray(d.requirements)) {
+      // Backup completo (ou arquivo da equipe): troca os ids das listas pelos nomes
+      const lista = (v, base) => new Map((Array.isArray(v) && v.length ? v : base || []).filter(x => x && typeof x === 'object').map(x => [x.id, x.name]));
+      const secs = lista(d.sections, DEFAULT_SECTIONS), blocos = lista(d.blocos), ramos = lista(d.ramos);
+      itens = d.requirements.filter(r => r && typeof r === 'object').map(r => ({
+        codigo: r.code, nome: r.name, descricao: r.description,
+        jornadas: (Array.isArray(r.sections) ? r.sections : []).map(id => secs.get(id)).filter(Boolean),
+        bloco: blocos.get(r.bloco) || '', ramos: (Array.isArray(r.ramos) ? r.ramos : []).map(id => ramos.get(id)).filter(Boolean),
+        core: r.core, cotador: r.cotador,
+      }));
+    } else throw new Error('o arquivo não tem requisitos do Gap Analysis');
+    const out = itens.map(x => ({
+      codigo: txt(x.codigo, 20), nome: txt(x.nome, 300), descricao: typeof x.descricao === 'string' ? x.descricao : '',
+      jornadas: nomes(x.jornadas, 40), bloco: txt(x.bloco, 80), ramos: nomes(x.ramos, 60),
+      core: coreValue(x.core), cotador: coreValue(x.cotador),
+    })).filter(x => x.nome);
+    if (!out.length) throw new Error('nenhum requisito no arquivo');
+    return { itens: out, origem: txt(d.exportadoPor || d.salvoPor, 60), em: okDateStr(d.exportadoEm || d.salvoEm) };
+  }
+  const okDateStr = v => (typeof v === 'string' && !isNaN(new Date(v).getTime()) ? v : '');
+
+  /** Onde cada nome do arquivo cai aqui: id existente (comparando sem acento/maiúscula) ou pendente. */
+  function matchNames(itens) {
+    const by = list => new Map(list.map(x => [nameKey(x.name), x.id]));
+    const S = by(SECTIONS), B = by(state.blocos), R = by(state.ramos);
+    const falta = { sections: new Map(), blocos: new Map(), ramos: new Map() };
+    const conta = (m, n) => m.set(nameKey(n), { name: (m.get(nameKey(n)) || {}).name || n, n: ((m.get(nameKey(n)) || {}).n || 0) + 1 });
+    itens.forEach(x => {
+      x.jornadas.forEach(n => { if (!S.has(nameKey(n))) conta(falta.sections, n); });
+      if (x.bloco && !B.has(nameKey(x.bloco))) conta(falta.blocos, x.bloco);
+      x.ramos.forEach(n => { if (!R.has(nameKey(n))) conta(falta.ramos, n); });
+    });
+    const repetido = x => {
+      const secs = x.jornadas.map(n => S.get(nameKey(n))).filter(Boolean), bl = x.bloco ? B.get(nameKey(x.bloco)) || '?' + nameKey(x.bloco) : null;
+      return state.requirements.find(r => nameKey(r.name) === nameKey(x.nome) && (r.bloco || null) === bl && (r.sections.some(s => secs.includes(s)) || (!secs.length && !r.sections.length)));
+    };
+    return { S, B, R, falta: { sections: [...falta.sections.values()], blocos: [...falta.blocos.values()], ramos: [...falta.ramos.values()] }, repetido };
+  }
+
+  /** Prévia: quantos entram, quantos já existem aqui e o que não existe aqui. */
+  function previewRequirementsImport(json) {
+    const arq = readRequirementsFile(json), m = matchNames(arq.itens);
+    const repetidos = arq.itens.filter(x => m.repetido(x)).map(x => x.nome);
+    return { total: arq.itens.length, repetidos, falta: m.falta, origem: arq.origem, em: arq.em };
+  }
+
+  /** Importa: cada requisito no fim da biblioteca, com o próximo código. repetidos: 'ignorar' | 'copiar'. */
+  function importRequirements(json, { repetidos = 'ignorar', arquivo = '' } = {}) {
+    const arq = readRequirementsFile(json), m = matchNames(arq.itens);
+    const lote = uid(), em = now(), criados = [], ignorados = [];
+    arq.itens.forEach(x => {
+      let name = x.nome;
+      if (m.repetido(x)) {
+        if (repetidos !== 'copiar') { ignorados.push(x.nome); return; }
+        let i = 1; const base = x.nome + ' (importado)';
+        name = base;
+        while (m.repetido(Object.assign({}, x, { nome: name }))) name = `${base} ${++i}`;
+      }
+      const pend = { sections: x.jornadas.filter(n => !m.S.has(nameKey(n))), bloco: x.bloco && !m.B.has(nameKey(x.bloco)) ? x.bloco : '', ramos: x.ramos.filter(n => !m.R.has(nameKey(n))) };
+      state.seq += 1;
+      const r = {
+        id: uid(), code: 'REQ-' + String(state.seq).padStart(3, '0'), name,
+        sections: sectionOrder(x.jornadas.map(n => m.S.get(nameKey(n))).filter(Boolean)),
+        ramos: ramoOrder(x.ramos.map(n => m.R.get(nameKey(n))).filter(Boolean)),
+        bloco: x.bloco ? m.B.get(nameKey(x.bloco)) || null : null,
+        core: x.core, cotador: x.cotador, description: x.descricao,
+        createdAt: em, updatedAt: em, history: [], comments: [],
+        importacao: { lote, em, arquivo: txt(arquivo, 120), origem: arq.origem, codigoOrigem: x.codigo,
+          pendente: pend.sections.length || pend.bloco || pend.ramos.length ? pend : null },
+      };
+      pushHistory(r, { type: 'create', summary: `Requisito importado${x.codigo ? ` (era ${x.codigo}${arq.origem ? ' de ' + arq.origem : ''})` : ''}`, changes: [] });
+      state.requirements.push(r);
+      criados.push(r);
+    });
+    persist();
+    return { lote, criados: criados.length, ignorados, pendentes: criados.filter(r => r.importacao.pendente).length };
+  }
+
+  const reqsDoLote = lote => state.requirements.filter(r => r.importacao && r.importacao.lote === lote);
+  /** Lotes de importação ainda abertos (mais recente primeiro). */
+  function importLotes() {
+    const by = new Map();
+    state.requirements.forEach(r => { const im = r.importacao; if (!im) return; const l = by.get(im.lote) || { lote: im.lote, em: im.em, arquivo: im.arquivo, origem: im.origem, total: 0, pendentes: 0 }; l.total++; if (im.pendente) l.pendentes++; by.set(im.lote, l); });
+    return [...by.values()].sort((a, b) => String(b.em).localeCompare(String(a.em)));
+  }
+  /** Nomes pendentes do lote (que não existem aqui), com quantos requisitos usam cada um. */
+  function importPendencias(lote) {
+    const out = { sections: new Map(), blocos: new Map(), ramos: new Map() };
+    const add = (m, n) => { const k = nameKey(n); m.set(k, { name: (m.get(k) || {}).name || n, n: ((m.get(k) || {}).n || 0) + 1 }); };
+    reqsDoLote(lote).forEach(r => { const p = r.importacao.pendente; if (!p) return; p.sections.forEach(n => add(out.sections, n)); if (p.bloco) add(out.blocos, p.bloco); p.ramos.forEach(n => add(out.ramos, n)); });
+    return { sections: [...out.sections.values()], blocos: [...out.blocos.values()], ramos: [...out.ramos.values()] };
+  }
+
+  /** Resolve os nomes pendentes do lote. decisoes: { sections|blocos|ramos: { [nome]: 'criar' | 'ignorar' | <id existente> } }. */
+  function resolveImportacao(lote, decisoes) {
+    const alvo = {};
+    const criar = { sections: n => createSection(n), blocos: n => createBloco(n), ramos: n => createRamo(n) };
+    const existe = { sections: id => SECTION_MAP[id], blocos: id => getBloco(id), ramos: id => getRamo(id) };
+    const taken = { sections: n => SECTIONS.find(x => nameKey(x.name) === nameKey(n)), blocos: n => state.blocos.find(x => nameKey(x.name) === nameKey(n)), ramos: n => state.ramos.find(x => nameKey(x.name) === nameKey(n)) };
+    ['sections', 'blocos', 'ramos'].forEach(k => {
+      alvo[k] = new Map();
+      Object.entries((decisoes && decisoes[k]) || {}).forEach(([nome, d]) => {
+        let id = null;
+        if (d === 'criar') { const t = taken[k](nome); id = t ? t.id : criar[k](nome).id; }
+        else if (d && d !== 'ignorar' && existe[k](d)) id = d;
+        alvo[k].set(nameKey(nome), id);
+      });
+    });
+    let n = 0;
+    reqsDoLote(lote).forEach(r => {
+      const p = r.importacao.pendente; if (!p) return;
+      const has = (k, nome) => alvo[k].has(nameKey(nome));
+      const secs = p.sections.filter(x => has('sections', x)).map(x => alvo.sections.get(nameKey(x))).filter(Boolean);
+      const ramos = p.ramos.filter(x => has('ramos', x)).map(x => alvo.ramos.get(nameKey(x))).filter(Boolean);
+      const bloco = p.bloco && has('blocos', p.bloco) ? alvo.blocos.get(nameKey(p.bloco)) : undefined;
+      const changes = [];
+      if (secs.length) { const to = sectionOrder([...new Set(r.sections.concat(secs))]); changes.push({ field: 'sections', label: 'Jornada', from: r.sections.slice(), to }); r.sections = to; }
+      if (ramos.length) { const to = ramoOrder([...new Set(r.ramos.concat(ramos))]); changes.push({ field: 'ramos', label: 'Ramo', from: r.ramos.slice(), to }); r.ramos = to; }
+      if (bloco) { changes.push({ field: 'bloco', label: 'Bloco', from: r.bloco || null, to: bloco, names: { [bloco]: getBloco(bloco)?.name } }); r.bloco = bloco; }
+      const resto = { sections: p.sections.filter(x => !has('sections', x)), bloco: p.bloco && !has('blocos', p.bloco) ? p.bloco : '', ramos: p.ramos.filter(x => !has('ramos', x)) };
+      r.importacao.pendente = resto.sections.length || resto.bloco || resto.ramos.length ? resto : null;
+      if (changes.length) { r.updatedAt = now(); pushHistory(r, { type: 'edit', summary: 'Ajuste da importação', changes }); n++; }
+    });
+    persist();
+    return n;
+  }
+
+  /** Edição em lote dos requisitos importados (ou quaisquer). acao: { bloco, addSec, delSec, addRamo, delRamo, core, cotador } */
+  function bulkEditRequirements(ids, acao) {
+    let ok = 0; const erros = [];
+    ids.forEach(id => {
+      const r = getReq(id); if (!r) return;
+      let secs = r.sections.slice(), ramos = r.ramos.slice();
+      if (acao.addSec) secs = secs.concat(acao.addSec);
+      if (acao.delSec) secs = secs.filter(s => s !== acao.delSec);
+      if (acao.addRamo) ramos = ramos.concat(acao.addRamo);
+      if (acao.delRamo) ramos = ramos.filter(s => s !== acao.delRamo);
+      try {
+        const res = updateRequirement(id, { name: r.name, description: r.description, sections: [...new Set(secs)], ramos: [...new Set(ramos)],
+          bloco: acao.bloco !== undefined ? (acao.bloco || null) : undefined, core: acao.core, cotador: acao.cotador });
+        if (res && res.changed) ok++;
+      } catch (e) { erros.push(`${r.code} ${r.name}: ${e.message}`); }
+    });
+    return { ok, erros };
+  }
+
+  /** Fecha o lote: tira a marca de importado (o histórico continua). Pendências que sobraram são descartadas. */
+  function concluirImportacao(lote) { reqsDoLote(lote).forEach(r => { delete r.importacao; }); persist(); }
+
   /* ----- Backup ----- */
   /* O backup leva o formato dos dados e a data; "app" identifica o arquivo. */
   function exportData() {
@@ -1111,6 +1308,7 @@
     setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
     produtosOf, setBlocoProdutos, projectProdutos, prodKey, produtosOfReq, produtosRetirados, setReqProduto,
     exportData, importData, resetAll, seed,
+    exportRequirements, readRequirementsFile, previewRequirementsImport, importRequirements, importLotes, importPendencias, resolveImportacao, bulkEditRequirements, concluirImportacao,
     FORMATO_ATUAL, FORMATOS, detectarFormato, get ultimaLeitura() { return ultimaLeitura; },
     replaceData, useTeamStorage, setAuthor,
     getRamo, ramoOrder, appliesTo, scopeOf, outOfScope, createRamo, updateRamo, moveRamo, deleteRamo, ramoUsage, ramoNameTaken, RAMO_COLORS,
