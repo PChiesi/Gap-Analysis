@@ -4,11 +4,12 @@ Tudo o que mudou no Gap Analysis, versão por versão (do mais recente para o ma
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
-## v1.5 — 15/12/2026 · Backups de versões antigas sem perda de dados
+## v1.5 — 15/12/2026 · Backups de versões antigas e alocação No projeto
 
 - **Melhoria:** Importar backup aceita backups de todas as versões anteriores (v1.0 a v1.4): a ferramenta reconhece a versão do arquivo e atualiza os dados passo a passo, sem perder nada. Uma mensagem avisa quando o backup era de uma versão antiga. _(Manual: Onde ficam os dados, backup e uso offline)_
 - **Melhoria:** O backup passa a trazer o número do formato dos dados e a data da exportação. Backups feitos numa versão mais nova também entram, sem descartar o que esta versão não conhece. _(Manual: Onde ficam os dados, backup e uso offline)_
 - **Correção:** Backup da v1.3 com requisito fora de qualquer projeto: o status que ele tinha fica guardado no histórico do requisito, em vez de se perder. _(Manual: Onde ficam os dados, backup e uso offline)_
+- **Melhoria:** Na lista do projeto, no CSV e no Excel, a alocação “Completo” passa a se chamar No projeto, para não confundir com o status Completo do requisito, que fica ao lado. _(Manual: Alocar requisitos no projeto (Lista))_
 - **Correção:** Arquivo da equipe passa a levar a lista de jornadas. Antes, uma jornada criada em Configurações não ia para o arquivo e podia sumir dos requisitos de quem sincronizava. Jornadas que já tinham sumido da lista voltam com o nome conhecido. _(Manual: Trabalho em equipe (SharePoint))_
 
 ## v1.4 — 10/12/2026 · Prioridades, dependências e Manual

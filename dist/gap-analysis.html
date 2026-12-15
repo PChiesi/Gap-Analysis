@@ -6050,7 +6050,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     note:    { i: true, sz: 9, color: MUTED, wrap: true, v: 'top' },
     desc:    { border: LINE, wrap: true, v: 'top' },
   };
-  const statusStyle = s => ({ 'Completo': 'stOk', 'Parcial': 'stPart', 'Não alocado': 'stGap', 'Outro ramo': 'stOut', 'Backlog': 'stBl' }[s] || 'cell');
+  const statusStyle = s => ({ 'No projeto': 'stOk', 'Parcial': 'stPart', 'Não alocado': 'stGap', 'Outro ramo': 'stOut', 'Backlog': 'stBl' }[s] || 'cell');
   const c = (v, s) => ({ v, s });
   const core = r => c(Store.coreLabel(Store.coreValue(r.core)), r.core === true || r.core === false ? 'cell' : 'na');
   const cot = r => c(Store.coreLabel(Store.coreValue(r.cotador)), r.cotador === true || r.cotador === false ? 'cell' : 'na');
@@ -6062,7 +6062,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const a = Store.allocOf(p, r.id), al = a ? a.sections : [];
     const gap = r.sections.filter(s => !al.includes(s));
     // Backlog: continua no projeto (não é gap), mas fica para um segundo momento
-    const status = a && a.backlog ? 'Backlog' : !inScope ? 'Outro ramo' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo';
+    const status = a && a.backlog ? 'Backlog' : !inScope ? 'Outro ramo' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'No projeto';
     return { a, al, gap, status };
   }
 
@@ -6084,7 +6084,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const prods = Store.projectProdutos(p);
     const S = SECS();
     const sheets = [];
-    const counts = { 'Completo': 0, 'Parcial': 0, 'Não alocado': 0, 'Outro ramo': 0, 'Backlog': 0 };
+    const counts = { 'No projeto': 0, 'Parcial': 0, 'Não alocado': 0, 'Outro ramo': 0, 'Backlog': 0 };
     reqs.forEach(r => { counts[info.get(r.id).status]++; });
 
     /* --- Resumo --- */
@@ -7118,6 +7118,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       <ul>
         <li>Abas: <b>Gap</b> (o que ainda não está no projeto), <b>Alocados</b>, <b>Backlog</b> e <b>Todos</b>.</li>
         <li><b>Alocar</b> coloca o requisito em todas as jornadas dele. Clique numa jornada da linha para ligar ou desligar só aquela.</li>
+        <li>A coluna <b>Alocação</b> diz se o requisito está no projeto: <b>No projeto</b> (em todas as jornadas dele), <b>Parcial</b> (em parte das jornadas), <b>Não alocado</b>, <b>Backlog</b> ou <b>Outro ramo</b>. Ela não tem a ver com a coluna <b>Status</b> ao lado, que diz em que pé está a escrita do requisito neste projeto (Em definição → Completo).</li>
         <li>Selecione vários (ou o bloco inteiro, pela caixa do cabeçalho do bloco) para alocar, remover, mover para o backlog ou <b>definir a prioridade</b> de uma vez.</li>
         <li>Na linha também mudam com um clique: <b>Status</b>, <b>Prioridade</b>, <b>Sistema core</b> e <b>Cotador</b>.</li>
         <li>As marcas <b>depende de N</b> e <b>necessário p/ N</b> levam às <a href="#/manual?secao=dependencias">dependências</a> do requisito.</li>
@@ -7271,10 +7272,11 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
-    { versao: '1.5', data: '2026-12-15', titulo: 'Backups de versões antigas sem perda de dados', itens: [
+    { versao: '1.5', data: '2026-12-15', titulo: 'Backups de versões antigas e alocação No projeto', itens: [
       { tipo: 'melhoria', secao: 'dados', texto: 'Importar backup aceita backups de todas as versões anteriores (v1.0 a v1.4): a ferramenta reconhece a versão do arquivo e atualiza os dados passo a passo, sem perder nada. Uma mensagem avisa quando o backup era de uma versão antiga.' },
       { tipo: 'melhoria', secao: 'dados', texto: 'O backup passa a trazer o número do formato dos dados e a data da exportação. Backups feitos numa versão mais nova também entram, sem descartar o que esta versão não conhece.' },
       { tipo: 'correcao', secao: 'dados', texto: 'Backup da v1.3 com requisito fora de qualquer projeto: o status que ele tinha fica guardado no histórico do requisito, em vez de se perder.' },
+      { tipo: 'melhoria', secao: 'alocar', texto: 'Na lista do projeto, no CSV e no Excel, a alocação “Completo” passa a se chamar No projeto, para não confundir com o status Completo do requisito, que fica ao lado.' },
       { tipo: 'correcao', secao: 'equipe', texto: 'Arquivo da equipe passa a levar a lista de jornadas. Antes, uma jornada criada em Configurações não ia para o arquivo e podia sumir dos requisitos de quem sincronizava. Jornadas que já tinham sumido da lista voltam com o nome conhecido.' },
     ] },
     { versao: '1.4', data: '2026-12-10', titulo: 'Prioridades, dependências e Manual', itens: [
@@ -8050,7 +8052,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOfReq(p, r).map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), Store.coreLabel(Store.coreValue(r.cotador)), (Store.STATUS_MAP[Store.statusOf(p, r.id)] || { name: '—' }).name, secNames(r.sections), secNames(al), secNames(gap), a && a.backlog ? 'BACKLOG (segundo momento)' : !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOfReq(p, r).map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), Store.coreLabel(Store.coreValue(r.cotador)), (Store.STATUS_MAP[Store.statusOf(p, r.id)] || { name: '—' }).name, secNames(r.sections), secNames(al), secNames(gap), a && a.backlog ? 'BACKLOG (segundo momento)' : !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'No projeto', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -8631,7 +8633,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           const al = a ? a.sections : [];
           const fora = !Store.appliesTo(r, p.ramos);
           const status = fora ? `<span class="badge badge-info" data-tip="O requisito é de ${esc(ramoNames(r.ramos))}; o projeto é de ${esc(ramoNames(p.ramos))}">${icon('tag')}Outro ramo</span>`
-            : !a ? '<span class="badge">Não alocado</span>' : a.backlog ? `<span class="badge badge-backlog" data-tip="Continua no projeto, mas fica para um segundo momento">${icon('archive')}Backlog</span>` : al.length === r.sections.length ? '<span class="badge badge-success">Completo</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} jornadas">Parcial</span>`;
+            : !a ? '<span class="badge">Não alocado</span>' : a.backlog ? `<span class="badge badge-backlog" data-tip="Continua no projeto, mas fica para um segundo momento">${icon('archive')}Backlog</span>` : al.length === r.sections.length ? '<span class="badge badge-success" data-tip="Alocado em todas as jornadas do requisito">No projeto</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} jornadas">Parcial</span>`;
           return groupHead(r, ri) + `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''} ${a && a.backlog ? 'is-backlog' : ''}">
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>

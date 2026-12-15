@@ -57,7 +57,7 @@
     note:    { i: true, sz: 9, color: MUTED, wrap: true, v: 'top' },
     desc:    { border: LINE, wrap: true, v: 'top' },
   };
-  const statusStyle = s => ({ 'Completo': 'stOk', 'Parcial': 'stPart', 'Não alocado': 'stGap', 'Outro ramo': 'stOut', 'Backlog': 'stBl' }[s] || 'cell');
+  const statusStyle = s => ({ 'No projeto': 'stOk', 'Parcial': 'stPart', 'Não alocado': 'stGap', 'Outro ramo': 'stOut', 'Backlog': 'stBl' }[s] || 'cell');
   const c = (v, s) => ({ v, s });
   const core = r => c(Store.coreLabel(Store.coreValue(r.core)), r.core === true || r.core === false ? 'cell' : 'na');
   const cot = r => c(Store.coreLabel(Store.coreValue(r.cotador)), r.cotador === true || r.cotador === false ? 'cell' : 'na');
@@ -69,7 +69,7 @@
     const a = Store.allocOf(p, r.id), al = a ? a.sections : [];
     const gap = r.sections.filter(s => !al.includes(s));
     // Backlog: continua no projeto (não é gap), mas fica para um segundo momento
-    const status = a && a.backlog ? 'Backlog' : !inScope ? 'Outro ramo' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo';
+    const status = a && a.backlog ? 'Backlog' : !inScope ? 'Outro ramo' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'No projeto';
     return { a, al, gap, status };
   }
 
@@ -91,7 +91,7 @@
     const prods = Store.projectProdutos(p);
     const S = SECS();
     const sheets = [];
-    const counts = { 'Completo': 0, 'Parcial': 0, 'Não alocado': 0, 'Outro ramo': 0, 'Backlog': 0 };
+    const counts = { 'No projeto': 0, 'Parcial': 0, 'Não alocado': 0, 'Outro ramo': 0, 'Backlog': 0 };
     reqs.forEach(r => { counts[info.get(r.id).status]++; });
 
     /* --- Resumo --- */

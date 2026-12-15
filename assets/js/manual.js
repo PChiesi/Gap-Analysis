@@ -101,6 +101,7 @@
       <ul>
         <li>Abas: <b>Gap</b> (o que ainda não está no projeto), <b>Alocados</b>, <b>Backlog</b> e <b>Todos</b>.</li>
         <li><b>Alocar</b> coloca o requisito em todas as jornadas dele. Clique numa jornada da linha para ligar ou desligar só aquela.</li>
+        <li>A coluna <b>Alocação</b> diz se o requisito está no projeto: <b>No projeto</b> (em todas as jornadas dele), <b>Parcial</b> (em parte das jornadas), <b>Não alocado</b>, <b>Backlog</b> ou <b>Outro ramo</b>. Ela não tem a ver com a coluna <b>Status</b> ao lado, que diz em que pé está a escrita do requisito neste projeto (Em definição → Completo).</li>
         <li>Selecione vários (ou o bloco inteiro, pela caixa do cabeçalho do bloco) para alocar, remover, mover para o backlog ou <b>definir a prioridade</b> de uma vez.</li>
         <li>Na linha também mudam com um clique: <b>Status</b>, <b>Prioridade</b>, <b>Sistema core</b> e <b>Cotador</b>.</li>
         <li>As marcas <b>depende de N</b> e <b>necessário p/ N</b> levam às <a href="#/manual?secao=dependencias">dependências</a> do requisito.</li>
@@ -254,10 +255,11 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
-    { versao: '1.5', data: '2026-12-15', titulo: 'Backups de versões antigas sem perda de dados', itens: [
+    { versao: '1.5', data: '2026-12-15', titulo: 'Backups de versões antigas e alocação No projeto', itens: [
       { tipo: 'melhoria', secao: 'dados', texto: 'Importar backup aceita backups de todas as versões anteriores (v1.0 a v1.4): a ferramenta reconhece a versão do arquivo e atualiza os dados passo a passo, sem perder nada. Uma mensagem avisa quando o backup era de uma versão antiga.' },
       { tipo: 'melhoria', secao: 'dados', texto: 'O backup passa a trazer o número do formato dos dados e a data da exportação. Backups feitos numa versão mais nova também entram, sem descartar o que esta versão não conhece.' },
       { tipo: 'correcao', secao: 'dados', texto: 'Backup da v1.3 com requisito fora de qualquer projeto: o status que ele tinha fica guardado no histórico do requisito, em vez de se perder.' },
+      { tipo: 'melhoria', secao: 'alocar', texto: 'Na lista do projeto, no CSV e no Excel, a alocação “Completo” passa a se chamar No projeto, para não confundir com o status Completo do requisito, que fica ao lado.' },
       { tipo: 'correcao', secao: 'equipe', texto: 'Arquivo da equipe passa a levar a lista de jornadas. Antes, uma jornada criada em Configurações não ia para o arquivo e podia sumir dos requisitos de quem sincronizava. Jornadas que já tinham sumido da lista voltam com o nome conhecido.' },
     ] },
     { versao: '1.4', data: '2026-12-10', titulo: 'Prioridades, dependências e Manual', itens: [
