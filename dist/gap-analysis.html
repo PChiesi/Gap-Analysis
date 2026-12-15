@@ -2194,6 +2194,23 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
 .imp-badge { margin-top: 3px; font-size: 11px; }
 :root[data-theme="dark"] .imp-warn { background: rgba(217,130,43,.14); }
 
+/* Desenvolvimento: core e cotador lado a lado (caixas menores) */
+.dev-bars { display: flex; flex-direction: column; gap: 6px; margin: var(--sp-4) 0; }
+.dev-barrow { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 10px; }
+.dev-barlbl { font-size: 12px; font-weight: 600; color: var(--text-3); }
+.dev-bars .dev-bar { margin: 0; height: 8px; }
+.dev-tiles-5 { grid-template-columns: repeat(3, minmax(0, 1fr)) 1px repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.dev-sep { background: var(--border); align-self: stretch; margin: 4px 2px; }
+.dev-tiles-5 .dev-tile { padding: 10px 12px; column-gap: 10px; border-radius: 12px; }
+.dev-tiles-5 .dev-ic { width: 32px; height: 32px; border-radius: 10px; }
+.dev-tiles-5 .dev-ic svg { width: 17px; height: 17px; }
+.dev-tiles-5 .dev-num { font-size: 21px; }
+.dev-tiles-5 .dev-num small { font-size: 12px; margin-left: 4px; }
+.dev-tiles-5 .dev-lbl { font-size: 12.5px; }
+.dev-tiles-5 .dev-sub { font-size: 11.5px; }
+@media (max-width: 1250px) { .dev-tiles-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dev-sep { display: none; } }
+@media (max-width: 900px) { .dev-tiles-5 { grid-template-columns: 1fr; } }
+
 </style>
 </head>
 <body>
@@ -7482,7 +7499,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       <ul>
         <li><b>Existe no sistema core</b> e <b>Existe no cotador</b> ficam no requisito (valem para todos os projetos): Sim, Não ou não informado.</li>
         <li>Na lista do projeto aparecem como <b>No core</b> / <b>A desenvolver (core)</b> e <b>No cotador</b> / <b>A desenvolver (cotador)</b>. Clique na etiqueta para mudar.</li>
-        <li>O painel <b>Desenvolvimento</b> mostra, dos alocados, quantos são a desenvolver, quantos já existem no core e quantos não foram avaliados. Clique num indicador para filtrar a lista.</li>
+        <li>O painel <b>Desenvolvimento</b> mostra, dos alocados, quantos são a desenvolver no core, quantos já existem no core e quantos não foram avaliados, e ao lado quantos são <b>a desenvolver no cotador</b> e quantos <b>já existem no cotador</b>, com uma barra para o core e outra para o cotador. Clique num indicador para filtrar a lista.</li>
       </ul>` },
     { id: 'status', grupo: 'projeto', titulo: 'Status do requisito no projeto', html: `
       <ul>
@@ -7611,6 +7628,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.7.1', data: '2026-12-15', titulo: 'Cotador no painel Desenvolvimento', itens: [
+      { tipo: 'melhoria', secao: 'core-cotador', texto: 'O painel Desenvolvimento do projeto ganha as caixas A desenvolver (cotador) e Existe no cotador, ao lado das do sistema core, com caixas menores e uma barra para o core e outra para o cotador. Clicar numa delas filtra a lista.' },
+    ] },
     { versao: '1.7', data: '2026-12-15', titulo: 'Levar requisitos para outra máquina', itens: [
       { tipo: 'novo', secao: 'transferir', texto: 'Exportar requisitos e Importar requisitos na biblioteca: o arquivo leva só o requisito puro (sem projetos, status, histórico e comentários), da lista filtrada ou da biblioteca inteira.' },
       { tipo: 'novo', secao: 'transferir', texto: 'Na importação, os requisitos entram no fim da biblioteca com a numeração seguindo o último código criado. O código de origem fica no histórico. Repetidos podem ficar de fora ou entrar como cópia.' },
@@ -8861,11 +8881,14 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         </div>`;
     }
 
-    /* Painel “Desenvolvimento”: dos requisitos alocados, o que já existe no core e o que precisa ser feito */
+    /* Painel “Desenvolvimento”: dos requisitos alocados, o que já existe no core e no cotador e o que precisa ser feito */
     function paintDev(root) {
       const box = $('#pj-dev', root); if (!box) return;
       const d = Store.devSummary(p);
       if (!d.total) { box.innerHTML = ''; return; }
+      const todos = d.reqs.core.concat(d.reqs.dev, d.reqs.ni);
+      const cot = { sim: todos.filter(r => r.cotador === true).length, nao: todos.filter(r => r.cotador === false).length };
+      cot.ni = d.total - cot.sim - cot.nao;
       const pc = n => Math.round(n / d.total * 100);
       const tile = k => { const n = k === 'sim' ? d.core : k === 'nao' ? d.dev : d.ni, x = DEV[k], on = fhas(st.core, k);
         return `<button class="dev-tile ${x.cls} ${on ? 'active' : ''}" data-pcore="${k}" aria-pressed="${on}" title="${on ? 'Remover filtro' : 'Ver na lista: ' + x.label}">
@@ -8873,13 +8896,21 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           <span class="dev-num">${n}<small>${pc(n)}%</small></span>
           <span class="dev-lbl">${x.label}</span>
           <span class="dev-sub">${k === 'nao' ? 'não existe no sistema core' : k === 'sim' ? 'já atendido, sem desenvolvimento' : 'falta dizer se existe no core'}</span></button>`; };
+      const tileCot = k => { const n = cot[k], on = fhas(st.cot, k), lbl = k === 'nao' ? 'A desenvolver (cotador)' : 'Existe no cotador';
+        return `<button class="dev-tile ${k === 'nao' ? 'dev-dev' : 'dev-core'} ${on ? 'active' : ''}" data-pcot="${k}" aria-pressed="${on}" title="${on ? 'Remover filtro' : 'Ver na lista: ' + lbl}">
+          <span class="dev-ic">${icon(k === 'nao' ? 'code' : 'grid')}</span>
+          <span class="dev-num">${n}<small>${pc(n)}%</small></span>
+          <span class="dev-lbl">${lbl}</span>
+          <span class="dev-sub">${k === 'nao' ? 'não existe no cotador' : 'já atendido no cotador'}</span></button>`; };
+      const bar = (rot, dev, ok, ni) => `<div class="dev-barrow"><span class="dev-barlbl">${rot}</span><div class="dev-bar" role="img" aria-label="${rot}: ${dev} a desenvolver, ${ok} já existem, ${ni} não avaliados">
+          ${dev ? `<span class="dev-dev" style="flex:${dev}"></span>` : ''}${ok ? `<span class="dev-core" style="flex:${ok}"></span>` : ''}${ni ? `<span class="dev-ni" style="flex:${ni}"></span>` : ''}</div></div>`;
+      const filtro = st.core || st.cot;
       box.innerHTML = `<div class="card dev-card">
         <div class="dev-head"><div><h3>${icon('code')}Desenvolvimento</h3>
-          <p class="subtle small">Dos <b>${UI.plural(d.total, 'requisito alocado', 'requisitos alocados')}</b> neste projeto, o que precisa ser desenvolvido e o que já existe no sistema core.</p></div>
-          ${st.core ? `<button class="btn btn-sm btn-ghost" data-pcore="__clear">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num indicador para filtrar a lista</span>'}</div>
-        <div class="dev-bar" role="img" aria-label="${d.dev} a desenvolver, ${d.core} no core, ${d.ni} não avaliados">
-          ${d.dev ? `<span class="dev-dev" style="flex:${d.dev}"></span>` : ''}${d.core ? `<span class="dev-core" style="flex:${d.core}"></span>` : ''}${d.ni ? `<span class="dev-ni" style="flex:${d.ni}"></span>` : ''}</div>
-        <div class="dev-tiles">${tile('nao')}${tile('sim')}${tile('ni')}</div>
+          <p class="subtle small">Dos <b>${UI.plural(d.total, 'requisito alocado', 'requisitos alocados')}</b> neste projeto, o que precisa ser desenvolvido e o que já existe no sistema core e no cotador.</p></div>
+          ${filtro ? `<button class="btn btn-sm btn-ghost" data-pcore="__clear">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num indicador para filtrar a lista</span>'}</div>
+        <div class="dev-bars">${bar('Core', d.dev, d.core, d.ni)}${bar('Cotador', cot.nao, cot.sim, cot.ni)}</div>
+        <div class="dev-tiles dev-tiles-5">${tile('nao')}${tile('sim')}${tile('ni')}<span class="dev-sep" aria-hidden="true"></span>${tileCot('nao')}${tileCot('sim')}</div>
         ${d.ni ? `<div class="dev-alert">${icon('alert')}<span><b>${UI.plural(d.ni, 'requisito ainda não avaliado', 'requisitos ainda não avaliados')}.</b> Marque se existem no sistema core para fechar o que vai ser desenvolvido — dá para mudar direto na lista, na coluna <i>Sistema core</i>.</span>
           <button class="btn btn-sm" data-pcore="ni" data-pcore-only>${icon('filter')}Ver não avaliados</button></div>` : ''}
       </div>`;
@@ -9313,7 +9344,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         });
 
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set],[data-cot-set],[data-status-set],[data-pstatus],[data-backlog],[data-prio-set]');
+          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-pcot],[data-core-set],[data-cot-set],[data-status-set],[data-pstatus],[data-backlog],[data-prio-set]');
           if (!t) return;
           const rid = t.closest('tr')?.dataset.id;
           if (t.dataset.prioSet) { e.stopPropagation(); prioMenu(t, p.id, t.dataset.prioSet, () => refresh(root)); return; }
@@ -9349,10 +9380,17 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           else if (t.dataset.pcore) {
             const k = t.dataset.pcore;
             st.core = k === '__clear' ? '' : 'pcoreOnly' in t.dataset ? k : ftoggle(st.core, k);
+            if (k === '__clear') st.cot = '';
             // os indicadores contam os alocados: ao filtrar por eles, mostra a aba Alocados na lista
             if (st.core) { st.tab = 'alloc'; if (st.view !== 'list') { st.view = 'list'; } }
             st.sel.clear(); refresh(root);
             if (st.core) setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+          }
+          else if (t.dataset.pcot) {
+            st.cot = ftoggle(st.cot, t.dataset.pcot);
+            if (st.cot) { st.tab = 'alloc'; if (st.view !== 'list') { st.view = 'list'; } }
+            st.sel.clear(); refresh(root);
+            if (st.cot) setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
           }
           else if (t.dataset.tab) { st.tab = t.dataset.tab; st.sel.clear(); paintTabs(root); paintList(root); }
           else if (t.dataset.sec) { st.section = ftoggle(st.section, t.dataset.sec); sec.value = st.section; refresh(root); }

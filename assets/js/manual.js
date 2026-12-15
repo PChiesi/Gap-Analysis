@@ -146,7 +146,7 @@
       <ul>
         <li><b>Existe no sistema core</b> e <b>Existe no cotador</b> ficam no requisito (valem para todos os projetos): Sim, Não ou não informado.</li>
         <li>Na lista do projeto aparecem como <b>No core</b> / <b>A desenvolver (core)</b> e <b>No cotador</b> / <b>A desenvolver (cotador)</b>. Clique na etiqueta para mudar.</li>
-        <li>O painel <b>Desenvolvimento</b> mostra, dos alocados, quantos são a desenvolver, quantos já existem no core e quantos não foram avaliados. Clique num indicador para filtrar a lista.</li>
+        <li>O painel <b>Desenvolvimento</b> mostra, dos alocados, quantos são a desenvolver no core, quantos já existem no core e quantos não foram avaliados, e ao lado quantos são <b>a desenvolver no cotador</b> e quantos <b>já existem no cotador</b>, com uma barra para o core e outra para o cotador. Clique num indicador para filtrar a lista.</li>
       </ul>` },
     { id: 'status', grupo: 'projeto', titulo: 'Status do requisito no projeto', html: `
       <ul>
@@ -275,6 +275,9 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.7.1', data: '2026-12-15', titulo: 'Cotador no painel Desenvolvimento', itens: [
+      { tipo: 'melhoria', secao: 'core-cotador', texto: 'O painel Desenvolvimento do projeto ganha as caixas A desenvolver (cotador) e Existe no cotador, ao lado das do sistema core, com caixas menores e uma barra para o core e outra para o cotador. Clicar numa delas filtra a lista.' },
+    ] },
     { versao: '1.7', data: '2026-12-15', titulo: 'Levar requisitos para outra máquina', itens: [
       { tipo: 'novo', secao: 'transferir', texto: 'Exportar requisitos e Importar requisitos na biblioteca: o arquivo leva só o requisito puro (sem projetos, status, histórico e comentários), da lista filtrada ou da biblioteca inteira.' },
       { tipo: 'novo', secao: 'transferir', texto: 'Na importação, os requisitos entram no fim da biblioteca com a numeração seguindo o último código criado. O código de origem fica no histórico. Repetidos podem ficar de fora ou entrar como cópia.' },

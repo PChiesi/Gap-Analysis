@@ -1547,3 +1547,20 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
 .imp-pend-tag svg { width: 13px; height: 13px; }
 .imp-badge { margin-top: 3px; font-size: 11px; }
 :root[data-theme="dark"] .imp-warn { background: rgba(217,130,43,.14); }
+
+/* Desenvolvimento: core e cotador lado a lado (caixas menores) */
+.dev-bars { display: flex; flex-direction: column; gap: 6px; margin: var(--sp-4) 0; }
+.dev-barrow { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 10px; }
+.dev-barlbl { font-size: 12px; font-weight: 600; color: var(--text-3); }
+.dev-bars .dev-bar { margin: 0; height: 8px; }
+.dev-tiles-5 { grid-template-columns: repeat(3, minmax(0, 1fr)) 1px repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.dev-sep { background: var(--border); align-self: stretch; margin: 4px 2px; }
+.dev-tiles-5 .dev-tile { padding: 10px 12px; column-gap: 10px; border-radius: 12px; }
+.dev-tiles-5 .dev-ic { width: 32px; height: 32px; border-radius: 10px; }
+.dev-tiles-5 .dev-ic svg { width: 17px; height: 17px; }
+.dev-tiles-5 .dev-num { font-size: 21px; }
+.dev-tiles-5 .dev-num small { font-size: 12px; margin-left: 4px; }
+.dev-tiles-5 .dev-lbl { font-size: 12.5px; }
+.dev-tiles-5 .dev-sub { font-size: 11.5px; }
+@media (max-width: 1250px) { .dev-tiles-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dev-sep { display: none; } }
+@media (max-width: 900px) { .dev-tiles-5 { grid-template-columns: 1fr; } }

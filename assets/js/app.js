@@ -1162,11 +1162,14 @@
         </div>`;
     }
 
-    /* Painel “Desenvolvimento”: dos requisitos alocados, o que já existe no core e o que precisa ser feito */
+    /* Painel “Desenvolvimento”: dos requisitos alocados, o que já existe no core e no cotador e o que precisa ser feito */
     function paintDev(root) {
       const box = $('#pj-dev', root); if (!box) return;
       const d = Store.devSummary(p);
       if (!d.total) { box.innerHTML = ''; return; }
+      const todos = d.reqs.core.concat(d.reqs.dev, d.reqs.ni);
+      const cot = { sim: todos.filter(r => r.cotador === true).length, nao: todos.filter(r => r.cotador === false).length };
+      cot.ni = d.total - cot.sim - cot.nao;
       const pc = n => Math.round(n / d.total * 100);
       const tile = k => { const n = k === 'sim' ? d.core : k === 'nao' ? d.dev : d.ni, x = DEV[k], on = fhas(st.core, k);
         return `<button class="dev-tile ${x.cls} ${on ? 'active' : ''}" data-pcore="${k}" aria-pressed="${on}" title="${on ? 'Remover filtro' : 'Ver na lista: ' + x.label}">
@@ -1174,13 +1177,21 @@
           <span class="dev-num">${n}<small>${pc(n)}%</small></span>
           <span class="dev-lbl">${x.label}</span>
           <span class="dev-sub">${k === 'nao' ? 'não existe no sistema core' : k === 'sim' ? 'já atendido, sem desenvolvimento' : 'falta dizer se existe no core'}</span></button>`; };
+      const tileCot = k => { const n = cot[k], on = fhas(st.cot, k), lbl = k === 'nao' ? 'A desenvolver (cotador)' : 'Existe no cotador';
+        return `<button class="dev-tile ${k === 'nao' ? 'dev-dev' : 'dev-core'} ${on ? 'active' : ''}" data-pcot="${k}" aria-pressed="${on}" title="${on ? 'Remover filtro' : 'Ver na lista: ' + lbl}">
+          <span class="dev-ic">${icon(k === 'nao' ? 'code' : 'grid')}</span>
+          <span class="dev-num">${n}<small>${pc(n)}%</small></span>
+          <span class="dev-lbl">${lbl}</span>
+          <span class="dev-sub">${k === 'nao' ? 'não existe no cotador' : 'já atendido no cotador'}</span></button>`; };
+      const bar = (rot, dev, ok, ni) => `<div class="dev-barrow"><span class="dev-barlbl">${rot}</span><div class="dev-bar" role="img" aria-label="${rot}: ${dev} a desenvolver, ${ok} já existem, ${ni} não avaliados">
+          ${dev ? `<span class="dev-dev" style="flex:${dev}"></span>` : ''}${ok ? `<span class="dev-core" style="flex:${ok}"></span>` : ''}${ni ? `<span class="dev-ni" style="flex:${ni}"></span>` : ''}</div></div>`;
+      const filtro = st.core || st.cot;
       box.innerHTML = `<div class="card dev-card">
         <div class="dev-head"><div><h3>${icon('code')}Desenvolvimento</h3>
-          <p class="subtle small">Dos <b>${UI.plural(d.total, 'requisito alocado', 'requisitos alocados')}</b> neste projeto, o que precisa ser desenvolvido e o que já existe no sistema core.</p></div>
-          ${st.core ? `<button class="btn btn-sm btn-ghost" data-pcore="__clear">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num indicador para filtrar a lista</span>'}</div>
-        <div class="dev-bar" role="img" aria-label="${d.dev} a desenvolver, ${d.core} no core, ${d.ni} não avaliados">
-          ${d.dev ? `<span class="dev-dev" style="flex:${d.dev}"></span>` : ''}${d.core ? `<span class="dev-core" style="flex:${d.core}"></span>` : ''}${d.ni ? `<span class="dev-ni" style="flex:${d.ni}"></span>` : ''}</div>
-        <div class="dev-tiles">${tile('nao')}${tile('sim')}${tile('ni')}</div>
+          <p class="subtle small">Dos <b>${UI.plural(d.total, 'requisito alocado', 'requisitos alocados')}</b> neste projeto, o que precisa ser desenvolvido e o que já existe no sistema core e no cotador.</p></div>
+          ${filtro ? `<button class="btn btn-sm btn-ghost" data-pcore="__clear">${icon('x')}Limpar filtro</button>` : '<span class="subtle xs">Clique num indicador para filtrar a lista</span>'}</div>
+        <div class="dev-bars">${bar('Core', d.dev, d.core, d.ni)}${bar('Cotador', cot.nao, cot.sim, cot.ni)}</div>
+        <div class="dev-tiles dev-tiles-5">${tile('nao')}${tile('sim')}${tile('ni')}<span class="dev-sep" aria-hidden="true"></span>${tileCot('nao')}${tileCot('sim')}</div>
         ${d.ni ? `<div class="dev-alert">${icon('alert')}<span><b>${UI.plural(d.ni, 'requisito ainda não avaliado', 'requisitos ainda não avaliados')}.</b> Marque se existem no sistema core para fechar o que vai ser desenvolvido — dá para mudar direto na lista, na coluna <i>Sistema core</i>.</span>
           <button class="btn btn-sm" data-pcore="ni" data-pcore-only>${icon('filter')}Ver não avaliados</button></div>` : ''}
       </div>`;
@@ -1614,7 +1625,7 @@
         });
 
         root.addEventListener('click', e => {
-          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-core-set],[data-cot-set],[data-status-set],[data-pstatus],[data-backlog],[data-prio-set]');
+          const t = e.target.closest('[data-act],[data-tab],[data-sec],[data-toggle],[data-alloc],[data-unalloc],[data-bulk],[data-pcore],[data-pcot],[data-core-set],[data-cot-set],[data-status-set],[data-pstatus],[data-backlog],[data-prio-set]');
           if (!t) return;
           const rid = t.closest('tr')?.dataset.id;
           if (t.dataset.prioSet) { e.stopPropagation(); prioMenu(t, p.id, t.dataset.prioSet, () => refresh(root)); return; }
@@ -1650,10 +1661,17 @@
           else if (t.dataset.pcore) {
             const k = t.dataset.pcore;
             st.core = k === '__clear' ? '' : 'pcoreOnly' in t.dataset ? k : ftoggle(st.core, k);
+            if (k === '__clear') st.cot = '';
             // os indicadores contam os alocados: ao filtrar por eles, mostra a aba Alocados na lista
             if (st.core) { st.tab = 'alloc'; if (st.view !== 'list') { st.view = 'list'; } }
             st.sel.clear(); refresh(root);
             if (st.core) setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+          }
+          else if (t.dataset.pcot) {
+            st.cot = ftoggle(st.cot, t.dataset.pcot);
+            if (st.cot) { st.tab = 'alloc'; if (st.view !== 'list') { st.view = 'list'; } }
+            st.sel.clear(); refresh(root);
+            if (st.cot) setTimeout(() => $('#pj-listcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
           }
           else if (t.dataset.tab) { st.tab = t.dataset.tab; st.sel.clear(); paintTabs(root); paintList(root); }
           else if (t.dataset.sec) { st.section = ftoggle(st.section, t.dataset.sec); sec.value = st.section; refresh(root); }
