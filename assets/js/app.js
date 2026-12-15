@@ -924,15 +924,15 @@
     if (fresh) {
       const ok = await UI.confirm({
         title: 'Começar do zero com o exemplo de Transporte?',
-        message: `Todos os projetos, requisitos, blocos e ramos ${Team.connected ? '<b>do arquivo da equipe</b> ' : ''}serão apagados e trocados pelo exemplo. Exporte um backup antes se quiser guardar o que existe hoje.`,
+        message: `Todos os projetos, requisitos, blocos e ramos ${Team.connected ? '<b>da pasta da equipe</b> ' : ''}serão apagados e trocados pelo exemplo. Exporte um backup antes se quiser guardar o que existe hoje.`,
         confirmText: 'Apagar e carregar o exemplo', danger: true,
       });
       if (!ok) return;
       Store.resetAll();
     } else if (Team.connected) {
       const ok = await UI.confirm({
-        title: 'Carregar o exemplo no arquivo da equipe?',
-        message: 'Você está conectado ao arquivo da equipe: os 4 projetos de exemplo, com seus requisitos, blocos e ramos, vão aparecer para todos. Nada do que já existe é apagado.',
+        title: 'Carregar o exemplo na pasta da equipe?',
+        message: 'Você está conectado à pasta da equipe: os 4 projetos de exemplo, com seus requisitos, blocos e ramos, vão aparecer para todos. Nada do que já existe é apagado.',
         confirmText: 'Carregar para a equipe',
       });
       if (!ok) return;
@@ -2578,7 +2578,7 @@
     const html = `
       <div class="ds-page-head">
         <div><div class="eyebrow">${icon('settings')}Configurações</div><h1>Configurações da ferramenta</h1>
-          <p>Valem para todos os projetos${Team.connected ? ' e para toda a equipe conectada ao arquivo' : ''}.</p></div>
+          <p>Valem para todos os projetos${Team.connected ? ' e para toda a equipe conectada à pasta' : ''}.</p></div>
       </div>
       <div class="settings-grid">
         <div class="col gap-6">${card('jornada')}${card('bloco')}${card('ramo')}</div>
@@ -3249,7 +3249,7 @@
       box.innerHTML = `<ol class="dp-steps">${ord.steps.map((ids, i) => `<li><div class="dp-step-h"><span class="dp-step-n">${i + 1}</span>Etapa ${i + 1}${i === 0 ? ' <span class="subtle xs">— não depende de nada</span>' : ''}</div>
           <ul>${ids.map(rid => { const r = Store.getReq(rid), pr = Store.prioridadeOf(p, rid);
             return `<li><button type="button" class="dp-step-req ${st.focus === rid ? 'on' : ''}" data-dp-focus="${rid}"><span class="mono subtle">${esc(r.code)}</span> <span class="dp-step-name">${esc(r.name)}</span></button>${pr ? `<span class="pr-dot" style="--c:${pr.color}" data-tip="${esc(pr.name)}"></span>` : ''}</li>`; }).join('')}</ul></li>`).join('')}</ol>
-        ${ord.cycle.length ? `<p class="dp-cycle">${icon('alert')}Há um ciclo entre ${ord.cycle.map(code).join(', ')} (veio de dados antigos ou do arquivo da equipe). Remova uma das dependências.</p>` : ''}`;
+        ${ord.cycle.length ? `<p class="dp-cycle">${icon('alert')}Há um ciclo entre ${ord.cycle.map(code).join(', ')} (veio de dados antigos ou da pasta da equipe). Remova uma das dependências.</p>` : ''}`;
     }
 
     const paint = root => { paintForm(root); paintSummary(root); paintList(root); paintOrder(root); };
@@ -3475,7 +3475,7 @@
     if (!f) return;
     const text = await f.text();
     const ok = await UI.confirm(Team.connected
-      ? { title: 'Importar backup para a equipe?', message: '<b>Você está conectado ao arquivo da equipe.</b> Os requisitos e projetos de todos serão substituídos pelos do backup, para toda a equipe. Recomendamos exportar um backup antes.', confirmText: 'Substituir para a equipe', danger: true }
+      ? { title: 'Importar backup para a equipe?', message: '<b>Você está conectado à pasta da equipe.</b> Os requisitos e projetos de todos serão substituídos pelos do backup, para toda a equipe. Recomendamos exportar um backup antes.', confirmText: 'Substituir para a equipe', danger: true }
       : { title: 'Importar backup?', message: 'Os dados atuais (projetos e requisitos) serão substituídos pelos do arquivo. Recomendamos exportar um backup antes.', confirmText: 'Substituir dados', danger: true });
     if (!ok) return;
     try {
@@ -3542,12 +3542,12 @@
     const box = $('#team-box'), note = $('#team-note');
     const s = Team.status;
     if (!Team.connected) {
-      box.innerHTML = `<button type="button" class="team-btn" data-team="connect">${PEOPLE}Conectar arquivo da equipe</button>`;
-      note.textContent = 'Tudo fica salvo neste computador. Para trabalhar junto, conecte um arquivo numa pasta do SharePoint.';
+      box.innerHTML = `<button type="button" class="team-btn" data-team="connect">${PEOPLE}Conectar pasta da equipe</button>`;
+      note.textContent = 'Tudo fica salvo neste computador. Para trabalhar junto, conecte uma pasta do SharePoint.';
       return;
     }
     const cls = !s.ok ? 'off' : s.err ? 'err' : '';
-    const msg = !s.ok ? (s.hasHandle ? 'Sem permissão. Clique para permitir.' : 'Desconectado. Clique para reconectar.')
+    const msg = s.antigo ? 'Nova forma de sincronizar: clique e escolha a pasta da equipe.' : !s.ok ? (s.hasHandle ? 'Sem permissão. Clique para permitir.' : 'Desconectado. Clique para reconectar.')
       : s.busy ? 'Sincronizando…' : s.err ? `Erro: ${s.err}. Clique para tentar de novo.` : s.at ? `Sincronizado às ${s.at}` : 'Conectando…';
     box.innerHTML = `<button type="button" class="team ${cls} ${s.busy ? 'busy' : ''}" data-team="sync" title="Sincronizar agora">
         <span class="team-dot"></span><span class="team-txt"><b>${esc(s.name)}</b><small>${esc(msg)}</small></span></button>
@@ -3555,7 +3555,7 @@
         <button type="button" class="team-mini" data-team="author" title="Nome que aparece no histórico">${Store.author ? esc(Store.author) : 'Definir meu nome'}</button>
         <button type="button" class="team-mini" data-team="off">Desconectar</button>
       </div>`;
-    note.textContent = 'Requisitos e projetos ficam no arquivo da equipe, sincronizado pelo OneDrive da empresa.';
+    note.textContent = 'Requisitos e projetos ficam na pasta da equipe, sincronizada pelo OneDrive da empresa. Cada computador grava o seu próprio arquivo nela.';
   }
 
   function authorField(value) {
@@ -3566,37 +3566,37 @@
   function teamDialog() {
     if (!Team.supported()) {
       UI.modal({
-        title: 'Navegador sem suporte', subtitle: 'O arquivo da equipe usa um recurso do <b>Microsoft Edge</b> e do <b>Google Chrome</b> (no computador) para ler e gravar no arquivo do SharePoint. Abra o Gap Analysis num deles.',
+        title: 'Navegador sem suporte', subtitle: 'A pasta da equipe usa um recurso do <b>Microsoft Edge</b> e do <b>Google Chrome</b> (no computador) para ler e gravar na pasta do SharePoint. Abra o Gap Analysis num deles.',
         foot: '<button class="btn btn-primary" data-close>Entendi</button>',
       });
       return;
     }
     const hasData = Store.state.requirements.length + Store.state.projects.length > 0;
     UI.modal({
-      title: 'Arquivo da equipe',
-      subtitle: 'Todos usam o mesmo arquivo <b>.json</b>, guardado numa pasta do SharePoint e sincronizada no computador de cada um pelo OneDrive. O app grava nesse arquivo a cada alteração e busca o que os colegas mudaram.',
+      title: 'Pasta da equipe',
+      subtitle: 'A equipe usa uma pasta do SharePoint, sincronizada no computador de cada um pelo OneDrive. Cada computador grava <b>o seu próprio arquivo</b> nessa pasta e lê os arquivos de todos: duas pessoas nunca gravam o mesmo arquivo ao mesmo tempo, e o OneDrive não cria cópias em conflito.',
       body: `<ol class="team-steps">
           <li>No SharePoint, abra a pasta da equipe e clique em <b>Sincronizar</b> (ou <b>Adicionar atalho a Meus arquivos</b>), para ela aparecer no Explorador de Arquivos.</li>
-          <li>Se a equipe ainda não tem o arquivo, <b>crie um novo</b> dentro dessa pasta. Se já tem, <b>abra o que está lá</b>.</li>
-          <li>Na primeira vez o navegador pede permissão para editar o arquivo: escolha <b>Permitir</b> (ou <b>Editar arquivo</b>).</li>
+          <li>Clique em <b>Escolher a pasta</b> e selecione essa pasta (a pasta, não um arquivo dentro dela).</li>
+          <li>Na primeira vez o navegador pede permissão para editar a pasta: escolha <b>Permitir</b> (ou <b>Editar arquivos</b>).</li>
         </ol>
+        ${Team.status.antigo ? '<p class="hint mt-2"><b>Você usava o arquivo único da equipe.</b> Escolha a pasta onde ele está: o arquivo antigo e as cópias em conflito que o OneDrive criou são lidos, e o que estava neste computador continua.</p>' : ''}
         ${authorField(Store.author)}
-        ${hasData ? `<label class="checkbox mt-4" id="tm-copy-wrap"><input type="checkbox" id="tm-copy" checked> Ao criar um arquivo novo, levar os ${Store.state.requirements.length} requisitos e ${Store.state.projects.length} projetos deste computador</label>` : ''}
+        ${hasData && !Team.connected ? `<label class="checkbox mt-4" id="tm-copy-wrap"><input type="checkbox" id="tm-copy" checked> Se a pasta ainda estiver vazia, levar os ${Store.state.requirements.length} requisitos e ${Store.state.projects.length} projetos deste computador</label>` : ''}
         <p class="hint mt-4">Seus dados pessoais ficam guardados neste computador e voltam se você desconectar.</p>`,
-      foot: `<button class="btn" data-close>Cancelar</button><button class="btn" data-tm="novo">${icon('plus')}Criar arquivo novo</button><button class="btn btn-primary" data-tm="abrir">${icon('upload')}Abrir arquivo existente</button>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-tm="pasta">${icon('upload')}Escolher a pasta</button>`,
       onMount(m) {
         $$('[data-tm]', m.el).forEach(b => b.addEventListener('click', async () => {
           Store.setAuthor($('#tm-author', m.el).value);
-          const novo = b.dataset.tm === 'novo';
-          const copy = novo && !!($('#tm-copy', m.el) && $('#tm-copy', m.el).checked);
+          const copy = !!($('#tm-copy', m.el) && $('#tm-copy', m.el).checked);
           m.close();
           try {
-            const ok = await Team.connect(novo, copy);
-            if (ok === null) return; // fechou a janela de arquivos
-            UI.toast(ok ? 'Conectado ao arquivo da equipe' : 'Arquivo aberto. Clique nele na barra lateral para permitir a gravação.', ok ? 'success' : 'info', { timeout: 5000 });
+            const ok = await Team.connect(copy);
+            if (ok === null) return; // fechou a janela de pastas
+            UI.toast(ok ? 'Conectado à pasta da equipe' : 'Pasta aberta. Clique nela na barra lateral para permitir a gravação.', ok ? 'success' : 'info', { timeout: 5000 });
             go('#/'); render();
           } catch (e) {
-            UI.toast('Não consegui usar esse arquivo: ' + (e instanceof SyntaxError ? 'ele não é um arquivo do Gap Analysis' : e.message), 'error', { timeout: 6000 });
+            UI.toast('Não consegui usar essa pasta: ' + e.message, 'error', { timeout: 6000 });
           }
         }));
       },
@@ -3623,9 +3623,9 @@
     else if (act === 'sync') {
       const r = await Team.reconnect();
       if (r === 'pick') teamDialog();
-      else if (r === 'denied') UI.toast('Sem permissão para gravar no arquivo. Clique de novo e escolha Permitir.', 'error');
+      else if (r === 'denied') UI.toast('Sem permissão para gravar na pasta. Clique de novo e escolha Permitir.', 'error');
     } else if (act === 'off') {
-      const ok = await UI.confirm({ title: 'Desconectar do arquivo da equipe?', message: 'Você volta aos requisitos e projetos salvos só neste computador. O arquivo continua na pasta do SharePoint e dá para conectar de novo quando quiser.', confirmText: 'Desconectar' });
+      const ok = await UI.confirm({ title: 'Desconectar da pasta da equipe?', message: 'Você volta aos requisitos e projetos salvos só neste computador. Os arquivos continuam na pasta do SharePoint e dá para conectar de novo quando quiser.', confirmText: 'Desconectar' });
       if (!ok) return;
       await Team.disconnect();
       UI.toast('Desconectado. Você está nos seus dados pessoais.', 'info');
