@@ -48,7 +48,7 @@
         <li><b>Exportar backup</b> (barra lateral › Arquivos) baixa um arquivo <span class="mono">.json</span> com tudo. <b>Importar backup</b> carrega esse arquivo — use para levar os dados para outra máquina ou guardar uma cópia. Importar <b>substitui</b> os dados atuais.</li>
         <li><b>Backup de qualquer versão</b>: um backup feito numa versão antiga da ferramenta (desde a v1.0) entra na versão atual <b>sem perder nada</b>. Ao importar, a ferramenta reconhece de qual versão ele veio e atualiza os dados (ex.: o status, que ficava no requisito até a v1.3, passa para cada projeto). Uma mensagem avisa quando o backup era de uma versão antiga e se algo precisou de ajuste. O backup traz o <b>número do formato</b> dos dados, para as próximas versões saberem como lê-lo.</li>
         <li><b>Baixar para usar offline</b> (no topo do site) baixa a ferramenta inteira num só arquivo HTML: abre com dois cliques, sem internet e sem instalar nada. Os dados de cada navegador são separados: para levá-los, exporte o backup no site e importe no arquivo baixado.</li>
-        <li>Para trabalhar com outras pessoas nos mesmos dados, use o <a href="#/manual?secao=equipe">arquivo da equipe</a>.</li>
+        <li>Para trabalhar com outras pessoas nos mesmos dados, use a <a href="#/manual?secao=equipe">pasta da equipe</a>.</li>
       </ul>` },
 
     /* ---------------- Biblioteca ---------------- */
@@ -223,14 +223,17 @@
     { id: 'equipe', grupo: 'ferramenta', titulo: 'Trabalho em equipe (SharePoint)', html: `
       <ol>
         <li>No SharePoint, abra a pasta da equipe e clique em <b>Sincronizar</b> (ou <b>Adicionar atalho a Meus arquivos</b>).</li>
-        <li>Barra lateral › <b>Conectar arquivo da equipe</b>. Informe seu nome (vai para o histórico).</li>
-        <li>A primeira pessoa escolhe <b>Criar arquivo novo</b> na pasta; as demais, <b>Abrir arquivo existente</b>. Quando o navegador pedir, escolha <b>Permitir</b>.</li>
+        <li>Barra lateral › <b>Conectar pasta da equipe</b>. Informe seu nome (vai para o histórico).</li>
+        <li>Clique em <b>Escolher a pasta</b> e selecione a pasta da equipe. Todos escolhem a mesma pasta. Quando o navegador pedir, escolha <b>Permitir</b>.</li>
       </ol>
       <ul>
-        <li>Funciona no Edge ou no Chrome do computador. Grava cerca de 1 s após cada alteração e busca as mudanças dos colegas sozinho.</li>
-        <li>Se duas pessoas mudarem o mesmo item, fica a versão de quem sincronizou por último, com aviso — e o histórico das duas é mantido. Códigos REQ repetidos são ajustados.</li>
-        <li>O arquivo da equipe leva também a lista de <b>jornadas</b>: uma jornada criada por uma pessoa aparece para todas.</li>
-        <li>Ao desconectar, você volta aos dados pessoais deste computador.</li>
+        <li><b>Cada computador grava o seu próprio arquivo</b> na pasta (<span class="mono">gap-analysis-equipe--nome-xxxxxx.json</span>) e lê os arquivos de todos. Como ninguém grava no arquivo de outra pessoa, o OneDrive não cria mais cópias em conflito, e nada fica de fora.</li>
+        <li>Funciona no Edge ou no Chrome do computador. Grava cerca de 1 s após cada alteração e busca as mudanças dos colegas a cada 15 s e ao voltar para a aba.</li>
+        <li>Se duas pessoas mudarem o mesmo requisito, fica a alteração mais recente, com aviso, e o histórico das duas é mantido. Códigos REQ repetidos são ajustados.</li>
+        <li>Apagar um item vale para todos. Um arquivo de colega que ainda está baixando, veio vazio ou sumiu nunca apaga nada.</li>
+        <li>A pasta leva também as <b>jornadas</b>, os blocos e os ramos, com a ordem de cada lista.</li>
+        <li><b>Quem usava o arquivo único da equipe</b> (até a v1.5): clique na equipe na barra lateral e escolha a pasta onde o arquivo está. O arquivo antigo e as cópias em conflito que o OneDrive já tinha criado (com o nome do computador) são lidos, e o que estava no seu computador continua.</li>
+        <li>Não apague os arquivos dos colegas da pasta. Ao desconectar, você volta aos dados pessoais deste computador.</li>
       </ul>` },
     { id: 'exemplos', grupo: 'ferramenta', titulo: 'Dados de exemplo', html: `
       <ul>
@@ -255,6 +258,12 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.6', data: '2026-12-15', titulo: 'Pasta da equipe: um arquivo por computador', itens: [
+      { tipo: 'melhoria', secao: 'equipe', texto: 'Trabalho em equipe pela pasta do SharePoint: cada computador grava o seu próprio arquivo e lê os de todos. Acaba o problema das versões diferentes do mesmo arquivo (cópias em conflito do OneDrive), que deixavam alterações de fora.' },
+      { tipo: 'melhoria', secao: 'equipe', texto: 'Mescla por item: vale a alteração mais recente de cada requisito, projeto, ramo, bloco e jornada; apagar vale para todos; arquivo que ainda está baixando nunca apaga nada.' },
+      { tipo: 'correcao', secao: 'equipe', texto: 'O arquivo único antigo e as cópias em conflito que o OneDrive criou são lidos ao conectar a pasta: alterações que tinham ficado nessas cópias voltam.' },
+      { tipo: 'melhoria', secao: 'aprender', texto: 'Tutorial em vídeo da equipe regravado com a pasta.' },
+    ] },
     { versao: '1.5', data: '2026-12-15', titulo: 'Backups de versões antigas e alocação No projeto', itens: [
       { tipo: 'melhoria', secao: 'dados', texto: 'Importar backup aceita backups de todas as versões anteriores (v1.0 a v1.4): a ferramenta reconhece a versão do arquivo e atualiza os dados passo a passo, sem perder nada. Uma mensagem avisa quando o backup era de uma versão antiga.' },
       { tipo: 'melhoria', secao: 'dados', texto: 'O backup passa a trazer o número do formato dos dados e a data da exportação. Backups feitos numa versão mais nova também entram, sem descartar o que esta versão não conhece.' },

@@ -4,6 +4,13 @@ Tudo o que mudou no Gap Analysis, versão por versão (do mais recente para o ma
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.6 — 15/12/2026 · Pasta da equipe: um arquivo por computador
+
+- **Melhoria:** Trabalho em equipe pela pasta do SharePoint: cada computador grava o seu próprio arquivo e lê os de todos. Acaba o problema das versões diferentes do mesmo arquivo (cópias em conflito do OneDrive), que deixavam alterações de fora. _(Manual: Trabalho em equipe (SharePoint))_
+- **Melhoria:** Mescla por item: vale a alteração mais recente de cada requisito, projeto, ramo, bloco e jornada; apagar vale para todos; arquivo que ainda está baixando nunca apaga nada. _(Manual: Trabalho em equipe (SharePoint))_
+- **Correção:** O arquivo único antigo e as cópias em conflito que o OneDrive criou são lidos ao conectar a pasta: alterações que tinham ficado nessas cópias voltam. _(Manual: Trabalho em equipe (SharePoint))_
+- **Melhoria:** Tutorial em vídeo da equipe regravado com a pasta. _(Manual: Ajuda: Manual, histórico e vídeos)_
+
 ## v1.5 — 15/12/2026 · Backups de versões antigas e alocação No projeto
 
 - **Melhoria:** Importar backup aceita backups de todas as versões anteriores (v1.0 a v1.4): a ferramenta reconhece a versão do arquivo e atualiza os dados passo a passo, sem perder nada. Uma mensagem avisa quando o backup era de uma versão antiga. _(Manual: Onde ficam os dados, backup e uso offline)_

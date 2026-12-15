@@ -61,21 +61,24 @@ function overlay() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
 }
 
-/* Janela de arquivos do sistema: o navegador gravado não tem uma; simula a escolha do arquivo da equipe */
+/* Janela de pastas do sistema: o navegador gravado não tem uma; simula a pasta da equipe */
 function fakePicker() {
-  let text = '';
-  const handle = {
-    kind: 'file', name: 'gap-analysis-equipe.json',
-    getFile: async () => new File([text], 'gap-analysis-equipe.json', { type: 'application/json' }),
-    createWritable: async () => { let buf = ''; return { write: async d => { buf += typeof d === 'string' ? d : await new Blob([d]).text(); }, close: async () => { text = buf; } }; },
-    queryPermission: async () => 'granted', requestPermission: async () => 'granted', isSameEntry: async o => o === handle,
+  const files = new Map();
+  const fh = n => ({
+    kind: 'file', name: n,
+    getFile: async () => { const f = files.get(n); return new File([f.text], n, { type: 'application/json', lastModified: f.t }); },
+    createWritable: async () => { let buf = ''; return { write: async d => { buf += typeof d === 'string' ? d : await new Blob([d]).text(); }, close: async () => { files.set(n, { text: buf, t: Date.now() }); } }; },
+  });
+  const dir = {
+    kind: 'directory', name: 'Gap Analysis',
+    async *entries() { for (const n of [...files.keys()]) yield [n, fh(n)]; },
+    getFileHandle: async (n, { create = false } = {}) => { if (!files.has(n)) { if (!create) throw new DOMException('não existe', 'NotFoundError'); files.set(n, { text: '', t: Date.now() }); } return fh(n); },
+    queryPermission: async () => 'granted', requestPermission: async () => 'granted', isSameEntry: async o => o === dir,
   };
-  const pick = async () => {
+  window.showDirectoryPicker = async () => {
     if (window.__ttPicker) await window.__ttPicker();
-    return handle;
+    return dir;
   };
-  window.showSaveFilePicker = pick;
-  window.showOpenFilePicker = async () => [await pick()];
 }
 
 /* ---------- Roteiros ---------- */
@@ -293,22 +296,22 @@ S['reuniao'] = {
 S['equipe'] = {
   total: 6, start: () => '#/', picker: true,
   async run({ pg, step, click, type, wait, spotOff, cap, moveTo, scrollTo }) {
-    await step(1, 'Para trabalhar junto, todos usam <b>o mesmo arquivo</b> numa pasta do SharePoint. Clique em <b>Conectar arquivo da equipe</b>.', '[data-team=connect]');
+    await step(1, 'Para trabalhar junto, a equipe usa <b>uma pasta</b> do SharePoint. Clique em <b>Conectar pasta da equipe</b>.', '[data-team=connect]');
     await click('[data-team=connect]'); await spotOff(); await wait(900);
-    await step(2, 'Sincronize a pasta do SharePoint no computador (botão <b>Sincronizar</b>) — o passo a passo está aqui.', '.modal .team-steps');
+    await step(2, 'Sincronize a pasta do SharePoint no computador (botão <b>Sincronizar</b>). O passo a passo está aqui.', '.modal .team-steps');
     await wait(1800); await spotOff();
     await step(3, 'Informe <b>seu nome</b>: ele aparece no histórico das alterações.', '#tm-author');
     await click('#tm-author'); await type('Ana Ribeiro'); await spotOff(); await wait(500);
-    await step(4, 'A primeira pessoa clica em <b>Criar arquivo novo</b>; os colegas, em <b>Abrir arquivo existente</b>.', '.modal [data-tm=novo]');
+    await step(4, 'Clique em <b>Escolher a pasta</b>. Todos escolhem a mesma pasta da equipe.', '.modal [data-tm=pasta]');
     await pg.evaluate(() => { window.__ttPicker = () => new Promise(res => { window.__ttPickerDone = res; }); });
-    await click('.modal [data-tm=novo]'); await spotOff(); await wait(400);
-    await step(5, 'O Windows pergunta onde salvar: escolha a <b>pasta sincronizada</b> e, depois, <b>Permitir</b>.', null, true);
-    await pg.evaluate(() => window.__ttShade(`<div class="tt-dlg"><div class="hd">Salvar como</div><div class="bd"><div class="nav">Área de Trabalho<br>Documentos<br><span class="on">OneDrive – Empresa › Equipe › Gap Analysis</span><br>Downloads</div><div class="files">(pasta vazia)</div></div>
-      <div class="ft"><input value="gap-analysis-equipe.json"><button class="pri" id="tt-save">Salvar</button><button>Cancelar</button></div></div>`, 'Ilustração da janela de arquivos'));
+    await click('.modal [data-tm=pasta]'); await spotOff(); await wait(400);
+    await step(5, 'Na janela do Windows, escolha a <b>pasta sincronizada</b> e, depois, <b>Permitir</b>.', null, true);
+    await pg.evaluate(() => window.__ttShade(`<div class="tt-dlg"><div class="hd">Selecionar pasta</div><div class="bd"><div class="nav">Área de Trabalho<br>Documentos<br><span class="on">OneDrive – Empresa › Equipe › Gap Analysis</span><br>Downloads</div><div class="files">(nenhum item corresponde à pesquisa)</div></div>
+      <div class="ft"><input value="Gap Analysis"><button class="pri" id="tt-save">Selecionar pasta</button><button>Cancelar</button></div></div>`, 'Ilustração da janela de pastas'));
     await wait(1600); await click('#tt-save'); await pg.evaluate(() => { window.__ttShade(null); window.__ttPickerDone(); }); await wait(1800);
-    await step(6, 'Conectado: o app grava no arquivo a cada alteração e busca o que os colegas mudaram a cada 15 s.', '#team-box');
-    await wait(2200); await moveTo('[data-team=off]'); await wait(900); await spotOff();
-    await cap('✓ Pronto! <b>Desconectar</b> volta aos dados deste computador; o arquivo continua na pasta.'); await wait(2600);
+    await step(6, 'Conectado: cada computador grava <b>o seu próprio arquivo</b> na pasta e lê o dos colegas a cada 15 s. Assim, ninguém grava por cima de ninguém.', '#team-box');
+    await wait(2600); await moveTo('[data-team=off]'); await wait(900); await spotOff();
+    await cap('✓ Pronto! <b>Desconectar</b> volta aos dados deste computador; os arquivos continuam na pasta.'); await wait(2600);
   },
 };
 

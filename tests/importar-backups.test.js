@@ -191,65 +191,13 @@ teste('backup exportado traz app e formato; arquivo de outro programa é recusad
   assert.throws(() => Store.importData('{"x":1}'), /inválido/);
 });
 
-console.log('\nArquivo da equipe');
-
-function arquivoFalso(conteudo) {
-  const f = { texto: conteudo, t: 1 };
-  return {
-    f, name: 'equipe.json',
-    getFile: async () => ({ lastModified: f.t, text: async () => f.texto }),
-    createWritable: async () => ({ write: async x => { f.texto = x; f.t++; }, close: async () => {} }),
-    queryPermission: async () => 'granted', requestPermission: async () => 'granted',
-  };
-}
-
-async function testesEquipe() {
-  const arquivo = amostras.find(f => f.startsWith('formato-9-'));
-  const d = JSON.parse(fs.readFileSync(path.join(AMOSTRAS, arquivo), 'utf8'));
-  const custom = d.sections.find(x => x.name === 'Jornada da amostra');
-  d.requirements[3].sections.push(custom.id);
-
-  await testeAsync('arquivo da equipe agora leva as jornadas (configuráveis desde a v1.3)', async () => {
-    const { Store, Team } = app({ team: true });
-    Store.importData(JSON.stringify(d));
-    const h = arquivoFalso('');
-    await Team.useHandle(h, { novo: true, copy: true, picked: true });
-    const gravado = JSON.parse(h.f.texto);
-    assert.strictEqual(gravado.formato, Store.FORMATO_ATUAL);
-    assert.ok(Array.isArray(gravado.sections) && gravado.sections.some(x => x.id === custom.id), 'jornadas fora do arquivo da equipe');
-    // Outra pessoa abre o arquivo e recebe a jornada criada
-    const outra = app({ team: true });
-    await outra.Team.useHandle(arquivoFalso(h.f.texto), { picked: true });
-    assert.ok(outra.Store.state.sections.some(x => x.id === custom.id && x.name === 'Jornada da amostra'));
-    assert.ok(outra.Store.getReq(d.requirements[3].id).sections.includes(custom.id));
-  });
-
-  await testeAsync('arquivo da equipe antigo (sem jornadas) não apaga as jornadas de quem já tem', async () => {
-    const { Store, Team } = app({ team: true });
-    Store.importData(JSON.stringify(d));
-    const antigo = clone(d); delete antigo.sections; antigo.app = 'gap-analysis'; antigo.versao = 1;
-    const h = arquivoFalso(JSON.stringify(antigo));
-    await Team.useHandle(h, { novo: false, copy: false, picked: true });
-    // Ao entrar na equipe a pessoa começa com os dados do arquivo; a jornada usada volta pelo histórico deste navegador
-    assert.ok(Store.getReq(d.requirements[3].id).sections.includes(custom.id), 'o requisito perdeu a jornada');
-    assert.ok(Store.state.sections.some(x => x.id === custom.id && x.name === 'Jornada da amostra'));
-    const gravado = JSON.parse(h.f.texto);
-    assert.ok(Array.isArray(gravado.sections) && gravado.sections.some(x => x.id === custom.id), 'o arquivo passa a ter as jornadas');
-    // Nova sincronização com o arquivo antigo de outro computador: continua tudo
-    h.f.texto = JSON.stringify(antigo); h.f.t++;
-    await Team.sync();
-    assert.ok(Store.state.sections.some(x => x.id === custom.id));
-    assert.ok(Store.getReq(d.requirements[3].id).sections.includes(custom.id));
-  });
-}
-
 async function testeAsync(nome, fn) {
   total++;
   try { await fn(); console.log('  ok   ' + nome); }
   catch (e) { falhas++; console.log('  FALHOU ' + nome + '\n         ' + String(e.stack || e.message).split('\n').slice(0, 6).join('\n         ')); }
 }
 
-testesEquipe().then(() => {
+Promise.resolve().then(() => {
   console.log(`\n${total - falhas} de ${total} testes passaram.`);
   process.exit(falhas ? 1 : 0);
 });

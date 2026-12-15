@@ -60,23 +60,40 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 
 ## Trabalho em equipe (SharePoint)
 
-Igual ao Roadmap de projetos: todos usam o mesmo arquivo `.json`, guardado numa pasta do SharePoint
-e sincronizada no computador de cada um pelo OneDrive.
+A equipe usa uma **pasta** do SharePoint, sincronizada no computador de cada um pelo OneDrive.
+**Cada computador grava só o seu próprio arquivo** nessa pasta (`gap-analysis-equipe--<nome>-<id>.json`)
+e lê os arquivos de todos.
+
+Por quê: quando duas pessoas gravavam o **mesmo** arquivo com segundos de diferença, o OneDrive não conseguia
+juntar e criava uma cópia com o nome do computador (`gap-analysis-equipe-NOTEBOOK.json`); o que ia para a cópia
+ficava de fora. Com um arquivo por computador, cada arquivo tem um único dono e o OneDrive nunca entra em conflito.
 
 1. No SharePoint, abra a pasta da equipe e clique em **Sincronizar** (ou **Adicionar atalho a Meus arquivos**).
-2. No Gap Analysis, barra lateral › **Conectar arquivo da equipe**. Informe seu nome (vai para o histórico).
-3. A primeira pessoa escolhe **Criar arquivo novo** dentro da pasta (pode levar os dados que já tem);
-   as demais escolhem **Abrir arquivo existente**.
-4. Quando o navegador pedir, escolha **Permitir** para editar o arquivo.
+2. No Gap Analysis, barra lateral › **Conectar pasta da equipe**. Informe seu nome (vai para o histórico).
+3. Clique em **Escolher a pasta** e selecione a pasta da equipe (todos escolhem a mesma). Se a pasta estiver vazia,
+   dá para levar os dados que você já tem.
+4. Quando o navegador pedir, escolha **Permitir** para editar a pasta.
 
-Funciona no **Edge** ou no **Chrome** do computador. O app grava no arquivo ~1 s após cada alteração e busca
-o que os colegas mudaram a cada 15 s e ao voltar para a aba. A mescla é por item (cada requisito e cada projeto):
+Funciona no **Edge** ou no **Chrome** do computador (File System Access API). O app grava ~1 s após cada
+alteração e lê os arquivos dos colegas a cada 15 s e ao voltar para a aba (só os que mudaram). A mescla é por
+item (cada requisito, projeto, ramo, bloco e jornada):
 
-- quem mudou desde a última sincronização prevalece; se duas pessoas mudaram o mesmo item, fica a versão
-  de quem sincronizou por último, com aviso, e o histórico das duas é mantido;
-- se duas pessoas criam requisitos ao mesmo tempo, os códigos `REQ-###` são ajustados para não repetir;
-- um arquivo vazio (OneDrive ainda baixando) ou inválido nunca é gravado por cima — nada se perde;
-- ao **desconectar**, você volta aos dados pessoais deste computador; o arquivo continua na pasta.
+- cada arquivo diz quando cada item foi alterado (`rev`); vale a versão mais recente. Se duas pessoas mudaram o
+  mesmo requisito desde a última sincronização, fica a mais recente, com aviso, e o histórico das duas é mantido;
+- apagar deixa uma marca (`apagados`) que vale para todos; um arquivo que ainda está baixando, veio vazio ou
+  sumiu **nunca apaga nada**;
+- a ordem das listas (ramos, blocos, jornadas) também é sincronizada; se duas pessoas criam requisitos ao mesmo
+  tempo, os códigos `REQ-###` são ajustados para não repetir;
+- **vindo do arquivo único** (até a v1.5): quem estava conectado vê o aviso para escolher a pasta. O arquivo antigo
+  e as cópias em conflito do OneDrive que estiverem na pasta são lidos (vale a data de alteração de cada item), e
+  o que estava guardado no computador continua;
+- ao **desconectar**, você volta aos dados pessoais deste computador; os arquivos continuam na pasta.
+
+Testes (várias pessoas gravando ao mesmo tempo, arquivo antigo e cópias em conflito):
+
+```
+node tests/equipe-pasta.test.js
+```
 
 ## Manual e histórico de alterações
 
@@ -137,7 +154,7 @@ A hierarquia é **Jornada (tela) → Bloco → Requisito**. Bloco é o assunto d
 - Regra de nome: o mesmo nome na mesma jornada só é bloqueado **dentro do mesmo bloco** — "Nome" em *Dados do segurado*
   e "Nome" em *Dados do corretor* são requisitos diferentes.
 - Excluir um bloco deixa os requisitos "Sem bloco" (nada é apagado; o histórico registra). Os blocos também são
-  compartilhados pelo arquivo da equipe.
+  compartilhados pela pasta da equipe.
 
 ## Ramos
 
@@ -176,7 +193,7 @@ O mesmo nome em jornadas diferentes é permitido (o sistema apenas avisa).
 - **Backups de versões antigas**: *Importar backup* aceita backups de qualquer versão (desde a v1.0) sem perder dados.
   O backup leva `"formato"` (número da estrutura dos dados; hoje **9**) e `"app": "gap-analysis"`. Arquivos sem esse
   número (até a v1.4) têm o formato reconhecido pelos campos que usam. As migrações ficam em `assets/js/store.js`
-  (`FORMATOS` e `MIGRACOES`) e rodam em ordem (1 → 2 → … → atual) no backup, nos dados do navegador e no arquivo da equipe.
+  (`FORMATOS` e `MIGRACOES`) e rodam em ordem (1 → 2 → … → atual) no backup, nos dados do navegador e nos arquivos da pasta da equipe.
 
   | Formato | Versão | O que entrou |
   |---|---|---|
@@ -235,7 +252,7 @@ assets/css/app.css             # estilos específicos da aplicação
 assets/js/store.js             # dados, regras de domínio, histórico, persistência
 assets/js/ui.js                # ícones, toasts, modais, menus, diff
 assets/js/editor.js            # editor de texto formatado e limpeza (sanitize) do HTML
-assets/js/team.js              # arquivo da equipe (SharePoint/OneDrive): sincronização e mescla
+assets/js/team.js              # pasta da equipe (SharePoint/OneDrive): um arquivo por computador, leitura e mescla
 assets/js/spec.js              # especificação funcional do projeto (prévia, PDF, Word, HTML)
 assets/js/seed-transporte.js   # exemplo grande de seguro de transporte (4 projetos)
 assets/js/app.js               # roteamento e telas
