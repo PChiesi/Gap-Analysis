@@ -46,6 +46,7 @@
       <ul>
         <li>Tudo fica salvo <b>neste navegador, neste computador</b>. Nada vai para a internet.</li>
         <li><b>Exportar backup</b> (barra lateral › Arquivos) baixa um arquivo <span class="mono">.json</span> com tudo. <b>Importar backup</b> carrega esse arquivo — use para levar os dados para outra máquina ou guardar uma cópia. Importar <b>substitui</b> os dados atuais.</li>
+        <li><b>Backup de qualquer versão</b>: um backup feito numa versão antiga da ferramenta (desde a v1.0) entra na versão atual <b>sem perder nada</b>. Ao importar, a ferramenta reconhece de qual versão ele veio e atualiza os dados (ex.: o status, que ficava no requisito até a v1.3, passa para cada projeto). Uma mensagem avisa quando o backup era de uma versão antiga e se algo precisou de ajuste. O backup traz o <b>número do formato</b> dos dados, para as próximas versões saberem como lê-lo.</li>
         <li><b>Baixar para usar offline</b> (no topo do site) baixa a ferramenta inteira num só arquivo HTML: abre com dois cliques, sem internet e sem instalar nada. Os dados de cada navegador são separados: para levá-los, exporte o backup no site e importe no arquivo baixado.</li>
         <li>Para trabalhar com outras pessoas nos mesmos dados, use o <a href="#/manual?secao=equipe">arquivo da equipe</a>.</li>
       </ul>` },
@@ -100,6 +101,7 @@
       <ul>
         <li>Abas: <b>Gap</b> (o que ainda não está no projeto), <b>Alocados</b>, <b>Backlog</b> e <b>Todos</b>.</li>
         <li><b>Alocar</b> coloca o requisito em todas as jornadas dele. Clique numa jornada da linha para ligar ou desligar só aquela.</li>
+        <li>A coluna <b>Alocação</b> diz se o requisito está no projeto: <b>No projeto</b> (em todas as jornadas dele), <b>Parcial</b> (em parte das jornadas), <b>Não alocado</b>, <b>Backlog</b> ou <b>Outro ramo</b>. Ela não tem a ver com a coluna <b>Status</b> ao lado, que diz em que pé está a escrita do requisito neste projeto (Em definição → Completo).</li>
         <li>Selecione vários (ou o bloco inteiro, pela caixa do cabeçalho do bloco) para alocar, remover, mover para o backlog ou <b>definir a prioridade</b> de uma vez.</li>
         <li>Na linha também mudam com um clique: <b>Status</b>, <b>Prioridade</b>, <b>Sistema core</b> e <b>Cotador</b>.</li>
         <li>As marcas <b>depende de N</b> e <b>necessário p/ N</b> levam às <a href="#/manual?secao=dependencias">dependências</a> do requisito.</li>
@@ -227,6 +229,7 @@
       <ul>
         <li>Funciona no Edge ou no Chrome do computador. Grava cerca de 1 s após cada alteração e busca as mudanças dos colegas sozinho.</li>
         <li>Se duas pessoas mudarem o mesmo item, fica a versão de quem sincronizou por último, com aviso — e o histórico das duas é mantido. Códigos REQ repetidos são ajustados.</li>
+        <li>O arquivo da equipe leva também a lista de <b>jornadas</b>: uma jornada criada por uma pessoa aparece para todas.</li>
         <li>Ao desconectar, você volta aos dados pessoais deste computador.</li>
       </ul>` },
     { id: 'exemplos', grupo: 'ferramenta', titulo: 'Dados de exemplo', html: `
@@ -252,6 +255,13 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.5', data: '2026-12-15', titulo: 'Backups de versões antigas e alocação No projeto', itens: [
+      { tipo: 'melhoria', secao: 'dados', texto: 'Importar backup aceita backups de todas as versões anteriores (v1.0 a v1.4): a ferramenta reconhece a versão do arquivo e atualiza os dados passo a passo, sem perder nada. Uma mensagem avisa quando o backup era de uma versão antiga.' },
+      { tipo: 'melhoria', secao: 'dados', texto: 'O backup passa a trazer o número do formato dos dados e a data da exportação. Backups feitos numa versão mais nova também entram, sem descartar o que esta versão não conhece.' },
+      { tipo: 'correcao', secao: 'dados', texto: 'Backup da v1.3 com requisito fora de qualquer projeto: o status que ele tinha fica guardado no histórico do requisito, em vez de se perder.' },
+      { tipo: 'melhoria', secao: 'alocar', texto: 'Na lista do projeto, no CSV e no Excel, a alocação “Completo” passa a se chamar No projeto, para não confundir com o status Completo do requisito, que fica ao lado.' },
+      { tipo: 'correcao', secao: 'equipe', texto: 'Arquivo da equipe passa a levar a lista de jornadas. Antes, uma jornada criada em Configurações não ia para o arquivo e podia sumir dos requisitos de quem sincronizava. Jornadas que já tinham sumido da lista voltam com o nome conhecido.' },
+    ] },
     { versao: '1.4', data: '2026-12-10', titulo: 'Prioridades, dependências e Manual', itens: [
       { tipo: 'novo', secao: 'prioridades', texto: 'Prioridades por projeto: cada projeto cria a sua lista (Prioridade 1, 2, 3, Alta/Média/Baixa, MVP… ou o nome que quiser), com cor e ordem de importância, e um quadro para arrastar os requisitos entre as prioridades.' },
       { tipo: 'novo', secao: 'alocar', texto: 'Lista do projeto com coluna e filtro Prioridade e o botão Definir prioridade para vários requisitos de uma vez.' },

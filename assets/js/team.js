@@ -55,6 +55,8 @@
       seq: +d.seq || 0,
       ramos: (Array.isArray(d.ramos) ? d.ramos : []).filter(okRamo),
       blocos: (Array.isArray(d.blocos) ? d.blocos : []).filter(okRamo),
+      // Jornadas: arquivos gravados até a v1.4 não traziam a lista (null = o arquivo não diz nada sobre elas)
+      sections: Array.isArray(d.sections) ? d.sections.filter(okRamo) : null,
       requirements: (Array.isArray(d.requirements) ? d.requirements : []).filter(okReq),
       projects: (Array.isArray(d.projects) ? d.projects : []).filter(okProj).map(p => Object.assign({ allocations: [] }, p)),
     };
@@ -112,7 +114,7 @@
 
   /* ----- Sincronização ----- */
   // Listas ordenadas da configuração (a ordem também é sincronizada): chave da ordem guardada na base
-  const ORDERED = [['ramos', '__ordemRamos'], ['blocos', '__ordemBlocos']];
+  const ORDERED = [['ramos', '__ordemRamos'], ['blocos', '__ordemBlocos'], ['sections', '__ordemJornadas']];
 
   async function sync() {
     if (!TEAM.h) return;
@@ -123,13 +125,15 @@
       let disk = TEAM.base, pulled = false;
       const S = Store.state;
       let reqs = S.requirements, projs = S.projects, seq = S.seq;
-      const lists = { ramos: S.ramos, blocos: S.blocos };
+      const lists = { ramos: S.ramos, blocos: S.blocos, sections: S.sections };
       if (f.lastModified !== TEAM.seen) {
         const d = parse(await f.text(), TEAM.base.size > 0), conf = [];
-        const before = J([S.requirements, S.projects, S.ramos, S.blocos]);
+        // Arquivo sem a lista de jornadas (gravado até a v1.4): vale a deste computador, nada é apagado
+        if (!d.sections) d.sections = S.sections.map(x => Object.assign({}, x));
+        const before = J([S.requirements, S.projects, S.ramos, S.blocos, S.sections]);
         reqs = mergeList(S.requirements, d.requirements, TEAM.base, conf);
         projs = mergeList(S.projects, d.projects, TEAM.base, conf);
-        // Ramos e blocos: a ordem segue a do arquivo; os novos daqui vão para o fim
+        // Ramos, blocos e jornadas: a ordem segue a do arquivo; os novos daqui vão para o fim
         ORDERED.forEach(([k, key]) => {
           const merged = mergeList(S[k], d[k], TEAM.base, conf);
           // Se só eu mudei a ordem desde a última sincronização, vale a minha; senão, a do arquivo
@@ -140,16 +144,16 @@
         });
         const fx = fixCodes(reqs, new Set(d.requirements.map(r => r.id)), Math.max(seq, d.seq, maxSeq(d.requirements)));
         seq = Math.max(fx.seq, maxSeq(reqs));
-        disk = toMap(d.requirements.concat(d.projects, d.ramos, d.blocos));
+        disk = toMap(d.requirements.concat(d.projects, d.ramos, d.blocos, d.sections));
         ORDERED.forEach(([k, key]) => disk.set(key, J(d[k].map(x => x.id))));
         TEAM.seen = f.lastModified;
-        pulled = J([reqs, projs, lists.ramos, lists.blocos]) !== before;
-        if (pulled || seq !== S.seq) { TEAM.applying = true; Store.replaceData({ version: 1, seq, ramos: lists.ramos, blocos: lists.blocos, requirements: reqs, projects: projs }, 'remote'); TEAM.applying = false; }
+        pulled = J([reqs, projs, lists.ramos, lists.blocos, lists.sections]) !== before;
+        if (pulled || seq !== S.seq) { TEAM.applying = true; Store.replaceData({ version: 1, formato: Store.FORMATO_ATUAL, seq, sections: lists.sections, ramos: lists.ramos, blocos: lists.blocos, requirements: reqs, projects: projs }, 'remote'); TEAM.applying = false; }
         if (conf.length) emit('conflict', conf);
         if (fx.renamed.length) emit('renamed', fx.renamed);
       }
       const N = Store.state;
-      const all = N.requirements.concat(N.projects, N.ramos, N.blocos);
+      const all = N.requirements.concat(N.projects, N.ramos, N.blocos, N.sections);
       // Só grava se houver algo meu que o arquivo ainda não tem — senão os computadores ficariam regravando um depois do outro
       const diskItens = new Map(disk);
       let ordemMudou = false;
@@ -161,8 +165,8 @@
       if ((differs(all, diskItens) || ordemMudou) && TEAM.ok) {
         const w = await TEAM.h.createWritable();
         await w.write(JSON.stringify({
-          app: APP_ID, versao: 1, salvoEm: new Date().toISOString(), salvoPor: Store.author || undefined,
-          seq: N.seq, ramos: N.ramos, blocos: N.blocos, requirements: N.requirements, projects: N.projects,
+          app: APP_ID, versao: 1, formato: Store.FORMATO_ATUAL, salvoEm: new Date().toISOString(), salvoPor: Store.author || undefined,
+          seq: N.seq, sections: N.sections, ramos: N.ramos, blocos: N.blocos, requirements: N.requirements, projects: N.projects,
         }, null, 1));
         await w.close();
         TEAM.seen = (await TEAM.h.getFile()).lastModified;

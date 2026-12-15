@@ -1,0 +1,1149 @@
+{
+  "version": 1,
+  "seq": 18,
+  "ramos": [
+    {
+      "id": "id-000001-amostra",
+      "name": "Auto",
+      "color": "#0B6FB0"
+    },
+    {
+      "id": "id-000002-amostra",
+      "name": "Residencial",
+      "color": "#B5179E"
+    },
+    {
+      "id": "id-000003-amostra",
+      "name": "Vida",
+      "color": "#2F9E44"
+    },
+    {
+      "id": "id-00001o-amostra",
+      "name": "Ramo da amostra",
+      "color": "#E8590C"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "id-000004-amostra",
+      "code": "REQ-001",
+      "name": "Campo Nome do segurado (editado)",
+      "sections": [
+        "cotacao",
+        "proposta",
+        "apolice",
+        "impressao"
+      ],
+      "ramos": [
+        "id-00001o-amostra"
+      ],
+      "description": "<p>Descrição <strong>editada</strong> na amostra.</p>",
+      "createdAt": "2026-12-01T12:00:01.000Z",
+      "updatedAt": "2026-12-01T12:01:56.000Z",
+      "history": [
+        {
+          "id": "id-00001u-amostra",
+          "at": "2026-12-01T12:02:16.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice"
+          ]
+        },
+        {
+          "id": "id-00001p-amostra",
+          "at": "2026-12-01T12:01:57.000Z",
+          "by": "Pessoa da amostra",
+          "type": "edit",
+          "summary": "Requisito alterado",
+          "changes": [
+            {
+              "field": "name",
+              "label": "Nome",
+              "from": "Campo Nome do segurado",
+              "to": "Campo Nome do segurado (editado)"
+            },
+            {
+              "field": "ramos",
+              "label": "Ramo",
+              "from": [],
+              "to": [
+                "id-00001o-amostra"
+              ]
+            },
+            {
+              "field": "description",
+              "label": "Descrição",
+              "from": "Campo texto obrigatório para o nome completo do segurado.\n\nRegras:\n- Mínimo de 2 palavras\n- Máximo de 120 caracteres\n- Não aceitar caracteres especiais além de acentuação, apóstrofo e hífen\n- Deve ser exibido em caixa alta na impressão",
+              "to": "<p>Descrição <strong>editada</strong> na amostra.</p>"
+            }
+          ]
+        },
+        {
+          "id": "id-00001e-amostra",
+          "at": "2026-12-01T12:01:27.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice"
+          ]
+        },
+        {
+          "id": "id-000014-amostra",
+          "at": "2026-12-01T12:00:57.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "impressao"
+          ]
+        },
+        {
+          "id": "id-000005-amostra",
+          "at": "2026-12-01T12:00:03.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-000006-amostra",
+      "code": "REQ-002",
+      "name": "CPF / CNPJ do segurado",
+      "sections": [
+        "cotacao",
+        "proposta",
+        "apolice",
+        "impressao"
+      ],
+      "ramos": [],
+      "description": "Campo com máscara dinâmica para CPF (11 dígitos) ou CNPJ (14 dígitos).\n\nValidar dígitos verificadores. Bloquear documentos com todos os dígitos iguais.",
+      "createdAt": "2026-12-01T12:00:04.000Z",
+      "updatedAt": "2026-12-01T12:00:05.000Z",
+      "history": [
+        {
+          "id": "id-00001v-amostra",
+          "at": "2026-12-01T12:02:17.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "impressao"
+          ]
+        },
+        {
+          "id": "id-00001f-amostra",
+          "at": "2026-12-01T12:01:30.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "impressao"
+          ]
+        },
+        {
+          "id": "id-000015-amostra",
+          "at": "2026-12-01T12:01:00.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "impressao"
+          ]
+        },
+        {
+          "id": "id-000007-amostra",
+          "at": "2026-12-01T12:00:06.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-000008-amostra",
+      "code": "REQ-003",
+      "name": "Data de início de vigência",
+      "sections": [
+        "cotacao",
+        "proposta",
+        "apolice",
+        "renovacao"
+      ],
+      "ramos": [],
+      "description": "Data de início da cobertura. Não pode ser retroativa a mais de 30 dias da data de emissão.\nPadrão: data atual.",
+      "createdAt": "2026-12-01T12:00:07.000Z",
+      "updatedAt": "2026-12-01T12:00:08.000Z",
+      "history": [
+        {
+          "id": "id-00001w-amostra",
+          "at": "2026-12-01T12:02:18.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "renovacao"
+          ]
+        },
+        {
+          "id": "id-00001g-amostra",
+          "at": "2026-12-01T12:01:33.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "renovacao"
+          ]
+        },
+        {
+          "id": "id-000016-amostra",
+          "at": "2026-12-01T12:01:03.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "renovacao"
+          ]
+        },
+        {
+          "id": "id-000009-amostra",
+          "at": "2026-12-01T12:00:09.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000a-amostra",
+      "code": "REQ-004",
+      "name": "Cálculo de prêmio",
+      "sections": [
+        "cotacao",
+        "endosso",
+        "renovacao"
+      ],
+      "ramos": [
+        "id-000001-amostra",
+        "id-000002-amostra"
+      ],
+      "description": "O sistema deve calcular o prêmio líquido, IOF e prêmio total com base nas coberturas selecionadas e no fator de risco.",
+      "createdAt": "2026-12-01T12:00:10.000Z",
+      "updatedAt": "2026-12-01T12:00:11.000Z",
+      "history": [
+        {
+          "id": "id-00001x-amostra",
+          "at": "2026-12-01T12:02:19.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "cotacao"
+          ]
+        },
+        {
+          "id": "id-00001h-amostra",
+          "at": "2026-12-01T12:01:36.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "cotacao"
+          ]
+        },
+        {
+          "id": "id-000017-amostra",
+          "at": "2026-12-01T12:01:06.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "cotacao",
+            "endosso",
+            "renovacao"
+          ]
+        },
+        {
+          "id": "id-00000b-amostra",
+          "at": "2026-12-01T12:00:12.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000c-amostra",
+      "code": "REQ-005",
+      "name": "Seleção de coberturas",
+      "sections": [
+        "cotacao",
+        "proposta",
+        "endosso"
+      ],
+      "ramos": [
+        "id-000001-amostra",
+        "id-000002-amostra",
+        "id-000003-amostra"
+      ],
+      "description": "Listar coberturas básicas (obrigatórias) e adicionais (opcionais), com respectivos limites máximos de indenização (LMI).",
+      "createdAt": "2026-12-01T12:00:13.000Z",
+      "updatedAt": "2026-12-01T12:00:14.000Z",
+      "history": [
+        {
+          "id": "id-00001y-amostra",
+          "at": "2026-12-01T12:02:20.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "endosso"
+          ]
+        },
+        {
+          "id": "id-00001i-amostra",
+          "at": "2026-12-01T12:01:39.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "endosso"
+          ]
+        },
+        {
+          "id": "id-000018-amostra",
+          "at": "2026-12-01T12:01:09.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "cotacao",
+            "proposta"
+          ]
+        },
+        {
+          "id": "id-00000d-amostra",
+          "at": "2026-12-01T12:00:15.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000e-amostra",
+      "code": "REQ-006",
+      "name": "Forma de pagamento",
+      "sections": [
+        "proposta",
+        "endosso",
+        "renovacao"
+      ],
+      "ramos": [],
+      "description": "Opções: boleto, cartão de crédito e débito em conta. Parcelamento em até 10x sem juros.",
+      "createdAt": "2026-12-01T12:00:16.000Z",
+      "updatedAt": "2026-12-01T12:00:17.000Z",
+      "history": [
+        {
+          "id": "id-000019-amostra",
+          "at": "2026-12-01T12:01:12.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "proposta",
+            "endosso",
+            "renovacao"
+          ]
+        },
+        {
+          "id": "id-00000f-amostra",
+          "at": "2026-12-01T12:00:18.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000g-amostra",
+      "code": "REQ-007",
+      "name": "Assinatura eletrônica da proposta",
+      "sections": [
+        "proposta"
+      ],
+      "ramos": [],
+      "description": "Envio da proposta para assinatura eletrônica com validade jurídica. Registrar IP, data/hora e hash do documento.",
+      "createdAt": "2026-12-01T12:00:19.000Z",
+      "updatedAt": "2026-12-01T12:00:20.000Z",
+      "history": [
+        {
+          "id": "id-00001z-amostra",
+          "at": "2026-12-01T12:02:21.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "proposta"
+          ]
+        },
+        {
+          "id": "id-00001j-amostra",
+          "at": "2026-12-01T12:01:42.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "proposta"
+          ]
+        },
+        {
+          "id": "id-00000h-amostra",
+          "at": "2026-12-01T12:00:21.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000i-amostra",
+      "code": "REQ-008",
+      "name": "Número da apólice",
+      "sections": [
+        "apolice",
+        "endosso",
+        "renovacao",
+        "impressao"
+      ],
+      "ramos": [],
+      "description": "Identificador único gerado na emissão. Formato: RAMO + SUCURSAL + SEQUENCIAL (ex.: 0118.0001.0000123).",
+      "createdAt": "2026-12-01T12:00:22.000Z",
+      "updatedAt": "2026-12-01T12:00:23.000Z",
+      "history": [
+        {
+          "id": "id-000020-amostra",
+          "at": "2026-12-01T12:02:22.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "apolice",
+            "endosso",
+            "renovacao",
+            "impressao"
+          ]
+        },
+        {
+          "id": "id-00001k-amostra",
+          "at": "2026-12-01T12:01:45.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "apolice",
+            "endosso",
+            "renovacao",
+            "impressao"
+          ]
+        },
+        {
+          "id": "id-00001a-amostra",
+          "at": "2026-12-01T12:01:15.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "apolice",
+            "endosso",
+            "renovacao",
+            "impressao"
+          ]
+        },
+        {
+          "id": "id-00000j-amostra",
+          "at": "2026-12-01T12:00:24.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000k-amostra",
+      "code": "REQ-009",
+      "name": "Endosso de alteração cadastral",
+      "sections": [
+        "endosso"
+      ],
+      "ramos": [],
+      "description": "Permitir alteração de dados cadastrais sem impacto em prêmio. Gerar documento de endosso sem cobrança.",
+      "createdAt": "2026-12-01T12:00:25.000Z",
+      "updatedAt": "2026-12-01T12:00:26.000Z",
+      "history": [
+        {
+          "id": "id-000021-amostra",
+          "at": "2026-12-01T12:02:23.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "endosso"
+          ]
+        },
+        {
+          "id": "id-00001l-amostra",
+          "at": "2026-12-01T12:01:48.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "endosso"
+          ]
+        },
+        {
+          "id": "id-00000l-amostra",
+          "at": "2026-12-01T12:00:27.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000m-amostra",
+      "code": "REQ-010",
+      "name": "Endosso de cancelamento",
+      "sections": [
+        "endosso"
+      ],
+      "ramos": [
+        "id-000001-amostra",
+        "id-000002-amostra"
+      ],
+      "description": "Cancelamento a pedido do segurado com cálculo de restituição pro-rata ou tabela de prazo curto.",
+      "createdAt": "2026-12-01T12:00:28.000Z",
+      "updatedAt": "2026-12-01T12:00:29.000Z",
+      "history": [
+        {
+          "id": "id-00001b-amostra",
+          "at": "2026-12-01T12:01:18.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "endosso"
+          ]
+        },
+        {
+          "id": "id-00000n-amostra",
+          "at": "2026-12-01T12:00:30.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000o-amostra",
+      "code": "REQ-011",
+      "name": "Aviso de renovação automática",
+      "sections": [
+        "renovacao",
+        "outros"
+      ],
+      "ramos": [
+        "id-000001-amostra",
+        "id-000002-amostra"
+      ],
+      "description": "Disparar e-mail e SMS 30 dias antes do fim da vigência informando as condições da renovação.",
+      "createdAt": "2026-12-01T12:00:31.000Z",
+      "updatedAt": "2026-12-01T12:00:32.000Z",
+      "history": [
+        {
+          "id": "id-000022-amostra",
+          "at": "2026-12-01T12:02:24.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "renovacao",
+            "outros"
+          ]
+        },
+        {
+          "id": "id-00001m-amostra",
+          "at": "2026-12-01T12:01:51.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "renovacao",
+            "outros"
+          ]
+        },
+        {
+          "id": "id-00000p-amostra",
+          "at": "2026-12-01T12:00:33.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000q-amostra",
+      "code": "REQ-012",
+      "name": "Bônus de renovação",
+      "sections": [
+        "renovacao"
+      ],
+      "ramos": [
+        "id-000001-amostra"
+      ],
+      "description": "Aplicar classe de bônus conforme histórico de sinistros da vigência anterior.",
+      "createdAt": "2026-12-01T12:00:34.000Z",
+      "updatedAt": "2026-12-01T12:00:35.000Z",
+      "history": [
+        {
+          "id": "id-00001c-amostra",
+          "at": "2026-12-01T12:01:21.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "renovacao"
+          ]
+        },
+        {
+          "id": "id-00000r-amostra",
+          "at": "2026-12-01T12:00:36.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000s-amostra",
+      "code": "REQ-013",
+      "name": "Layout do PDF da apólice",
+      "sections": [
+        "impressao"
+      ],
+      "ramos": [],
+      "description": "PDF com logotipo, dados do segurado, coberturas, prêmio, condições gerais anexas e QR Code de autenticação.",
+      "createdAt": "2026-12-01T12:00:37.000Z",
+      "updatedAt": "2026-12-01T12:00:38.000Z",
+      "history": [
+        {
+          "id": "id-00001d-amostra",
+          "at": "2026-12-01T12:01:24.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "impressao"
+          ]
+        },
+        {
+          "id": "id-00000t-amostra",
+          "at": "2026-12-01T12:00:39.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000u-amostra",
+      "code": "REQ-014",
+      "name": "Envio de documentos por e-mail",
+      "sections": [
+        "impressao",
+        "outros"
+      ],
+      "ramos": [],
+      "description": "Após emissão, enviar automaticamente apólice e boletos para o e-mail do segurado e do corretor.",
+      "createdAt": "2026-12-01T12:00:40.000Z",
+      "updatedAt": "2026-12-01T12:00:41.000Z",
+      "history": [
+        {
+          "id": "id-000023-amostra",
+          "at": "2026-12-01T12:02:25.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital (cópia)”",
+          "project": "Residencial Digital (cópia)",
+          "sections": [
+            "impressao",
+            "outros"
+          ]
+        },
+        {
+          "id": "id-00001n-amostra",
+          "at": "2026-12-01T12:01:54.000Z",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Residencial Digital”",
+          "project": "Residencial Digital",
+          "sections": [
+            "impressao",
+            "outros"
+          ]
+        },
+        {
+          "id": "id-00000v-amostra",
+          "at": "2026-12-01T12:00:42.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000w-amostra",
+      "code": "REQ-015",
+      "name": "Log de auditoria",
+      "sections": [
+        "outros"
+      ],
+      "ramos": [],
+      "description": "Registrar todas as operações de usuário (quem, quando, o quê) por no mínimo 5 anos.",
+      "createdAt": "2026-12-01T12:00:43.000Z",
+      "updatedAt": "2026-12-01T12:00:44.000Z",
+      "history": [
+        {
+          "id": "id-00000x-amostra",
+          "at": "2026-12-01T12:00:45.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00000y-amostra",
+      "code": "REQ-016",
+      "name": "Vistoria prévia do veículo",
+      "sections": [
+        "proposta"
+      ],
+      "ramos": [
+        "id-000001-amostra"
+      ],
+      "description": "Agendar vistoria do veículo antes da emissão quando o veículo não tiver seguro anterior ou estiver há mais de 30 dias sem cobertura.",
+      "createdAt": "2026-12-01T12:00:46.000Z",
+      "updatedAt": "2026-12-01T12:00:47.000Z",
+      "history": [
+        {
+          "id": "id-00000z-amostra",
+          "at": "2026-12-01T12:00:48.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-000010-amostra",
+      "code": "REQ-017",
+      "name": "Declaração pessoal de saúde",
+      "sections": [
+        "proposta"
+      ],
+      "ramos": [
+        "id-000003-amostra"
+      ],
+      "description": "Questionário de saúde obrigatório para capitais acima do limite de aceitação automática.",
+      "createdAt": "2026-12-01T12:00:49.000Z",
+      "updatedAt": "2026-12-01T12:00:50.000Z",
+      "history": [
+        {
+          "id": "id-000011-amostra",
+          "at": "2026-12-01T12:00:51.000Z",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    },
+    {
+      "id": "id-00001q-amostra",
+      "code": "REQ-018",
+      "name": "Requisito criado na amostra",
+      "sections": [
+        "cotacao"
+      ],
+      "ramos": [
+        "id-00001o-amostra"
+      ],
+      "description": "Texto simples antigo, sem HTML.",
+      "createdAt": "2026-12-01T12:01:58.000Z",
+      "updatedAt": "2026-12-01T12:01:59.000Z",
+      "history": [
+        {
+          "id": "id-00001s-amostra",
+          "at": "2026-12-01T12:02:02.000Z",
+          "by": "Pessoa da amostra",
+          "type": "alloc",
+          "summary": "Alocado no projeto “Seguro Auto 2026”",
+          "project": "Seguro Auto 2026",
+          "sections": [
+            "cotacao"
+          ]
+        },
+        {
+          "id": "id-00001r-amostra",
+          "at": "2026-12-01T12:02:00.000Z",
+          "by": "Pessoa da amostra",
+          "type": "create",
+          "summary": "Requisito criado",
+          "changes": []
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "id-000012-amostra",
+      "name": "Seguro Auto 2026",
+      "description": "Especificação do novo fluxo de emissão do produto Auto.",
+      "ramos": [
+        "id-000001-amostra"
+      ],
+      "createdAt": "2026-12-01T12:00:52.000Z",
+      "updatedAt": "2026-12-01T12:02:03.000Z",
+      "allocations": [
+        {
+          "reqId": "id-000004-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "impressao"
+          ],
+          "at": "2026-12-01T12:00:56.000Z"
+        },
+        {
+          "reqId": "id-000006-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "impressao"
+          ],
+          "at": "2026-12-01T12:00:59.000Z"
+        },
+        {
+          "reqId": "id-000008-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "renovacao"
+          ],
+          "at": "2026-12-01T12:01:02.000Z"
+        },
+        {
+          "reqId": "id-00000a-amostra",
+          "sections": [
+            "cotacao",
+            "endosso",
+            "renovacao"
+          ],
+          "at": "2026-12-01T12:01:05.000Z"
+        },
+        {
+          "reqId": "id-00000c-amostra",
+          "sections": [
+            "cotacao",
+            "proposta"
+          ],
+          "at": "2026-12-01T12:01:08.000Z"
+        },
+        {
+          "reqId": "id-00000e-amostra",
+          "sections": [
+            "proposta",
+            "endosso",
+            "renovacao"
+          ],
+          "at": "2026-12-01T12:01:11.000Z"
+        },
+        {
+          "reqId": "id-00000i-amostra",
+          "sections": [
+            "apolice",
+            "endosso",
+            "renovacao",
+            "impressao"
+          ],
+          "at": "2026-12-01T12:01:14.000Z"
+        },
+        {
+          "reqId": "id-00000m-amostra",
+          "sections": [
+            "endosso"
+          ],
+          "at": "2026-12-01T12:01:17.000Z"
+        },
+        {
+          "reqId": "id-00000q-amostra",
+          "sections": [
+            "renovacao"
+          ],
+          "at": "2026-12-01T12:01:20.000Z"
+        },
+        {
+          "reqId": "id-00000s-amostra",
+          "sections": [
+            "impressao"
+          ],
+          "at": "2026-12-01T12:01:23.000Z"
+        },
+        {
+          "reqId": "id-00001q-amostra",
+          "sections": [
+            "cotacao"
+          ],
+          "at": "2026-12-01T12:02:01.000Z"
+        }
+      ]
+    },
+    {
+      "id": "id-000013-amostra",
+      "name": "Residencial Digital",
+      "description": "Jornada 100% digital para o produto Residencial.",
+      "ramos": [
+        "id-000002-amostra"
+      ],
+      "createdAt": "2026-12-01T12:00:54.000Z",
+      "updatedAt": "2026-12-01T12:01:55.000Z",
+      "allocations": [
+        {
+          "reqId": "id-000004-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice"
+          ],
+          "at": "2026-12-01T12:01:26.000Z"
+        },
+        {
+          "reqId": "id-000006-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "impressao"
+          ],
+          "at": "2026-12-01T12:01:29.000Z"
+        },
+        {
+          "reqId": "id-000008-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "renovacao"
+          ],
+          "at": "2026-12-01T12:01:32.000Z"
+        },
+        {
+          "reqId": "id-00000a-amostra",
+          "sections": [
+            "cotacao"
+          ],
+          "at": "2026-12-01T12:01:35.000Z"
+        },
+        {
+          "reqId": "id-00000c-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "endosso"
+          ],
+          "at": "2026-12-01T12:01:38.000Z"
+        },
+        {
+          "reqId": "id-00000g-amostra",
+          "sections": [
+            "proposta"
+          ],
+          "at": "2026-12-01T12:01:41.000Z"
+        },
+        {
+          "reqId": "id-00000i-amostra",
+          "sections": [
+            "apolice",
+            "endosso",
+            "renovacao",
+            "impressao"
+          ],
+          "at": "2026-12-01T12:01:44.000Z"
+        },
+        {
+          "reqId": "id-00000k-amostra",
+          "sections": [
+            "endosso"
+          ],
+          "at": "2026-12-01T12:01:47.000Z"
+        },
+        {
+          "reqId": "id-00000o-amostra",
+          "sections": [
+            "renovacao",
+            "outros"
+          ],
+          "at": "2026-12-01T12:01:50.000Z"
+        },
+        {
+          "reqId": "id-00000u-amostra",
+          "sections": [
+            "impressao",
+            "outros"
+          ],
+          "at": "2026-12-01T12:01:53.000Z"
+        }
+      ]
+    },
+    {
+      "id": "id-00001t-amostra",
+      "name": "Residencial Digital (cópia)",
+      "description": "Jornada 100% digital para o produto Residencial.",
+      "ramos": [
+        "id-000002-amostra"
+      ],
+      "createdAt": "2026-12-01T12:02:04.000Z",
+      "updatedAt": "2026-12-01T12:02:05.000Z",
+      "allocations": [
+        {
+          "reqId": "id-000004-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice"
+          ],
+          "at": "2026-12-01T12:02:06.000Z"
+        },
+        {
+          "reqId": "id-000006-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "impressao"
+          ],
+          "at": "2026-12-01T12:02:07.000Z"
+        },
+        {
+          "reqId": "id-000008-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "apolice",
+            "renovacao"
+          ],
+          "at": "2026-12-01T12:02:08.000Z"
+        },
+        {
+          "reqId": "id-00000a-amostra",
+          "sections": [
+            "cotacao"
+          ],
+          "at": "2026-12-01T12:02:09.000Z"
+        },
+        {
+          "reqId": "id-00000c-amostra",
+          "sections": [
+            "cotacao",
+            "proposta",
+            "endosso"
+          ],
+          "at": "2026-12-01T12:02:10.000Z"
+        },
+        {
+          "reqId": "id-00000g-amostra",
+          "sections": [
+            "proposta"
+          ],
+          "at": "2026-12-01T12:02:11.000Z"
+        },
+        {
+          "reqId": "id-00000i-amostra",
+          "sections": [
+            "apolice",
+            "endosso",
+            "renovacao",
+            "impressao"
+          ],
+          "at": "2026-12-01T12:02:12.000Z"
+        },
+        {
+          "reqId": "id-00000k-amostra",
+          "sections": [
+            "endosso"
+          ],
+          "at": "2026-12-01T12:02:13.000Z"
+        },
+        {
+          "reqId": "id-00000o-amostra",
+          "sections": [
+            "renovacao",
+            "outros"
+          ],
+          "at": "2026-12-01T12:02:14.000Z"
+        },
+        {
+          "reqId": "id-00000u-amostra",
+          "sections": [
+            "impressao",
+            "outros"
+          ],
+          "at": "2026-12-01T12:02:15.000Z"
+        }
+      ]
+    }
+  ]
+}

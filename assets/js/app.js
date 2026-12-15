@@ -704,7 +704,7 @@
       if (!inScope.has(r.id) && !a) return; // de outro ramo e não alocado: não é gap deste projeto
       const al = a ? a.sections : [];
       const gap = r.sections.filter(s => !al.includes(s));
-      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOfReq(p, r).map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), Store.coreLabel(Store.coreValue(r.cotador)), (Store.STATUS_MAP[Store.statusOf(p, r.id)] || { name: '—' }).name, secNames(r.sections), secNames(al), secNames(gap), a && a.backlog ? 'BACKLOG (segundo momento)' : !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'Completo', UI.fmtDateTime(r.updatedAt)]);
+      rows.push([r.code, r.name, blocoName(r.bloco), Store.produtosOfReq(p, r).map(prodLabel).join('; '), ramoNames(r.ramos) || 'Todos (geral)', Store.coreLabel(r.core), Store.coreLabel(Store.coreValue(r.cotador)), (Store.STATUS_MAP[Store.statusOf(p, r.id)] || { name: '—' }).name, secNames(r.sections), secNames(al), secNames(gap), a && a.backlog ? 'BACKLOG (segundo momento)' : !inScope.has(r.id) ? 'Alocado (outro ramo)' : !a ? 'Não alocado' : gap.length ? 'Parcial' : 'No projeto', UI.fmtDateTime(r.updatedAt)]);
     });
     UI.download(`gap-${fileSafe(p.name)}.csv`, csv(rows), 'text/csv;charset=utf-8');
     UI.toast('CSV exportado');
@@ -1285,7 +1285,7 @@
           const al = a ? a.sections : [];
           const fora = !Store.appliesTo(r, p.ramos);
           const status = fora ? `<span class="badge badge-info" data-tip="O requisito é de ${esc(ramoNames(r.ramos))}; o projeto é de ${esc(ramoNames(p.ramos))}">${icon('tag')}Outro ramo</span>`
-            : !a ? '<span class="badge">Não alocado</span>' : a.backlog ? `<span class="badge badge-backlog" data-tip="Continua no projeto, mas fica para um segundo momento">${icon('archive')}Backlog</span>` : al.length === r.sections.length ? '<span class="badge badge-success">Completo</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} jornadas">Parcial</span>`;
+            : !a ? '<span class="badge">Não alocado</span>' : a.backlog ? `<span class="badge badge-backlog" data-tip="Continua no projeto, mas fica para um segundo momento">${icon('archive')}Backlog</span>` : al.length === r.sections.length ? '<span class="badge badge-success" data-tip="Alocado em todas as jornadas do requisito">No projeto</span>' : `<span class="badge badge-info" data-tip="${al.length} de ${r.sections.length} jornadas">Parcial</span>`;
           return groupHead(r, ri) + `<tr data-id="${r.id}" class="${st.sel.has(r.id) ? 'selected' : ''} ${a && a.backlog ? 'is-backlog' : ''}">
             <td class="w-check"><input type="checkbox" class="cb" data-sel="${r.id}" ${st.sel.has(r.id) ? 'checked' : ''} aria-label="Selecionar ${esc(r.code)}"></td>
             <td class="mono subtle nowrap">${esc(r.code)}</td>
@@ -3478,7 +3478,14 @@
       ? { title: 'Importar backup para a equipe?', message: '<b>Você está conectado ao arquivo da equipe.</b> Os requisitos e projetos de todos serão substituídos pelos do backup, para toda a equipe. Recomendamos exportar um backup antes.', confirmText: 'Substituir para a equipe', danger: true }
       : { title: 'Importar backup?', message: 'Os dados atuais (projetos e requisitos) serão substituídos pelos do arquivo. Recomendamos exportar um backup antes.', confirmText: 'Substituir dados', danger: true });
     if (!ok) return;
-    try { Store.importData(text); UI.toast('Backup importado'); go('#/'); render(); }
+    try {
+      const info = Store.importData(text);
+      // Backup de versão antiga: avisa que foi atualizado (e o que precisou de ajuste), sem perder nada
+      const antigo = info.formatoOrigem < info.formatoAtual;
+      UI.toast(antigo ? `Backup importado. Ele era da versão ${info.versaoOrigem} e foi atualizado para a versão atual, sem perda de dados.` : 'Backup importado', 'success', { timeout: antigo ? 7000 : 3800 });
+      info.avisos.forEach(a => UI.toast('Backup: ' + a, 'info', { timeout: 9000 }));
+      go('#/'); render();
+    }
     catch (e) { UI.toast('Arquivo inválido: ' + e.message, 'error'); }
   });
 
