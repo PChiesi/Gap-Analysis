@@ -230,6 +230,22 @@ async function main() {
     assert.strictEqual(carla.Store.state.projects.length, amostra.projects.length);
   });
 
+  await teste('mesmo código no arquivo antigo e na cópia em conflito: o criado depois ganha o próximo número, igual em todos', async () => {
+    const pasta = pastaFalsa(), a = JSON.parse(J(amostra)); a.app = 'gap-analysis';
+    const b = JSON.parse(J(a));
+    a.requirements.push(Object.assign({}, a.requirements[0], { id: 'da-ana', code: 'REQ-500', name: 'Da Ana', createdAt: '2026-12-14T10:00:00.000Z', updatedAt: '2026-12-14T10:00:00.000Z', history: [] }));
+    b.requirements.push(Object.assign({}, b.requirements[0], { id: 'do-bruno', code: 'REQ-500', name: 'Do Bruno', createdAt: '2026-12-14T10:00:05.000Z', updatedAt: '2026-12-14T10:00:05.000Z', history: [] }));
+    pasta.escrever('gap-analysis-equipe.json', a); pasta.escrever('gap-analysis-equipe-PC-BRUNO.json', b);
+    const carla = computador('Carla'), dani = computador('Dani');
+    await carla.Team.useFolder(pasta); await dani.Team.useFolder(pasta); await syncTodos(carla, dani);
+    for (const c of [carla, dani]) {
+      assert.strictEqual(c.Store.getReq('da-ana').code, 'REQ-500', c.nome);
+      assert.strictEqual(c.Store.getReq('do-bruno').code, 'REQ-501', c.nome);
+      assert.ok(c.Store.getReq('do-bruno').history.some(h => /REQ-500 para REQ-501/.test(h.summary)));
+    }
+    iguais(carla, dani);
+  });
+
   await teste('quem já estava conectado pela forma antiga escolhe a pasta e não perde o que tinha', async () => {
     const pasta = pastaFalsa();
     const antigo = JSON.parse(J(amostra)); antigo.app = 'gap-analysis';

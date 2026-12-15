@@ -118,13 +118,13 @@
     return Object.assign({}, win, { history: win.history.concat(extra).sort((a, b) => String(b.at).localeCompare(String(a.at))) });
   }
 
-  // Duas pessoas criaram REQ-016 ao mesmo tempo: o meu (ainda não está em outro arquivo) ganha o próximo número
+  // Código REQ repetido (duas pessoas criaram REQ-016 ao mesmo tempo): o primeiro fica com o código e o outro
+  // ganha o próximo número. Os que já estão nos arquivos dos colegas vêm antes dos meus (o meu é que muda);
+  // entre eles, o criado antes fica. A regra é a mesma em todos os computadores, então todos chegam ao mesmo código.
   function fixCodes(reqs, theirIds, seq) {
-    const used = new Map();
-    reqs.filter(r => theirIds.has(r.id)).forEach(r => used.set(r.code, r.id));
-    const renamed = [];
-    reqs.forEach(r => {
-      if (theirIds.has(r.id)) return;
+    const used = new Map(), renamed = [];
+    const ordem = reqs.filter(r => theirIds.has(r.id)).concat(reqs.filter(r => !theirIds.has(r.id)));
+    ordem.forEach(r => {
       if (used.has(r.code) && used.get(r.code) !== r.id) {
         const old = r.code;
         seq += 1;
