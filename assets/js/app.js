@@ -2732,7 +2732,7 @@
         <section class="lv-main">
           <div class="card lv-player">
             <div class="lv-video">
-              <video id="lv-video" controls autoplay muted playsinline preload="metadata" poster="${Tutoriais.sources(cur.poster)[0]}">
+              <video id="lv-video" controls ${cur.audio ? '' : 'autoplay muted'} playsinline preload="metadata" poster="${Tutoriais.sources(cur.poster)[0]}">
                 ${Tutoriais.sources(cur.video).map(u => `<source src="${esc(u)}" type="video/mp4">`).join('')}
               </video>
               <div class="lv-fail hidden" id="lv-fail">${icon('alert')}<div><b>O vídeo não abriu nesta cópia.</b>
