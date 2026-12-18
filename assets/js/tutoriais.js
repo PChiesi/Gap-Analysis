@@ -7,9 +7,30 @@
   'use strict';
   // Endereço publicado (GitHub Pages): usado quando o app é aberto pelo arquivo único,
   // em que a pasta tutoriais/ não vai junto.
+  // audio: true = vídeo narrado; não começa sozinho (o navegador só deixa começar sem som).
   const ONLINE = 'https://pchiesi.github.io/Gap-Analysis/';
 
   const LIST = [
+    {
+      id: 'visao-geral', title: 'Visão geral da ferramenta', level: 'Visão geral', icon: 'sparkles', duration: '2:32', ready: true, audio: true,
+      video: 'tutoriais/visao-geral.mp4', poster: 'tutoriais/visao-geral.jpg', try: { href: '#/', label: 'Experimentar agora: abrir os projetos' },
+      summary: 'Todas as funções do Gap Analysis em dois minutos e meio, com narração e legenda. Comece por aqui.',
+      steps: [
+        { t: 3.1, title: 'Projetos', text: 'A tela inicial mostra cada projeto com a <b>cobertura</b>, o <b>gap</b> e o que precisa ser desenvolvido. Para ver funcionando, use <b>Exemplo de Transporte</b>.' },
+        { t: 12, title: 'Biblioteca de requisitos', text: 'Todos os requisitos ficam num só lugar e são reaproveitados pelos projetos. Cada um tem jornada, bloco, ramo, descrição com formatação, histórico e a marcação de sistema core e cotador.' },
+        { t: 25.6, title: 'Nome repetido e Configurações', text: 'Dois requisitos não podem ter o mesmo nome no mesmo bloco e na mesma jornada. Em <b>Configurações</b> você cria, renomeia, reordena e muda a cor das jornadas, blocos e ramos.' },
+        { t: 43.8, title: 'Alocar e editar em lote', text: 'No projeto, a aba <b>Gap</b> mostra o que falta. <b>Alocar</b> traz o requisito; <b>Editar em lote</b> abre a matriz requisito × jornada.' },
+        { t: 56.1, title: 'Lista, árvore e mapa de blocos', text: 'O mesmo projeto visto de três jeitos: a lista com filtros, a <b>árvore</b> e o <b>mapa de blocos</b>.' },
+        { t: 64.3, title: 'Painel Desenvolvimento', text: 'O que já existe no <b>sistema core</b> e no <b>cotador</b> e o que precisa ser desenvolvido. Clicar numa caixa filtra a lista.' },
+        { t: 72.2, title: 'Prioridades e dependências', text: 'Cada projeto cria as suas <b>prioridades</b> (MVP, Fase 2…) e diz que requisito <b>depende</b> de qual, com a ordem de desenvolvimento.' },
+        { t: 83, title: 'Modo reunião', text: 'A lista fica grande para compartilhar no Teams: monte a pauta, mude o status com um clique e registre comentários com data e hora.' },
+        { t: 95, title: 'Especificação, Excel e status', text: 'Um clique gera a <b>especificação</b> funcional para a TI (PDF ou Word), a planilha <b>Excel</b> e o <b>status executivo</b> em PowerPoint.' },
+        { t: 104.9, title: 'Comparar projetos', text: '<b>Comparar projetos</b> mostra o que é comum e o que é só de cada um.' },
+        { t: 110.9, title: 'Equipe e outra máquina', text: 'A <b>pasta da equipe</b> no SharePoint junta o trabalho de todos. <b>Exportar</b> e <b>Importar requisitos</b> levam os requisitos para outra máquina.' },
+        { t: 124.4, title: 'Backup e uso offline', text: '<b>Arquivos</b> faz e restaura o backup, inclusive de versões antigas. <b>Baixar para usar offline</b> leva a ferramenta num só arquivo.' },
+        { t: 136.8, title: 'Manual e Aprender', text: 'O <b>Manual</b> explica cada função, o <b>Histórico de alterações</b> mostra o que mudou e aqui em <b>Aprender</b> estão os vídeos de cada tarefa.' },
+      ],
+    },
     {
       id: 'criar-requisito', title: 'Criar um requisito', level: 'Primeiros passos', icon: 'file', duration: '0:54', ready: true,
       video: 'tutoriais/criar-requisito.mp4', poster: 'tutoriais/criar-requisito.jpg', try: { href: '#/requisito/novo', label: 'Experimentar agora: criar um requisito' },
