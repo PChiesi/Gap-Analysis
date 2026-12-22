@@ -38,7 +38,7 @@
       <ul>
         <li><b>Barra lateral, de cima para baixo:</b> <b>Novo projeto</b> e <b>Novo requisito</b>; <b>Projetos</b> e <b>Biblioteca de requisitos</b>; <b>Comparar projetos</b>; <b>Configurações</b>; <b>Aprender</b> (vídeos) e <b>Manual</b>; no fim, <b>Equipe</b> (arquivo compartilhado), <b>Arquivos</b> (backup), <b>Atalhos</b> e <b>Tema</b>.</li>
         <li><b>Barra do topo:</b> <b>Voltar</b> (ou Alt + ←), o caminho da tela atual, o <b>Manual</b> e <b>Baixar para usar offline</b>.</li>
-        <li><b>Dentro do projeto, no topo:</b> Reunião, Prioridades, Dependências, Editar em lote, Especificação, Status executivo, Excel, Editar e o menu <b>⋯</b> (duplicar, comparar, exportar árvore e CSV, excluir).</li>
+        <li><b>Dentro do projeto, no topo:</b> Reunião, Prioridades, Dependências, Editar em lote, Especificação, Status executivo, Contratação, Excel, Editar e o menu <b>⋯</b> (duplicar, comparar, exportar árvore e CSV, excluir).</li>
         <li><b>Abaixo do resumo do projeto:</b> Lista, Árvore ou Blocos — três jeitos de ver os mesmos requisitos.</li>
         <li>No celular, a barra lateral fica recolhida: toque no ícone de menu no topo.</li>
       </ul>` },
@@ -217,6 +217,15 @@
         <li>Botão <b>Status executivo</b> no projeto: três slides montados com os números do projeto — visão geral, onde está o desenvolvimento (por bloco) e pendências com próximos passos.</li>
         <li>Baixa em <b>PowerPoint (.pptx)</b> com formas editáveis ou imprime em <b>PDF</b>.</li>
       </ul>` },
+    { id: 'contratacao', grupo: 'saidas', titulo: 'Apresentação de contratação (PowerPoint e PDF)', html: `
+      <ul>
+        <li>Botão <b>Contratação</b> no projeto: três slides para pedir à liderança a contratação do que falta — <b>por que contratar</b> (quanto do projeto não tem sistema, por jornada), <b>impactos</b> de não contratar e <b>proposta e decisão</b>.</li>
+        <li>Os números do escopo vêm do projeto. <b>Falta</b> é o requisito marcado como <b>Não</b> em Existe no sistema core, no cotador ou em qualquer um dos dois: escolha em <b>Contar o que falta em</b>. O backlog fica de fora.</li>
+        <li>Informe o que a ferramenta não sabe: investimento, custo mensal, prazo, horas manuais por mês, custo da hora e outro ganho. Aceita <span class="mono">250.000</span>, <span class="mono">250 mil</span> ou <span class="mono">1,2 mi</span>. O que ficar em branco <b>não aparece</b> nos slides.</li>
+        <li><b>Contas:</b> ganho por mês = horas × custo da hora + outro ganho. Ganho líquido = ganho − custo mensal. Retorno = investimento ÷ ganho líquido, arredondado para cima.</li>
+        <li>Os <b>impactos</b> e a <b>decisão pedida</b> são escritos a partir dos números; dá para trocar pelo seu texto. O que você informa fica salvo no projeto.</li>
+        <li>Baixa em <b>PowerPoint (.pptx)</b> com formas editáveis ou imprime em <b>PDF</b>.</li>
+      </ul>` },
     { id: 'comparar', grupo: 'saidas', titulo: 'Comparar projetos', html: `
       <ul>
         <li><b>Comparar projetos</b> (barra lateral): projeto A × B — o que está em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois.</li>
@@ -275,6 +284,9 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.8', data: '2026-12-22', titulo: 'Apresentação de contratação', itens: [
+      { tipo: 'novo', secao: 'contratacao', texto: 'Botão Contratação no projeto: apresentação de 3 slides para a liderança, com o que falta no sistema, os impactos de não contratar, o investimento, o retorno e a decisão pedida. Em PowerPoint editável ou PDF.' },
+    ] },
     { versao: '1.7.1', data: '2026-12-15', titulo: 'Cotador no painel Desenvolvimento', itens: [
       { tipo: 'melhoria', secao: 'core-cotador', texto: 'O painel Desenvolvimento do projeto ganha as caixas A desenvolver (cotador) e Existe no cotador, ao lado das do sistema core, com caixas menores e uma barra para o core e outra para o cotador. Clicar numa delas filtra a lista.' },
     ] },

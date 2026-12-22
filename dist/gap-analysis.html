@@ -1958,6 +1958,14 @@ body.meet-focus .ds-content { max-width: 1600px; }
 body.meet-focus .mt-name { font-size: 19px; }
 
 /* ===== Status executivo (3 slides em 1280 × 720, escalados para caber) ===== */
+.ct-form { max-width: 1100px; padding: var(--sp-5); margin-bottom: var(--sp-5); }
+.ct-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-4); align-items: start; }
+.ct-grid .field, .ct-grid .field + .field { margin: 0; }
+.ct-grid > * { grid-column: span 2; }
+.ct-grid > .ct-obj { grid-column: span 4; }
+.ct-grid > .ct-wide { grid-column: span 3; }
+.ct-aviso p { margin: var(--sp-3) 0 0; color: var(--text-2); }
+@media (max-width: 720px) { .ct-grid { grid-template-columns: minmax(0, 1fr); } .ct-grid > *, .ct-grid > .ct-obj, .ct-grid > .ct-wide { grid-column: auto; } }
 .sx-deck { display: grid; gap: 22px; max-width: 1100px; }
 .sx-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 0 var(--border), 0 26px 50px -30px rgba(20,40,30,.45); background: #fff; }
 .sx-slide { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform: scale(var(--k, .8)); transform-origin: 0 0; background: #fff; color: #1F2A24; color-scheme: light;
@@ -2344,6 +2352,15 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
   const PRIO_COLORS = ['#C92A2A', '#E8590C', '#D9A400', '#2F9E44', '#1864AB', '#5F3DC4', '#0C8599', '#A61E4D', '#495057'];
   const BLOCO_COLORS = ['#1864AB', '#2B8A3E', '#E67700', '#862E9C', '#0B7285', '#C2255C', '#5F3DC4', '#A61E4D', '#364FC7', '#087F5B', '#D9480F', '#495057'];
 
+  /* Dados que a pessoa informa para a apresentação de contratação (textos como foram digitados) */
+  const CONTRATACAO_CAMPOS = { objeto: 160, alvo: 10, investimento: 24, mensal: 24, prazo: 8, horas: 12, custoHora: 24, ganho: 24, impactos: 1200, pedido: 200 };
+  function cleanContratacao(v) {
+    if (!isObj(v)) return null;
+    const out = {};
+    Object.keys(CONTRATACAO_CAMPOS).forEach(k => { const s = typeof v[k] === 'string' || typeof v[k] === 'number' ? String(v[k]).trim().slice(0, CONTRATACAO_CAMPOS[k]) : ''; if (s) out[k] = s; });
+    return Object.keys(out).length ? out : null;
+  }
+
   const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
   /* ----- Formato dos dados (backup, localStorage e arquivo da equipe) -----
@@ -2352,12 +2369,13 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
      antigo, as migrações abaixo rodam em ordem (1→2→…→atual) e depois o normalize valida tudo.
      Mudou a estrutura? Some 1 em FORMATO_ATUAL, descreva em FORMATOS e, se precisar, crie a migração.
      Testes: node tests/importar-backups.test.js (usa as amostras de tests/amostras-backup). */
-  const FORMATO_ATUAL = 10;
+  const FORMATO_ATUAL = 11;
   const FORMATOS = {
     1: 'v1.0', 2: 'v1.1 (ramos)', 3: 'v1.1 (blocos)', 4: 'v1.2 (produtos por bloco)', 5: 'v1.2 (sistema core)',
     6: 'v1.3 (jornadas, cotador, comentários e backlog)', 7: 'v1.3 (status por projeto)', 8: 'v1.3 (produto retirado do requisito)',
     9: 'v1.4 (prioridades e dependências)',
     10: 'v1.7 (requisitos importados de outra máquina)',
+    11: 'v1.8 (apresentação de contratação)',
   };
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
   const listOf = v => (Array.isArray(v) ? v : []);
@@ -2367,6 +2385,7 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
     if (Number.isInteger(d.formato) && d.formato > 0) return d.formato;
     const reqs = listOf(d.requirements).filter(isObj), projs = listOf(d.projects).filter(isObj), allocs = allocsOf(d);
     const tem = (list, k) => list.some(x => x[k] !== undefined);
+    if (tem(projs, 'contratacao')) return 11;
     if (tem(reqs, 'importacao')) return 10;
     if (tem(projs, 'prioridades') || tem(allocs, 'prioridade') || tem(allocs, 'deps')) return 9;
     if (tem(allocs, 'semProd')) return 8;
@@ -2424,6 +2443,7 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
       allocsOf(d).forEach(a => { if (a.prioridade === undefined) a.prioridade = null; a.deps = listOf(a.deps); });
     } },
     { para: 10, o_que: 'requisitos importados', aplicar() { /* campo opcional no requisito (importacao): sem ele, nada a fazer */ } },
+    { para: 11, o_que: 'apresentação de contratação', aplicar() { /* campo opcional no projeto (contratacao): sem ele, nada a fazer */ } },
   ];
 
   /** Informações da última leitura de dados: de qual formato vieram e o que foi ajustado. */
@@ -2560,6 +2580,7 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
       p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
       // Produtos afetados por bloco (só dentro do projeto). Só mexe se o campo existir, para não reescrever dados válidos.
       if (p.produtos !== undefined) p.produtos = cleanProdutos(p.produtos, blocoIds);
+      if (p.contratacao !== undefined) { p.contratacao = cleanContratacao(p.contratacao); if (!p.contratacao) delete p.contratacao; }
       // Prioridades e dependências: só deste projeto (não vão para a biblioteca)
       p.prioridades = uniq(arr(p.prioridades).filter(okItem)).map((x, i) => ({ id: x.id, name: String(x.name).slice(0, 40), color: okColor(x.color) ? x.color : PRIO_COLORS[i % PRIO_COLORS.length] }));
       const prioIds = new Set(p.prioridades.map(x => x.id)), allocIds = new Set(p.allocations.map(a => a.reqId));
@@ -2964,6 +2985,15 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
     p.updatedAt = now();
     persist();
     return { project: p, renamed: oldName !== p.name };
+  }
+
+  /** Guarda o que foi informado para a apresentação de contratação deste projeto. */
+  function setContratacao(projectId, dados) {
+    const p = getProject(projectId); if (!p) return;
+    const next = cleanContratacao(dados);
+    if (JSON.stringify(next) === JSON.stringify(p.contratacao || null)) return;
+    if (next) p.contratacao = next; else delete p.contratacao;
+    p.updatedAt = now(); persist();
   }
 
   function duplicateProject(id) {
@@ -3587,7 +3617,7 @@ button.pr-badge:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, t
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
     getReq, getProject, projectsOfReq, allocOf, coverage, compare,
     createRequirement, updateRequirement, deleteRequirement, duplicateRequirement, findNameConflict, sameNameOtherTypes,
-    createProject, updateProject, duplicateProject, deleteProject,
+    createProject, updateProject, duplicateProject, deleteProject, setContratacao,
     setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
     produtosOf, setBlocoProdutos, projectProdutos, prodKey, produtosOfReq, produtosRetirados, setReqProduto,
     exportData, importData, resetAll, seed,
@@ -6941,7 +6971,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     R(M, 132, 56, 4, C.r);
     T(M + 72, 126, W - 2 * M - 72, 18, clip([m.p.name, m.ramos.length ? 'Ramo: ' + m.ramos.join(', ') : 'Todos os ramos'].join(' · '), W - 2 * M - 72, 13), { size: 13, color: C.muted, valign: 'm' });
     R(M, 676, W - 2 * M, 1, C.line);
-    T(M, 684, 900, 16, `Gap Analysis · Status executivo · ${m.date}`, { size: 10.5, color: C.muted });
+    T(M, 684, 900, 16, `Gap Analysis · ${m.doc || 'Status executivo'} · ${m.date}`, { size: 10.5, color: C.muted });
     T(W - M - 100, 684, 100, 16, `${i} / 3`, { size: 10.5, color: C.muted, align: 'r' });
     return { S, R, T };
   }
@@ -7127,7 +7157,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const jc = { t: 'flex-start', m: 'center', b: 'flex-end' }[s.valign], ta = { l: 'left', c: 'center', r: 'right' }[s.align];
     return `<div class="sx-t" style="${box};justify-content:${jc};text-align:${ta}">${s.paras.map(p => `<p>${p.map(r => `<span style="font-size:${r.size}px;color:#${r.c};font-weight:${r.b ? 700 : 400}">${escH(r.s) || '&nbsp;'}</span>`).join('')}</p>`).join('')}</div>`;
   }
-  const html = p => slides(p).map((S, i) => `<div class="sx-wrap"><div class="sx-slide" aria-label="Slide ${i + 1} de 3">${S.map(shapeHTML).join('')}</div></div>`).join('');
+  const htmlOf = list => list.map((S, i) => `<div class="sx-wrap"><div class="sx-slide" aria-label="Slide ${i + 1} de ${list.length}">${S.map(shapeHTML).join('')}</div></div>`).join('');
+  const html = p => htmlOf(slides(p));
 
   /* ----- PowerPoint (.pptx) ----- */
   const EMU = 9525; // 1 px (em 1280 × 720) = 9525 EMU → 13,333 × 7,5 pol (16:9)
@@ -7162,8 +7193,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     + '<a:bgFillStyleLst>' + '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3) + '</a:bgFillStyleLst></a:fmtScheme>'
     + '</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>';
 
-  function pptxFiles(p) {
-    const S = slides(p), n = S.length;
+  /** S: lista de slides (cada um, uma lista de formas). Também usado pela apresentação de contratação. */
+  function pptxFiles(S, titulo) {
+    const n = S.length;
     const rel = (id, type, target) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`;
     const rels = list => `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.join('')}</Relationships>`;
     const CT = 'application/vnd.openxmlformats-officedocument.presentationml.';
@@ -7177,7 +7209,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     add('_rels/.rels', rels([rel('rId1', 'officeDocument', 'ppt/presentation.xml'), '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>', rel('rId3', 'extended-properties', 'docProps/app.xml')]));
     const iso = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     add('docProps/core.xml', `${HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">`
-      + `<dc:title>${escX('Status executivo — ' + p.name)}</dc:title><dc:creator>${escX(Store.author || 'Gap Analysis')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${iso}</dcterms:modified></cp:coreProperties>`);
+      + `<dc:title>${escX(titulo)}</dc:title><dc:creator>${escX(Store.author || 'Gap Analysis')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${iso}</dcterms:modified></cp:coreProperties>`);
     add('docProps/app.xml', `${HEAD}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Gap Analysis</Application><Slides>${n}</Slides></Properties>`);
     add('ppt/presentation.xml', `${HEAD}<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>`
       + S.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${10 + i}"/>`).join('') + '</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
@@ -7204,11 +7236,257 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
 
   const MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
   const slug = s => UI.normalizeText(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'projeto';
+  const pptxOf = (S, titulo) => XLSX.zip(pptxFiles(S, titulo));
   /** { name, data: Promise<Uint8Array> } */
-  const pptx = p => ({ name: `status-executivo-${slug(p.name)}.pptx`, data: XLSX.zip(pptxFiles(p)) });
+  const pptx = p => ({ name: `status-executivo-${slug(p.name)}.pptx`, data: pptxOf(slides(p), 'Status executivo — ' + p.name) });
   async function download(p) { const f = pptx(p); UI.download(f.name, await f.data, MIME); }
 
-  window.Status = { model, slides, html, pptx, download, W, H };
+  window.Status = { model, slides, html, pptx, download, W, H,
+    kit: { C, W, H, M, clip, pct, share, plural, wrapCount, slideBase, htmlOf, pptxOf, slug, MIME } };
+})();
+
+</script>
+  <script>
+/* =========================================================================
+   Gap Analysis — Apresentação de contratação (3 slides para a liderança)
+   Usa os números do projeto (o que falta no sistema) e o que a pessoa informa
+   na tela (investimento, prazo, horas manuais, ganho). O que não foi informado
+   não aparece nos slides: nenhum valor é inventado.
+   As formas, a prévia em HTML e o PowerPoint são os do Status executivo.
+   ========================================================================= */
+(function () {
+  'use strict';
+  const { C, W, H, M, clip, pct, share, plural, wrapCount, slideBase } = Status.kit;
+
+  const ALVOS = {
+    core: { nome: 'Sistema core', falta: 'não existem no sistema core', falta1: 'não existe no sistema core', campos: ['core'] },
+    cotador: { nome: 'Cotador', falta: 'não existem no cotador', falta1: 'não existe no cotador', campos: ['cotador'] },
+    ambos: { nome: 'Core e cotador', falta: 'não existem no core ou no cotador', falta1: 'não existe no core ou no cotador', campos: ['core', 'cotador'] },
+  };
+
+  /* ----- Números digitados: "1.250.000,50", "R$ 250 mil", "1,2 mi" ----- */
+  function parseNum(v) {
+    let s = String(v == null ? '' : v).toLowerCase().replace(/r\$|\s/g, '');
+    if (!s) return null;
+    let k = 1;
+    const suf = s.match(/(mil|milhão|milhao|milhões|milhoes|mi)$/);
+    if (suf) { k = suf[1] === 'mil' ? 1e3 : 1e6; s = s.slice(0, -suf[1].length); }
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    return /^\d+(\.\d+)?$/.test(s) ? Number(s) * k : NaN;
+  }
+  const fmt = (n, d = 0) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d });
+  function money(n) {
+    const a = Math.abs(n), sinal = n < 0 ? '−' : '';
+    if (a >= 999500) return `${sinal}R$ ${fmt(a / 1e6, 2)} mi`;
+    if (a >= 10000) return `${sinal}R$ ${fmt(a / 1e3, a < 1e5 ? 1 : 0)} mil`;
+    return `${sinal}R$ ${fmt(a)}`;
+  }
+
+  /* ----- Dados ----- */
+  /** De qual sistema são as faltas, quando a pessoa ainda não escolheu. */
+  function alvoPadrao(p) {
+    const ids = new Set(p.allocations.filter(a => !a.backlog).map(a => a.reqId));
+    const reqs = Store.state.requirements.filter(r => ids.has(r.id));
+    const core = reqs.some(r => r.core === false), cot = reqs.some(r => r.cotador === false);
+    return core && cot ? 'ambos' : cot ? 'cotador' : 'core';
+  }
+
+  function model(p, o = p.contratacao || {}) {
+    const alvoId = ALVOS[o.alvo] ? o.alvo : alvoPadrao(p), alvo = ALVOS[alvoId];
+    // Mesma regra do Status executivo: o backlog não entra na conta
+    const allocs = new Map(p.allocations.filter(a => !a.backlog).map(a => [a.reqId, a]));
+    const reqs = Store.state.requirements.filter(r => allocs.has(r.id));
+    const falta = reqs.filter(r => alvo.campos.some(c => r[c] === false));
+    const atende = reqs.filter(r => alvo.campos.every(c => r[c] === true));
+    const faltaIds = new Set(falta.map(r => r.id));
+    const jornadas = Store.SECTIONS.map(s => {
+      const mine = reqs.filter(r => allocs.get(r.id).sections.includes(s.id));
+      return { name: s.name, total: mine.length, falta: mine.filter(r => faltaIds.has(r.id)).length };
+    }).filter(x => x.total).sort((a, b) => b.falta - a.falta || b.total - a.total);
+    const blocos = Store.state.blocos.map(b => ({ id: b.id, name: b.name })).concat({ id: null, name: 'Sem bloco' })
+      .map(b => ({ name: b.name, falta: falta.filter(r => (Store.getBloco(r.bloco)?.id || null) === b.id).length }))
+      .filter(b => b.falta).sort((a, b) => b.falta - a.falta);
+    const produtos = new Map();
+    falta.forEach(r => Store.produtosOfReq(p, r).forEach(x => produtos.set(Store.prodKey(x), x.name || x.code)));
+    const prio = Store.prioridadesOf(p)[0];
+    const num = k => { const n = parseNum(o[k]); return Number.isFinite(n) && n > 0 ? n : null; };
+    const inv = num('investimento'), mensal = num('mensal'), prazo = num('prazo'), horas = num('horas'), custoHora = num('custoHora'), ganhoExtra = num('ganho');
+    const ganhoHoras = horas && custoHora ? horas * custoHora : 0;
+    const ganho = ganhoHoras + (ganhoExtra || 0) || null;
+    const liquido = ganho ? ganho - (mensal || 0) : null;
+    const m = {
+      p, alvoId, alvo, total: reqs.length, falta, atende: atende.length, ni: reqs.length - falta.length - atende.length,
+      jornadas, blocos, produtos: [...produtos.values()],
+      prontos: falta.filter(r => Store.statusOf(p, r.id) === 'completo').length,
+      prio: prio ? { name: prio.name, n: falta.filter(r => allocs.get(r.id).prioridade === prio.id).length } : null,
+      backlog: p.allocations.length - allocs.size,
+      objeto: String(o.objeto || '').trim() || objetoPadrao(p),
+      inv, mensal, prazo, horas, custoHora, ganhoHoras, ganho, liquido,
+      payback: inv && liquido > 0 ? inv / liquido : null,
+      ramos: (p.ramos || []).map(id => Store.getRamo(id)?.name).filter(Boolean),
+      date: new Date().toLocaleDateString('pt-BR'), doc: 'Proposta de contratação', n: 3,
+    };
+    m.impactos = linhas(o.impactos); if (!m.impactos.length) m.impactos = sugestoes(m);
+    m.pedido = String(o.pedido || '').trim() || pedidoPadrao(m);
+    return m;
+  }
+  const linhas = s => String(s || '').split('\n').map(x => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean).slice(0, 4);
+  const objetoPadrao = p => `Desenvolvimento de ${p.name}`;
+  const pedidoPadrao = m => (m.inv ? `Aprovar a contratação, com investimento de ${money(m.inv)}${m.mensal ? ` e ${money(m.mensal)} por mês` : ''}.` : 'Autorizar o pedido de propostas a fornecedores para este escopo.');
+
+  /** Impactos tirados só dos números do projeto e do que foi informado. */
+  function sugestoes(m) {
+    const n = m.falta.length, j = m.jornadas[0], out = [];
+    if (!n) return out;
+    if (m.horas) out.push(`${fmt(m.horas)} horas de trabalho manual continuam todo mês${m.ganhoHoras ? `, ao custo de ${money(m.ganhoHoras * 12)} por ano` : ''}.`);
+    if (j && j.falta) out.push(`${j.name} é a jornada com mais lacunas: ${j.falta} de ${plural(j.total, 'requisito', 'requisitos')} sem sistema que atenda.`);
+    if (m.produtos.length) out.push(`${m.produtos.length === 1 ? '1 produto fica' : m.produtos.length + ' produtos ficam'} com requisitos sem atendimento: ${(m.produtos.length > 3 ? m.produtos.slice(0, 2) : m.produtos).join(', ')}${m.produtos.length > 3 ? ` e mais ${m.produtos.length - 2}` : ''}.`);
+    if (m.prio && m.prio.n) out.push(`${plural(m.prio.n, 'requisito que falta está', 'requisitos que faltam estão')} na prioridade mais alta do projeto (${m.prio.name}).`);
+    if (m.blocos.length > 2) out.push(`“${m.blocos[0].name}” e “${m.blocos[1].name}” concentram ${pct(share(m.blocos[0].falta + m.blocos[1].falta, n))} do que falta.`);
+    else if (m.blocos.length) out.push(`O que falta está em ${m.blocos.map(b => `“${b.name}”`).join(' e ')}.`);
+    return out.slice(0, 4);
+  }
+
+  /** O que falta informar para a apresentação ficar completa (aviso da tela; não vai para os slides). */
+  function faltando(m, o = {}) {
+    const out = [];
+    if (!m.inv) out.push('investimento');
+    if (!m.prazo) out.push('prazo');
+    if (!m.ganho) out.push(m.horas && !m.custoHora ? 'custo da hora' : 'ganho (horas manuais × custo da hora, ou outro ganho)');
+    return out;
+  }
+
+  /* ----- Slides ----- */
+  const base = (m, i, eyebrow, title) => slideBase(m, i, 'Proposta de contratação · ' + eyebrow, clip(title, 1.85 * (W - 2 * M), 28));
+
+  function cards(k, list, y, h) {
+    const { R, T } = k, gap = 20, cw = (W - 2 * M - (list.length - 1) * gap) / list.length;
+    list.forEach((c, i) => {
+      const x = M + i * (cw + gap);
+      R(x, y, cw, h, C.g0, { r: 10 }); R(x, y, 6, h, c.red ? C.r : C.g6);
+      T(x + 24, y + 16, cw - 40, 16, c.label.toUpperCase(), { size: 11, bold: true, color: C.muted });
+      const size = Math.min(40, Math.floor((cw - 44) / (String(c.v).length * 0.58)));
+      T(x + 24, y + 36, cw - 40, 52, c.v, { size, bold: true, color: c.red ? C.r : C.g9, valign: 'm' });
+      T(x + 24, y + 94, cw - 40, h - 100, clip(c.sub, 1.8 * (cw - 40), 12), { size: 12, color: C.muted });
+    });
+  }
+
+  // 1. Por que contratar
+  function slide1(m) {
+    const n = m.falta.length;
+    const k = base(m, 1, 'por que contratar', n
+      ? `${n} de ${plural(m.total, 'requisito', 'requisitos')} do projeto ${n === 1 ? m.alvo.falta1 : m.alvo.falta}`
+      : 'Nenhum requisito do projeto está marcado como não atendido');
+    const { R, T, S } = k, top = 168, h = 490, lw = 392;
+    R(M, top, lw, h, C.g9, { r: 12 });
+    T(M + 32, top + 32, lw - 64, 16, 'SEM SISTEMA QUE ATENDA', { size: 12, bold: true, color: C.onDark2 });
+    T(M + 32, top + 58, lw - 64, 116, pct(share(n, m.total)), { size: 96, bold: true, color: C.w, valign: 'm' });
+    T(M + 32, top + 184, lw - 64, 44, `dos ${plural(m.total, 'requisito que o projeto precisa', 'requisitos que o projeto precisa')}`, { size: 17, color: C.onDark });
+    R(M + 32, top + 250, lw - 64, 1, C.darkLine);
+    T(M + 32, top + 270, lw - 64, 16, 'O QUE CONTRATAR', { size: 12, bold: true, color: C.onDark2 });
+    T(M + 32, top + 294, lw - 64, 80, clip(m.objeto, 2.7 * (lw - 64), 19), { size: 19, bold: true, color: C.w });
+    T(M + 32, top + h - 90, lw - 64, 64, [[{ s: String(m.atende), b: true, c: C.w }, { s: ` já ${m.atende === 1 ? 'atendido' : 'atendidos'} hoje` }],
+      ...(m.ni ? [[{ s: String(m.ni), b: true, c: C.w }, { s: ' ainda sem avaliação' }]] : [])], { size: 14, color: C.onDark, valign: 'b' });
+    const rx = M + lw + 24, rw = W - M - rx;
+    R(rx, top, rw, h, C.w, { r: 12, line: C.line });
+    T(rx + 32, top + 28, rw - 64, 22, 'Onde está a lacuna, por jornada', { size: 17, bold: true });
+    T(rx + 32, top + 54, rw - 64, 18, 'Requisitos sem atendimento / total da jornada', { size: 12.5, color: C.muted });
+    const js = m.jornadas.slice(0, 7), rh = Math.min(62, (h - 110) / Math.max(1, js.length)), bx = rx + 190, bw = rw - 190 - 128;
+    js.forEach((j, i) => {
+      const y = top + 90 + i * rh;
+      T(rx + 32, y, 150, rh, clip(j.name, 150, 15), { size: 15, bold: true, valign: 'm' });
+      R(bx, y + rh / 2 - 9, bw, 18, C.g1, { r: 4 });
+      if (j.falta) R(bx, y + rh / 2 - 9, Math.max(8, bw * share(j.falta, j.total)), 18, C.r, { r: 4 });
+      T(rx + rw - 32 - 90, y, 90, rh, [{ s: String(j.falta), b: true, size: 18, c: j.falta ? C.r : C.g6 }, { s: ` / ${j.total}`, size: 13, c: C.muted }], { align: 'r', valign: 'm' });
+    });
+    return S;
+  }
+
+  // 2. Impactos
+  function slide2(m) {
+    const n = m.falta.length, js = m.jornadas.filter(j => j.falta);
+    const alvo = [m.produtos.length && plural(m.produtos.length, 'produto', 'produtos'), js.length && plural(js.length, 'jornada', 'jornadas')].filter(Boolean);
+    const k = base(m, 2, 'impactos', n
+      ? (m.ganhoHoras ? `Não contratar mantém ${money(m.ganhoHoras * 12)} por ano em trabalho manual e afeta ${alvo[0] || plural(n, 'requisito', 'requisitos')}`
+        : `Sem a contratação, ${alvo.join(' e ') || 'o projeto'} ${n && alvo.length === 1 && /^1 /.test(alvo[0]) ? 'continua' : 'continuam'} com lacunas de sistema`)
+      : 'Sem lacunas marcadas, não há impacto a mostrar');
+    const { R, T, S } = k;
+    const list = [
+      m.horas && { label: 'Trabalho manual', v: `${fmt(m.horas)} h/mês`, sub: m.ganhoHoras ? `${money(m.ganhoHoras)} por mês` : 'horas gastas hoje com o processo', red: true },
+      m.produtos.length && { label: 'Produtos afetados', v: m.produtos.length, sub: 'têm ao menos um requisito sem atendimento', red: true },
+      { label: 'Jornadas afetadas', v: `${js.length} de ${m.jornadas.length}`, sub: 'têm ao menos um requisito sem atendimento', red: js.length > 0 },
+      { label: 'Requisitos sem sistema', v: n, sub: `${pct(share(n, m.total))} do escopo do projeto`, red: n > 0 },
+    ].filter(Boolean);
+    cards(k, list, 168, 136);
+    const y0 = 328, h = 330;
+    R(M, y0, W - 2 * M, h, C.w, { r: 12, line: C.line });
+    T(M + 32, y0 + 22, 900, 22, 'O que acontece se não contratarmos', { size: 17, bold: true });
+    const rh = Math.min(66, (h - 72) / Math.max(1, m.impactos.length));
+    m.impactos.forEach((s, i) => {
+      const y = y0 + 58 + i * rh;
+      if (i) R(M + 32, y, W - 2 * M - 64, 1, C.g1);
+      R(M + 32, y + rh / 2 - 15, 30, 30, C.r1, { r: 15 });
+      T(M + 32, y + rh / 2 - 15, 30, 30, i + 1, { size: 14, bold: true, color: C.r, align: 'c', valign: 'm' });
+      T(M + 80, y, W - 2 * M - 112, rh, clip(s, 1.85 * (W - 2 * M - 112), 17), { size: 17, valign: 'm' });
+    });
+    return S;
+  }
+
+  // 3. Proposta e decisão
+  function slide3(m) {
+    const n = m.falta.length;
+    const meses = x => { const v = x < 1 ? 1 : Math.ceil(x - 1e-9); return plural(v, 'mês', 'meses'); };
+    const k = base(m, 3, 'proposta e decisão', m.payback && m.payback <= 60 ? `O investimento de ${money(m.inv)} se paga em ${meses(m.payback)} de uso`
+      : m.inv ? `${money(m.inv)} para atender ${n === 1 ? 'o requisito que falta' : `os ${n} requisitos que faltam`}`
+        : `Escopo definido: ${plural(n, 'requisito', 'requisitos')} para levar ao mercado`);
+    const { R, T, S } = k;
+    const list = [
+      m.inv && { label: 'Investimento', v: money(m.inv), sub: m.mensal ? `mais ${money(m.mensal)} por mês de uso` : 'valor único' },
+      !m.inv && m.mensal && { label: 'Custo mensal', v: money(m.mensal), sub: 'de uso e manutenção' },
+      m.ganho && { label: m.mensal ? 'Ganho líquido' : 'Ganho', v: `${money(m.liquido)}/mês`, sub: m.mensal ? `${money(m.ganho)} de ganho menos o custo mensal` : m.ganhoHoras === m.ganho ? 'horas manuais que deixam de existir' : m.ganhoHoras ? 'horas manuais e outros ganhos' : 'ganho estimado pela área', red: m.liquido < 0 },
+      m.payback && { label: 'Retorno', v: meses(m.payback), sub: 'para recuperar o investimento, após a entrega' },
+      m.prazo && { label: 'Prazo', v: meses(m.prazo), sub: 'da contratação à entrega' },
+      { label: 'Escopo a contratar', v: n, sub: `${n === 1 ? 'requisito que falta hoje' : 'requisitos que faltam hoje'}` },
+      { label: 'Fora do custo', v: m.atende, sub: `${m.atende === 1 ? 'requisito já atendido' : 'requisitos já atendidos'} hoje` },
+      { label: 'Descrição pronta', v: `${m.prontos} de ${n}`, sub: 'requisitos a contratar já com status Completo' },
+    ].filter(Boolean).slice(0, 4);
+    cards(k, list, 168, 136);
+    const y0 = 328, h = 330, lw = 560;
+    R(M, y0, lw, h, C.w, { r: 12, line: C.line });
+    T(M + 32, y0 + 22, lw - 64, 22, 'O que entra na contratação', { size: 17, bold: true });
+    let bl = m.blocos;
+    if (bl.length > 6) bl = bl.slice(0, 5).concat({ name: `Outros ${bl.length - 5} blocos`, resto: true, falta: bl.slice(5).reduce((a, b) => a + b.falta, 0) });
+    const max = Math.max(1, ...bl.map(b => b.falta)), rh = Math.min(42, (h - 76) / Math.max(1, bl.length));
+    bl.forEach((b, i) => {
+      const y = y0 + 58 + i * rh, bx = M + 262, bw = lw - 262 - 82;
+      T(M + 32, y, 220, rh, clip(b.name, 220, 14), { size: 14, valign: 'm' });
+      R(bx, y + rh / 2 - 7, Math.max(6, bw * b.falta / max), 14, b.resto ? C.gray : C.g6, { r: 3 });
+      T(M + lw - 32 - 44, y, 44, rh, b.falta, { size: 15, bold: true, align: 'r', valign: 'm' });
+    });
+    const rx = M + lw + 24, rw = W - M - rx;
+    R(rx, y0, rw, h, C.g9, { r: 12 });
+    T(rx + 32, y0 + 26, rw - 64, 16, 'DECISÃO PEDIDA', { size: 12, bold: true, color: C.onDark2 });
+    T(rx + 32, y0 + 48, rw - 64, 84, clip(m.pedido, 2.7 * (rw - 64), 21), { size: 21, bold: true, color: C.w });
+    R(rx + 32, y0 + 150, rw - 64, 1, C.darkLine);
+    T(rx + 32, y0 + 166, rw - 64, 16, 'DEPOIS DA APROVAÇÃO', { size: 12, bold: true, color: C.onDark2 });
+    [m.inv ? 'Fechar o contrato e o cronograma com o fornecedor' : 'Enviar a especificação e receber as propostas',
+      m.prontos < n ? `Concluir a descrição de ${plural(n - m.prontos, 'requisito', 'requisitos')}` : m.ni ? `Avaliar ${plural(m.ni, 'requisito', 'requisitos')} sem informação` : 'Validar a especificação com o fornecedor',
+      m.inv ? 'Acompanhar a entrega por bloco' : 'Voltar com valor, prazo e retorno para aprovação final'].forEach((s, i) => {
+      const y = y0 + 194 + i * 40;
+      R(rx + 32, y, 28, 28, C.w, { r: 14 });
+      T(rx + 32, y, 28, 28, i + 1, { size: 13, bold: true, color: C.g9, align: 'c', valign: 'm' });
+      T(rx + 72, y, rw - 104, 28, s, { size: 15, color: C.w, valign: 'm' });
+    });
+    return S;
+  }
+
+  const slides = (p, o) => { const m = model(p, o); return [slide1(m), slide2(m), slide3(m)]; };
+  const html = (p, o) => Status.kit.htmlOf(slides(p, o));
+  const pptx = (p, o) => ({ name: `proposta-contratacao-${Status.kit.slug(p.name)}.pptx`, data: Status.kit.pptxOf(slides(p, o), 'Proposta de contratação — ' + p.name) });
+  async function download(p, o) { const f = pptx(p, o); UI.download(f.name, await f.data, Status.kit.MIME); }
+
+  window.Contratacao = { ALVOS, alvoPadrao, objetoPadrao, pedidoPadrao, sugestoes, faltando, model, slides, html, pptx, download, parseNum, money };
 })();
 
 </script>
@@ -7391,7 +7669,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       <ul>
         <li><b>Barra lateral, de cima para baixo:</b> <b>Novo projeto</b> e <b>Novo requisito</b>; <b>Projetos</b> e <b>Biblioteca de requisitos</b>; <b>Comparar projetos</b>; <b>Configurações</b>; <b>Aprender</b> (vídeos) e <b>Manual</b>; no fim, <b>Equipe</b> (arquivo compartilhado), <b>Arquivos</b> (backup), <b>Atalhos</b> e <b>Tema</b>.</li>
         <li><b>Barra do topo:</b> <b>Voltar</b> (ou Alt + ←), o caminho da tela atual, o <b>Manual</b> e <b>Baixar para usar offline</b>.</li>
-        <li><b>Dentro do projeto, no topo:</b> Reunião, Prioridades, Dependências, Editar em lote, Especificação, Status executivo, Excel, Editar e o menu <b>⋯</b> (duplicar, comparar, exportar árvore e CSV, excluir).</li>
+        <li><b>Dentro do projeto, no topo:</b> Reunião, Prioridades, Dependências, Editar em lote, Especificação, Status executivo, Contratação, Excel, Editar e o menu <b>⋯</b> (duplicar, comparar, exportar árvore e CSV, excluir).</li>
         <li><b>Abaixo do resumo do projeto:</b> Lista, Árvore ou Blocos — três jeitos de ver os mesmos requisitos.</li>
         <li>No celular, a barra lateral fica recolhida: toque no ícone de menu no topo.</li>
       </ul>` },
@@ -7570,6 +7848,15 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <li>Botão <b>Status executivo</b> no projeto: três slides montados com os números do projeto — visão geral, onde está o desenvolvimento (por bloco) e pendências com próximos passos.</li>
         <li>Baixa em <b>PowerPoint (.pptx)</b> com formas editáveis ou imprime em <b>PDF</b>.</li>
       </ul>` },
+    { id: 'contratacao', grupo: 'saidas', titulo: 'Apresentação de contratação (PowerPoint e PDF)', html: `
+      <ul>
+        <li>Botão <b>Contratação</b> no projeto: três slides para pedir à liderança a contratação do que falta — <b>por que contratar</b> (quanto do projeto não tem sistema, por jornada), <b>impactos</b> de não contratar e <b>proposta e decisão</b>.</li>
+        <li>Os números do escopo vêm do projeto. <b>Falta</b> é o requisito marcado como <b>Não</b> em Existe no sistema core, no cotador ou em qualquer um dos dois: escolha em <b>Contar o que falta em</b>. O backlog fica de fora.</li>
+        <li>Informe o que a ferramenta não sabe: investimento, custo mensal, prazo, horas manuais por mês, custo da hora e outro ganho. Aceita <span class="mono">250.000</span>, <span class="mono">250 mil</span> ou <span class="mono">1,2 mi</span>. O que ficar em branco <b>não aparece</b> nos slides.</li>
+        <li><b>Contas:</b> ganho por mês = horas × custo da hora + outro ganho. Ganho líquido = ganho − custo mensal. Retorno = investimento ÷ ganho líquido, arredondado para cima.</li>
+        <li>Os <b>impactos</b> e a <b>decisão pedida</b> são escritos a partir dos números; dá para trocar pelo seu texto. O que você informa fica salvo no projeto.</li>
+        <li>Baixa em <b>PowerPoint (.pptx)</b> com formas editáveis ou imprime em <b>PDF</b>.</li>
+      </ul>` },
     { id: 'comparar', grupo: 'saidas', titulo: 'Comparar projetos', html: `
       <ul>
         <li><b>Comparar projetos</b> (barra lateral): projeto A × B — o que está em ambos, só em A, só em B e o que está na biblioteca mas fora dos dois.</li>
@@ -7628,6 +7915,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.8', data: '2026-12-22', titulo: 'Apresentação de contratação', itens: [
+      { tipo: 'novo', secao: 'contratacao', texto: 'Botão Contratação no projeto: apresentação de 3 slides para a liderança, com o que falta no sistema, os impactos de não contratar, o investimento, o retorno e a decisão pedida. Em PowerPoint editável ou PDF.' },
+    ] },
     { versao: '1.7.1', data: '2026-12-15', titulo: 'Cotador no painel Desenvolvimento', itens: [
       { tipo: 'melhoria', secao: 'core-cotador', texto: 'O painel Desenvolvimento do projeto ganha as caixas A desenvolver (cotador) e Existe no cotador, ao lado das do sistema core, com caixas menores e uma barra para o core e outra para o cotador. Clicar numa delas filtra a lista.' },
     ] },
@@ -7755,6 +8045,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     [/^\/projeto\/([^/]+)$/, m => ProjectView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/especificacao$/, m => SpecView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/status$/, m => StatusView(m[1]), 'projects'],
+    [/^\/projeto\/([^/]+)\/contratacao$/, m => ContratacaoView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/reuniao$/, m => MeetingView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/prioridades$/, m => PrioridadesView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/dependencias$/, (m, q) => DependenciasView(m[1], q), 'projects'],
@@ -8805,6 +9096,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           <button class="btn" data-act="batch">${icon('layers')}Editar em lote</button>
           <a class="btn" href="#/projeto/${p.id}/especificacao" title="Documento para enviar à TI, organizado por bloco">${icon('file')}Especificação</a>
           <a class="btn" href="#/projeto/${p.id}/status" title="Status executivo em 3 slides: painel na tela, PowerPoint e PDF">${icon('chart')}Status executivo</a>
+          <a class="btn" href="#/projeto/${p.id}/contratacao" title="Apresentação em 3 slides para pedir à liderança a contratação do que falta: números, impactos e decisão">${icon('flag')}Contratação</a>
           <button class="btn" data-act="xlsx" title="Planilha com resumo, requisitos, alocação por jornada, mapa de blocos, pendências, produtos e descrições — com cores e filtros">${icon('grid')}Excel</button>
           <button class="btn" data-act="edit">${icon('edit')}Editar</button>
           <button class="btn btn-icon" data-act="menu" aria-label="Mais ações" title="Comparar, duplicar, exportar e mais">${icon('more')}</button>
@@ -11332,6 +11624,82 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           const b = e.target.closest('[data-act]'); if (!b) return;
           if (b.dataset.act === 'print') window.print();
           if (b.dataset.act === 'pptx') { b.disabled = true; try { await Status.download(p); UI.toast('Apresentação baixada (3 slides)'); } catch (er) { UI.toast('Não foi possível gerar o PowerPoint', 'error'); } b.disabled = false; }
+        });
+      },
+    };
+  }
+
+  function ContratacaoView(id) {
+    const p = Store.getProject(id);
+    if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
+    const crumbs = [{ label: 'Projetos', href: '#/' }, { label: p.name, href: '#/projeto/' + p.id }, { label: 'Contratação' }];
+    if (!p.allocations.length) {
+      return { title: 'Contratação', crumbs, html: `<div class="card">${emptyState({ iconName: 'chart', title: 'Nada para apresentar ainda', text: 'Aloque requisitos neste projeto e marque o que não existe no sistema core ou no cotador.', actions: `<a class="btn btn-primary" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>` })}</div>` };
+    }
+    const o = Object.assign({}, p.contratacao);
+    const NUMS = ['investimento', 'mensal', 'prazo', 'horas', 'custoHora', 'ganho'];
+    const m0 = Contratacao.model(p, o);
+    const campo = (k, label, ph, hint = '') => `<div class="field"><label class="label" for="ct-${k}">${label}</label>
+      <input class="input" id="ct-${k}" data-k="${k}" value="${esc(o[k] || '')}" placeholder="${esc(ph)}" autocomplete="off" ${NUMS.includes(k) ? 'inputmode="decimal" maxlength="24"' : 'maxlength="160"'}>
+      ${hint ? `<span class="hint">${hint}</span>` : ''}<span class="field-error hidden" data-err="${k}">Use só números, como 250.000 ou 250 mil</span></div>`;
+    return {
+      title: 'Contratação · ' + p.name, crumbs,
+      html: `<div class="sx-view">
+        <div class="ds-page-head sx-head">
+          <div style="min-width:0"><div class="eyebrow">${icon('flag')}Apresentação de contratação</div>
+            <h1 class="ellipsis">${esc(p.name)}</h1>
+            <p>Três slides para a liderança: por que contratar, o impacto de não contratar e a decisão pedida. Os números do escopo vêm do projeto; complete os de custo e ganho abaixo.</p></div>
+          <div class="row gap-2 spec-actions">
+            <a class="btn btn-ghost" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
+            <button class="btn btn-primary" data-act="pptx">${icon('download')}Baixar PowerPoint</button>
+            <button class="btn" data-act="print">${icon('file')}Imprimir / salvar PDF</button>
+          </div>
+        </div>
+        <div class="card ct-form sx-head">
+          <div class="ct-grid">
+            <div class="ct-obj">${campo('objeto', 'O que contratar', Contratacao.objetoPadrao(p))}</div>
+            <div class="field"><label class="label" for="ct-alvo">Contar o que falta em</label>
+              <select class="select" id="ct-alvo" data-k="alvo">${Object.entries(Contratacao.ALVOS).map(([k, a]) => `<option value="${k}" ${m0.alvoId === k ? 'selected' : ''}>${a.nome}</option>`).join('')}</select></div>
+            ${campo('investimento', 'Investimento (R$)', 'Ex.: 250.000')}
+            ${campo('mensal', 'Custo mensal depois (R$)', 'Ex.: 5.000', 'Licença, suporte, manutenção')}
+            ${campo('prazo', 'Prazo (meses)', 'Ex.: 6')}
+            ${campo('horas', 'Horas manuais por mês', 'Ex.: 320', 'Trabalho que a contratação elimina')}
+            ${campo('custoHora', 'Custo da hora (R$)', 'Ex.: 80')}
+            ${campo('ganho', 'Outro ganho por mês (R$)', 'Ex.: 30.000', 'Margem ou economia, não o prêmio bruto')}
+            <div class="field ct-wide"><label class="label" for="ct-impactos">Impactos de não contratar</label>
+              <textarea class="textarea" id="ct-impactos" data-k="impactos" rows="4" maxlength="1200">${esc(o.impactos || '')}</textarea>
+              <span class="hint">Um por linha, até 4. Em branco, a ferramenta escreve a partir dos números do projeto. <button class="btn btn-ghost btn-sm" type="button" data-act="sugerir">Usar os sugeridos como base</button></span></div>
+            <div class="field ct-wide"><label class="label" for="ct-pedido">Decisão pedida à liderança</label>
+              <textarea class="textarea" id="ct-pedido" data-k="pedido" rows="4" maxlength="200" placeholder="${esc(Contratacao.pedidoPadrao(m0))}">${esc(o.pedido || '')}</textarea></div>
+          </div>
+          <div class="ct-aviso small" id="ct-aviso" role="status"></div>
+        </div>
+        <div class="sx-deck" id="sx-deck"></div>
+      </div>`,
+      mount(root) {
+        const fit = () => $$('.sx-wrap', root).forEach(w => w.style.setProperty('--k', w.clientWidth / Status.W));
+        const paint = () => {
+          const m = Contratacao.model(p, o), falta = Contratacao.faltando(m);
+          $('#sx-deck', root).innerHTML = Contratacao.html(p, o); fit();
+          $('#ct-impactos', root).placeholder = Contratacao.sugestoes(m).join('\n');
+          $('#ct-pedido', root).placeholder = Contratacao.pedidoPadrao(m);
+          NUMS.forEach(k => { const bad = Number.isNaN(Contratacao.parseNum(o[k])); $(`[data-err="${k}"]`, root).classList.toggle('hidden', !bad); $('#ct-' + k, root).setAttribute('aria-invalid', bad); });
+          $('#ct-aviso', root).innerHTML = [
+            !m.falta.length && `<b>Nenhum requisito falta em ${esc(m.alvo.nome.toLowerCase())}.</b> Marque no projeto o que não existe, para ter o que apresentar.`,
+            m.falta.length && m.ni && `${m.ni === 1 ? '1 requisito ainda não tem' : m.ni + ' requisitos ainda não têm'} a marcação de existe ou não no sistema. O que falta pode ser maior.`,
+            m.liquido !== null && m.liquido <= 0 && '<b>O custo mensal é maior que o ganho.</b> Assim o investimento não se paga.',
+            falta.length && `Para fortalecer o pedido, informe: ${falta.join(', ')}. O que ficar em branco não aparece nos slides.`,
+          ].filter(Boolean).map(x => `<p>${x}</p>`).join('');
+        };
+        paint();
+        const ro = new ResizeObserver(fit); ro.observe($('#sx-deck', root));
+        root.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; o[k] = e.target.value; paint(); });
+        root.addEventListener('change', e => { if (e.target.dataset.k) Store.setContratacao(p.id, o); });
+        root.addEventListener('click', async e => {
+          const b = e.target.closest('[data-act]'); if (!b) return;
+          if (b.dataset.act === 'print') window.print();
+          if (b.dataset.act === 'sugerir') { const t = $('#ct-impactos', root); t.value = o.impactos = Contratacao.sugestoes(Contratacao.model(p, o)).join('\n'); Store.setContratacao(p.id, o); paint(); t.focus(); }
+          if (b.dataset.act === 'pptx') { b.disabled = true; try { await Contratacao.download(p, o); UI.toast('Apresentação baixada (3 slides)'); } catch (er) { UI.toast('Não foi possível gerar o PowerPoint', 'error'); } b.disabled = false; }
         });
       },
     };
