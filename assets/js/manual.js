@@ -268,13 +268,16 @@
       <ul>
         <li>O <b>Manual</b> (topo da tela ou barra lateral › Ajuda) explica cada função; a busca encontra o assunto. Os assuntos que mudaram na versão atual ganham o selo <b>Novo nesta versão</b>, e o botão Manual mostra um ponto até você abrir.</li>
         <li>O <a href="#/manual/historico">Histórico de alterações</a> lista tudo o que mudou em cada versão — novidades, melhorias e correções —, cada item com o link para o trecho do Manual.</li>
-        <li><a href="#/aprender">Aprender</a> tem uma trilha de vídeos, do começo ao fim de cada tarefa, com o passo a passo ao lado — clique num passo para pular para ele no vídeo.</li>
+        <li><a href="#/aprender">Aprender</a> começa pela <b>Visão geral</b>: um vídeo de 2 min 32 s, narrado e legendado, que passa por todas as funções da ferramenta. Depois vem a trilha de vídeos, do começo ao fim de cada tarefa, com o passo a passo ao lado — clique num passo para pular para ele no vídeo.</li>
       </ul>` },
   ];
 
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.7.2', data: '2026-12-18', titulo: 'Vídeo de visão geral', itens: [
+      { tipo: 'novo', secao: 'aprender', texto: 'A página Aprender abre com a Visão geral: um vídeo de 2 min 32 s, narrado e legendado, que mostra todas as funções da ferramenta, com um capítulo por função no passo a passo ao lado.' },
+    ] },
     { versao: '1.7.1', data: '2026-12-15', titulo: 'Cotador no painel Desenvolvimento', itens: [
       { tipo: 'melhoria', secao: 'core-cotador', texto: 'O painel Desenvolvimento do projeto ganha as caixas A desenvolver (cotador) e Existe no cotador, ao lado das do sistema core, com caixas menores e uma barra para o core e outra para o cotador. Clicar numa delas filtra a lista.' },
     ] },
