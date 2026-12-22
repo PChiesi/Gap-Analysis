@@ -60,7 +60,7 @@
     R(M, 132, 56, 4, C.r);
     T(M + 72, 126, W - 2 * M - 72, 18, clip([m.p.name, m.ramos.length ? 'Ramo: ' + m.ramos.join(', ') : 'Todos os ramos'].join(' · '), W - 2 * M - 72, 13), { size: 13, color: C.muted, valign: 'm' });
     R(M, 676, W - 2 * M, 1, C.line);
-    T(M, 684, 900, 16, `Gap Analysis · Status executivo · ${m.date}`, { size: 10.5, color: C.muted });
+    T(M, 684, 900, 16, `Gap Analysis · ${m.doc || 'Status executivo'} · ${m.date}`, { size: 10.5, color: C.muted });
     T(W - M - 100, 684, 100, 16, `${i} / 3`, { size: 10.5, color: C.muted, align: 'r' });
     return { S, R, T };
   }
@@ -246,7 +246,8 @@
     const jc = { t: 'flex-start', m: 'center', b: 'flex-end' }[s.valign], ta = { l: 'left', c: 'center', r: 'right' }[s.align];
     return `<div class="sx-t" style="${box};justify-content:${jc};text-align:${ta}">${s.paras.map(p => `<p>${p.map(r => `<span style="font-size:${r.size}px;color:#${r.c};font-weight:${r.b ? 700 : 400}">${escH(r.s) || '&nbsp;'}</span>`).join('')}</p>`).join('')}</div>`;
   }
-  const html = p => slides(p).map((S, i) => `<div class="sx-wrap"><div class="sx-slide" aria-label="Slide ${i + 1} de 3">${S.map(shapeHTML).join('')}</div></div>`).join('');
+  const htmlOf = list => list.map((S, i) => `<div class="sx-wrap"><div class="sx-slide" aria-label="Slide ${i + 1} de ${list.length}">${S.map(shapeHTML).join('')}</div></div>`).join('');
+  const html = p => htmlOf(slides(p));
 
   /* ----- PowerPoint (.pptx) ----- */
   const EMU = 9525; // 1 px (em 1280 × 720) = 9525 EMU → 13,333 × 7,5 pol (16:9)
@@ -281,8 +282,9 @@
     + '<a:bgFillStyleLst>' + '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3) + '</a:bgFillStyleLst></a:fmtScheme>'
     + '</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>';
 
-  function pptxFiles(p) {
-    const S = slides(p), n = S.length;
+  /** S: lista de slides (cada um, uma lista de formas). Também usado pela apresentação de contratação. */
+  function pptxFiles(S, titulo) {
+    const n = S.length;
     const rel = (id, type, target) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`;
     const rels = list => `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.join('')}</Relationships>`;
     const CT = 'application/vnd.openxmlformats-officedocument.presentationml.';
@@ -296,7 +298,7 @@
     add('_rels/.rels', rels([rel('rId1', 'officeDocument', 'ppt/presentation.xml'), '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>', rel('rId3', 'extended-properties', 'docProps/app.xml')]));
     const iso = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     add('docProps/core.xml', `${HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">`
-      + `<dc:title>${escX('Status executivo — ' + p.name)}</dc:title><dc:creator>${escX(Store.author || 'Gap Analysis')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${iso}</dcterms:modified></cp:coreProperties>`);
+      + `<dc:title>${escX(titulo)}</dc:title><dc:creator>${escX(Store.author || 'Gap Analysis')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${iso}</dcterms:modified></cp:coreProperties>`);
     add('docProps/app.xml', `${HEAD}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Gap Analysis</Application><Slides>${n}</Slides></Properties>`);
     add('ppt/presentation.xml', `${HEAD}<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>`
       + S.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${10 + i}"/>`).join('') + '</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
@@ -323,9 +325,11 @@
 
   const MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
   const slug = s => UI.normalizeText(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'projeto';
+  const pptxOf = (S, titulo) => XLSX.zip(pptxFiles(S, titulo));
   /** { name, data: Promise<Uint8Array> } */
-  const pptx = p => ({ name: `status-executivo-${slug(p.name)}.pptx`, data: XLSX.zip(pptxFiles(p)) });
+  const pptx = p => ({ name: `status-executivo-${slug(p.name)}.pptx`, data: pptxOf(slides(p), 'Status executivo — ' + p.name) });
   async function download(p) { const f = pptx(p); UI.download(f.name, await f.data, MIME); }
 
-  window.Status = { model, slides, html, pptx, download, W, H };
+  window.Status = { model, slides, html, pptx, download, W, H,
+    kit: { C, W, H, M, clip, pct, share, plural, wrapCount, slideBase, htmlOf, pptxOf, slug, MIME } };
 })();

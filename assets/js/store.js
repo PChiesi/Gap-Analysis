@@ -61,6 +61,15 @@
   const PRIO_COLORS = ['#C92A2A', '#E8590C', '#D9A400', '#2F9E44', '#1864AB', '#5F3DC4', '#0C8599', '#A61E4D', '#495057'];
   const BLOCO_COLORS = ['#1864AB', '#2B8A3E', '#E67700', '#862E9C', '#0B7285', '#C2255C', '#5F3DC4', '#A61E4D', '#364FC7', '#087F5B', '#D9480F', '#495057'];
 
+  /* Dados que a pessoa informa para a apresentação de contratação (textos como foram digitados) */
+  const CONTRATACAO_CAMPOS = { objeto: 160, alvo: 10, investimento: 24, mensal: 24, prazo: 8, horas: 12, custoHora: 24, ganho: 24, impactos: 1200, pedido: 200 };
+  function cleanContratacao(v) {
+    if (!isObj(v)) return null;
+    const out = {};
+    Object.keys(CONTRATACAO_CAMPOS).forEach(k => { const s = typeof v[k] === 'string' || typeof v[k] === 'number' ? String(v[k]).trim().slice(0, CONTRATACAO_CAMPOS[k]) : ''; if (s) out[k] = s; });
+    return Object.keys(out).length ? out : null;
+  }
+
   const nameKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
   /* ----- Formato dos dados (backup, localStorage e arquivo da equipe) -----
@@ -69,12 +78,13 @@
      antigo, as migrações abaixo rodam em ordem (1→2→…→atual) e depois o normalize valida tudo.
      Mudou a estrutura? Some 1 em FORMATO_ATUAL, descreva em FORMATOS e, se precisar, crie a migração.
      Testes: node tests/importar-backups.test.js (usa as amostras de tests/amostras-backup). */
-  const FORMATO_ATUAL = 10;
+  const FORMATO_ATUAL = 11;
   const FORMATOS = {
     1: 'v1.0', 2: 'v1.1 (ramos)', 3: 'v1.1 (blocos)', 4: 'v1.2 (produtos por bloco)', 5: 'v1.2 (sistema core)',
     6: 'v1.3 (jornadas, cotador, comentários e backlog)', 7: 'v1.3 (status por projeto)', 8: 'v1.3 (produto retirado do requisito)',
     9: 'v1.4 (prioridades e dependências)',
     10: 'v1.7 (requisitos importados de outra máquina)',
+    11: 'v1.8 (apresentação de contratação)',
   };
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
   const listOf = v => (Array.isArray(v) ? v : []);
@@ -84,6 +94,7 @@
     if (Number.isInteger(d.formato) && d.formato > 0) return d.formato;
     const reqs = listOf(d.requirements).filter(isObj), projs = listOf(d.projects).filter(isObj), allocs = allocsOf(d);
     const tem = (list, k) => list.some(x => x[k] !== undefined);
+    if (tem(projs, 'contratacao')) return 11;
     if (tem(reqs, 'importacao')) return 10;
     if (tem(projs, 'prioridades') || tem(allocs, 'prioridade') || tem(allocs, 'deps')) return 9;
     if (tem(allocs, 'semProd')) return 8;
@@ -141,6 +152,7 @@
       allocsOf(d).forEach(a => { if (a.prioridade === undefined) a.prioridade = null; a.deps = listOf(a.deps); });
     } },
     { para: 10, o_que: 'requisitos importados', aplicar() { /* campo opcional no requisito (importacao): sem ele, nada a fazer */ } },
+    { para: 11, o_que: 'apresentação de contratação', aplicar() { /* campo opcional no projeto (contratacao): sem ele, nada a fazer */ } },
   ];
 
   /** Informações da última leitura de dados: de qual formato vieram e o que foi ajustado. */
@@ -277,6 +289,7 @@
       p.createdAt = okDate(p.createdAt); p.updatedAt = okDate(p.updatedAt) || p.createdAt;
       // Produtos afetados por bloco (só dentro do projeto). Só mexe se o campo existir, para não reescrever dados válidos.
       if (p.produtos !== undefined) p.produtos = cleanProdutos(p.produtos, blocoIds);
+      if (p.contratacao !== undefined) { p.contratacao = cleanContratacao(p.contratacao); if (!p.contratacao) delete p.contratacao; }
       // Prioridades e dependências: só deste projeto (não vão para a biblioteca)
       p.prioridades = uniq(arr(p.prioridades).filter(okItem)).map((x, i) => ({ id: x.id, name: String(x.name).slice(0, 40), color: okColor(x.color) ? x.color : PRIO_COLORS[i % PRIO_COLORS.length] }));
       const prioIds = new Set(p.prioridades.map(x => x.id)), allocIds = new Set(p.allocations.map(a => a.reqId));
@@ -681,6 +694,15 @@
     p.updatedAt = now();
     persist();
     return { project: p, renamed: oldName !== p.name };
+  }
+
+  /** Guarda o que foi informado para a apresentação de contratação deste projeto. */
+  function setContratacao(projectId, dados) {
+    const p = getProject(projectId); if (!p) return;
+    const next = cleanContratacao(dados);
+    if (JSON.stringify(next) === JSON.stringify(p.contratacao || null)) return;
+    if (next) p.contratacao = next; else delete p.contratacao;
+    p.updatedAt = now(); persist();
   }
 
   function duplicateProject(id) {
@@ -1304,7 +1326,7 @@
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
     getReq, getProject, projectsOfReq, allocOf, coverage, compare,
     createRequirement, updateRequirement, deleteRequirement, duplicateRequirement, findNameConflict, sameNameOtherTypes,
-    createProject, updateProject, duplicateProject, deleteProject,
+    createProject, updateProject, duplicateProject, deleteProject, setContratacao,
     setAllocation, bulkAllocate, bulkUnallocate, applyAllocations,
     produtosOf, setBlocoProdutos, projectProdutos, prodKey, produtosOfReq, produtosRetirados, setReqProduto,
     exportData, importData, resetAll, seed,
