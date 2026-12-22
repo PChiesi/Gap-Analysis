@@ -160,14 +160,14 @@ teste('ajuste em lote: bloco, jornada, ramo, core e cotador nos selecionados', (
   assert.strictEqual(B.importLotes().length, 0);
 });
 
-teste('a marca de importado vai no backup e volta igual', () => {
+teste('a marca de importado vai no backup (formato 10) e volta igual', () => {
   const { A } = origem();
   const B = maquina('bruno');
   B.importRequirements(A.exportRequirements());
   const exp = JSON.parse(B.exportData());
-  assert.strictEqual(exp.formato, 11);
+  assert.strictEqual(exp.formato, 10);
   const C = maquina('carla'); const info = C.importData(JSON.stringify(exp));
-  assert.strictEqual(info.formatoOrigem, 11);
+  assert.strictEqual(info.formatoOrigem, 10);
   assert.deepStrictEqual(clone(C.state.requirements.map(r => r.importacao)), clone(B.state.requirements.map(r => r.importacao)));
   assert.strictEqual(C.importLotes().length, 1);
 });

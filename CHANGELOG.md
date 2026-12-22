@@ -4,10 +4,6 @@ Tudo o que mudou no Gap Analysis, versão por versão (do mais recente para o ma
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
-## v1.8 — 22/12/2026 · Apresentação de contratação
-
-- **Novo:** Botão Contratação no projeto: apresentação de 3 slides para a liderança, com o que falta no sistema, os impactos de não contratar, o investimento, o retorno e a decisão pedida. Em PowerPoint editável ou PDF. _(Manual: Apresentação de contratação (PowerPoint e PDF))_
-
 ## v1.7.1 — 15/12/2026 · Cotador no painel Desenvolvimento
 
 - **Melhoria:** O painel Desenvolvimento do projeto ganha as caixas A desenvolver (cotador) e Existe no cotador, ao lado das do sistema core, com caixas menores e uma barra para o core e outra para o cotador. Clicar numa delas filtra a lista. _(Manual: Desenvolvimento: sistema core e cotador)_
