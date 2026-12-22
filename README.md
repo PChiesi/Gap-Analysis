@@ -17,7 +17,6 @@ HTML + CSS + JavaScript puro — sem build, sem servidor. Basta abrir `index.htm
 | **Prioridades** | `#/projeto/:id/prioridades` | Cada projeto cria a **sua** lista de prioridades (Prioridade 1, 2, 3, Alta/Média/Baixa, MVP… ou o nome que quiser), com cor e ordem de importância. Um quadro mostra os requisitos alocados por prioridade: **arraste** um cartão para outra coluna ou clique na etiqueta. A prioridade fica só no projeto — a biblioteca não muda. Na lista do projeto há a coluna e o filtro **Prioridade** e *Definir prioridade* em lote; no modo Reunião ela também aparece e muda com um clique. Excluir uma prioridade deixa os requisitos dela sem prioridade. |
 | **Dependências** | `#/projeto/:id/dependencias` | Diz que um requisito **depende de outro** para ser desenvolvido (o pré-requisito vem antes), só dentro do projeto. Escolha o requisito e de qual ele depende (listas com busca); ciclos — mesmo indiretos — são bloqueados. Mostra as dependências de cada requisito (com × para remover), a **ordem de desenvolvimento** em etapas e **pontos de atenção** com correção em um clique: pré-requisito com prioridade menor que quem depende dele, ou pré-requisito no backlog. Na lista do projeto e na reunião aparecem as marcas *depende de N* / *necessário p/ N*; Excel e especificação trazem prioridade, *Depende de* e *Necessário para*. Tirar um requisito do projeto remove as dependências dele. |
 | **Status executivo** | `#/projeto/:id/status` | Três slides montados com os números do projeto: visão geral (escopo, especificados, a desenvolver, já no core, cobertura por jornada), onde está o desenvolvimento (por bloco) e pendências com próximos passos. Baixa em **PowerPoint (.pptx)** com formas editáveis ou imprime em **PDF**. Cores: verde escuro, verde, vermelho e branco. |
-| **Contratação** | `#/projeto/:id/contratacao` | Apresentação de **três slides** para pedir à liderança a contratação do que falta: por que contratar (requisitos sem sistema, por jornada), impactos de não contratar e proposta com a decisão pedida. O escopo vem do projeto; investimento, custo mensal, prazo, horas manuais e ganho são informados na tela (em branco = não aparece). Calcula o ganho líquido e o retorno. Sai em **PowerPoint (.pptx)** editável ou **PDF**. |
 | **Aprender** | `#/aprender` | Trilha de tutoriais em vídeo, do começo ao fim de cada tarefa, com o passo a passo ao lado (clique num passo para pular para ele no vídeo). Oito tutoriais: criar um requisito, criar um projeto, alocar requisitos, marcar o que existe no sistema core, ler a árvore e o mapa de blocos, gerar a especificação e o Excel, conduzir a reunião (status, pauta, comentários e backlog) e trabalhar em equipe. Os vídeos ficam em `tutoriais/` e são gravados por `node tools/tutoriais/gravar.js <id|todos>` (Playwright + ffmpeg); no arquivo único, abrem a partir do site publicado. |
 | **Manual** | `#/manual` | Manual completo dentro da ferramenta (botão **Manual** no topo e em *Ajuda* na barra lateral): um assunto por função, com índice, busca e *Abrir/Fechar tudo*. Os assuntos que mudaram na versão atual ganham o selo **Novo nesta versão**, e o botão mostra um ponto até a pessoa abrir. `#/manual?secao=<id>` abre direto num assunto. |
 | **Histórico de alterações** | `#/manual/historico` | Tudo o que mudou na ferramenta, versão por versão (novidades, melhorias e correções), cada item com o link para o trecho do Manual. O mesmo conteúdo está em [`CHANGELOG.md`](CHANGELOG.md). |
@@ -193,7 +192,7 @@ O mesmo nome em jornadas diferentes é permitido (o sistema apenas avisa).
 - Ficam salvos no `localStorage` do navegador.
 - Use **Exportar backup** / **Importar backup** (menu lateral) para levar os dados para outra máquina ou guardar uma cópia.
 - **Backups de versões antigas**: *Importar backup* aceita backups de qualquer versão (desde a v1.0) sem perder dados.
-  O backup leva `"formato"` (número da estrutura dos dados; hoje **11**) e `"app": "gap-analysis"`. Arquivos sem esse
+  O backup leva `"formato"` (número da estrutura dos dados; hoje **10**) e `"app": "gap-analysis"`. Arquivos sem esse
   número (até a v1.4) têm o formato reconhecido pelos campos que usam. As migrações ficam em `assets/js/store.js`
   (`FORMATOS` e `MIGRACOES`) e rodam em ordem (1 → 2 → … → atual) no backup, nos dados do navegador e nos arquivos da pasta da equipe.
 
@@ -209,7 +208,6 @@ O mesmo nome em jornadas diferentes é permitido (o sistema apenas avisa).
   | 8 | v1.3 | produto retirado de um requisito no projeto |
   | 9 | v1.4 | prioridades e dependências por projeto |
   | 10 | v1.7 | requisitos importados de outra máquina (marca `importacao` até concluir o ajuste) |
-  | 11 | v1.8 | dados da apresentação de contratação (`contratacao`, opcional no projeto) |
 
   Mudou a estrutura dos dados? Some 1 em `FORMATO_ATUAL`, descreva o formato em `FORMATOS`, crie a migração em
   `MIGRACOES` (se precisar), gere a amostra nova e rode os testes:

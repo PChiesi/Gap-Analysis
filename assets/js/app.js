@@ -36,7 +36,6 @@
     [/^\/projeto\/([^/]+)$/, m => ProjectView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/especificacao$/, m => SpecView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/status$/, m => StatusView(m[1]), 'projects'],
-    [/^\/projeto\/([^/]+)\/contratacao$/, m => ContratacaoView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/reuniao$/, m => MeetingView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/prioridades$/, m => PrioridadesView(m[1]), 'projects'],
     [/^\/projeto\/([^/]+)\/dependencias$/, (m, q) => DependenciasView(m[1], q), 'projects'],
@@ -1087,7 +1086,6 @@
           <button class="btn" data-act="batch">${icon('layers')}Editar em lote</button>
           <a class="btn" href="#/projeto/${p.id}/especificacao" title="Documento para enviar à TI, organizado por bloco">${icon('file')}Especificação</a>
           <a class="btn" href="#/projeto/${p.id}/status" title="Status executivo em 3 slides: painel na tela, PowerPoint e PDF">${icon('chart')}Status executivo</a>
-          <a class="btn" href="#/projeto/${p.id}/contratacao" title="Apresentação em 3 slides para pedir à liderança a contratação do que falta: números, impactos e decisão">${icon('flag')}Contratação</a>
           <button class="btn" data-act="xlsx" title="Planilha com resumo, requisitos, alocação por jornada, mapa de blocos, pendências, produtos e descrições — com cores e filtros">${icon('grid')}Excel</button>
           <button class="btn" data-act="edit">${icon('edit')}Editar</button>
           <button class="btn btn-icon" data-act="menu" aria-label="Mais ações" title="Comparar, duplicar, exportar e mais">${icon('more')}</button>
@@ -3615,82 +3613,6 @@
           const b = e.target.closest('[data-act]'); if (!b) return;
           if (b.dataset.act === 'print') window.print();
           if (b.dataset.act === 'pptx') { b.disabled = true; try { await Status.download(p); UI.toast('Apresentação baixada (3 slides)'); } catch (er) { UI.toast('Não foi possível gerar o PowerPoint', 'error'); } b.disabled = false; }
-        });
-      },
-    };
-  }
-
-  function ContratacaoView(id) {
-    const p = Store.getProject(id);
-    if (!p) return NotFound('Projeto não encontrado', 'Ele pode ter sido excluído.');
-    const crumbs = [{ label: 'Projetos', href: '#/' }, { label: p.name, href: '#/projeto/' + p.id }, { label: 'Contratação' }];
-    if (!p.allocations.length) {
-      return { title: 'Contratação', crumbs, html: `<div class="card">${emptyState({ iconName: 'chart', title: 'Nada para apresentar ainda', text: 'Aloque requisitos neste projeto e marque o que não existe no sistema core ou no cotador.', actions: `<a class="btn btn-primary" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>` })}</div>` };
-    }
-    const o = Object.assign({}, p.contratacao);
-    const NUMS = ['investimento', 'mensal', 'prazo', 'horas', 'custoHora', 'ganho'];
-    const m0 = Contratacao.model(p, o);
-    const campo = (k, label, ph, hint = '') => `<div class="field"><label class="label" for="ct-${k}">${label}</label>
-      <input class="input" id="ct-${k}" data-k="${k}" value="${esc(o[k] || '')}" placeholder="${esc(ph)}" autocomplete="off" ${NUMS.includes(k) ? 'inputmode="decimal" maxlength="24"' : 'maxlength="160"'}>
-      ${hint ? `<span class="hint">${hint}</span>` : ''}<span class="field-error hidden" data-err="${k}">Use só números, como 250.000 ou 250 mil</span></div>`;
-    return {
-      title: 'Contratação · ' + p.name, crumbs,
-      html: `<div class="sx-view">
-        <div class="ds-page-head sx-head">
-          <div style="min-width:0"><div class="eyebrow">${icon('flag')}Apresentação de contratação</div>
-            <h1 class="ellipsis">${esc(p.name)}</h1>
-            <p>Três slides para a liderança: por que contratar, o impacto de não contratar e a decisão pedida. Os números do escopo vêm do projeto; complete os de custo e ganho abaixo.</p></div>
-          <div class="row gap-2 spec-actions">
-            <a class="btn btn-ghost" href="#/projeto/${p.id}">${icon('arrowLeft')}Voltar ao projeto</a>
-            <button class="btn btn-primary" data-act="pptx">${icon('download')}Baixar PowerPoint</button>
-            <button class="btn" data-act="print">${icon('file')}Imprimir / salvar PDF</button>
-          </div>
-        </div>
-        <div class="card ct-form sx-head">
-          <div class="ct-grid">
-            <div class="ct-obj">${campo('objeto', 'O que contratar', Contratacao.objetoPadrao(p))}</div>
-            <div class="field"><label class="label" for="ct-alvo">Contar o que falta em</label>
-              <select class="select" id="ct-alvo" data-k="alvo">${Object.entries(Contratacao.ALVOS).map(([k, a]) => `<option value="${k}" ${m0.alvoId === k ? 'selected' : ''}>${a.nome}</option>`).join('')}</select></div>
-            ${campo('investimento', 'Investimento (R$)', 'Ex.: 250.000')}
-            ${campo('mensal', 'Custo mensal depois (R$)', 'Ex.: 5.000', 'Licença, suporte, manutenção')}
-            ${campo('prazo', 'Prazo (meses)', 'Ex.: 6')}
-            ${campo('horas', 'Horas manuais por mês', 'Ex.: 320', 'Trabalho que a contratação elimina')}
-            ${campo('custoHora', 'Custo da hora (R$)', 'Ex.: 80')}
-            ${campo('ganho', 'Outro ganho por mês (R$)', 'Ex.: 30.000', 'Margem ou economia, não o prêmio bruto')}
-            <div class="field ct-wide"><label class="label" for="ct-impactos">Impactos de não contratar</label>
-              <textarea class="textarea" id="ct-impactos" data-k="impactos" rows="4" maxlength="1200">${esc(o.impactos || '')}</textarea>
-              <span class="hint">Um por linha, até 4. Em branco, a ferramenta escreve a partir dos números do projeto. <button class="btn btn-ghost btn-sm" type="button" data-act="sugerir">Usar os sugeridos como base</button></span></div>
-            <div class="field ct-wide"><label class="label" for="ct-pedido">Decisão pedida à liderança</label>
-              <textarea class="textarea" id="ct-pedido" data-k="pedido" rows="4" maxlength="200" placeholder="${esc(Contratacao.pedidoPadrao(m0))}">${esc(o.pedido || '')}</textarea></div>
-          </div>
-          <div class="ct-aviso small" id="ct-aviso" role="status"></div>
-        </div>
-        <div class="sx-deck" id="sx-deck"></div>
-      </div>`,
-      mount(root) {
-        const fit = () => $$('.sx-wrap', root).forEach(w => w.style.setProperty('--k', w.clientWidth / Status.W));
-        const paint = () => {
-          const m = Contratacao.model(p, o), falta = Contratacao.faltando(m);
-          $('#sx-deck', root).innerHTML = Contratacao.html(p, o); fit();
-          $('#ct-impactos', root).placeholder = Contratacao.sugestoes(m).join('\n');
-          $('#ct-pedido', root).placeholder = Contratacao.pedidoPadrao(m);
-          NUMS.forEach(k => { const bad = Number.isNaN(Contratacao.parseNum(o[k])); $(`[data-err="${k}"]`, root).classList.toggle('hidden', !bad); $('#ct-' + k, root).setAttribute('aria-invalid', bad); });
-          $('#ct-aviso', root).innerHTML = [
-            !m.falta.length && `<b>Nenhum requisito falta em ${esc(m.alvo.nome.toLowerCase())}.</b> Marque no projeto o que não existe, para ter o que apresentar.`,
-            m.falta.length && m.ni && `${m.ni === 1 ? '1 requisito ainda não tem' : m.ni + ' requisitos ainda não têm'} a marcação de existe ou não no sistema. O que falta pode ser maior.`,
-            m.liquido !== null && m.liquido <= 0 && '<b>O custo mensal é maior que o ganho.</b> Assim o investimento não se paga.',
-            falta.length && `Para fortalecer o pedido, informe: ${falta.join(', ')}. O que ficar em branco não aparece nos slides.`,
-          ].filter(Boolean).map(x => `<p>${x}</p>`).join('');
-        };
-        paint();
-        const ro = new ResizeObserver(fit); ro.observe($('#sx-deck', root));
-        root.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; o[k] = e.target.value; paint(); });
-        root.addEventListener('change', e => { if (e.target.dataset.k) Store.setContratacao(p.id, o); });
-        root.addEventListener('click', async e => {
-          const b = e.target.closest('[data-act]'); if (!b) return;
-          if (b.dataset.act === 'print') window.print();
-          if (b.dataset.act === 'sugerir') { const t = $('#ct-impactos', root); t.value = o.impactos = Contratacao.sugestoes(Contratacao.model(p, o)).join('\n'); Store.setContratacao(p.id, o); paint(); t.focus(); }
-          if (b.dataset.act === 'pptx') { b.disabled = true; try { await Contratacao.download(p, o); UI.toast('Apresentação baixada (3 slides)'); } catch (er) { UI.toast('Não foi possível gerar o PowerPoint', 'error'); } b.disabled = false; }
         });
       },
     };
